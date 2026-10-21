@@ -54,7 +54,8 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
 - Sätter upp **JDK 17 (Temurin)** med Gradle-cache.
 - Installerar **Android SDK** (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`)
   och accepterar licenser – fungerar utan Android Studio.
-- Kör **`./gradlew testDebugUnitTest`** (21 JVM-tester) och **`./gradlew assembleDebug`**.
+- Kör **`./gradlew testDebugUnitTest`** (32 JVM-tester, varav 11 interaktionstester) och
+  **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v4`**
   som artifacten `northstream-tv-debug-apk`. Vid testfel laddas även testrapporten upp.
 
@@ -110,19 +111,35 @@ uppgifter du själv lägger in sparas bara lokalt på enheten.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **21 tester, 0 fel, 0 överhoppade**:
+- **32 tester, 0 fel, 0 överhoppade**:
   - `M3uParserTest` 6 tester
   - `M3uPlaylistRepositoryTest` 4 tester (inkl. att den medföljande demolistan är giltig)
   - `XtreamParserTest` 5 tester
   - `XtreamRepositoryTest` 2 tester (mot MockWebServer)
   - `XtreamUrlsTest` 4 tester
+  - `SourcesScreenInteractionTest` 8 tester (Robolectric + Compose): pektryck och D-pad
+    (DPAD_CENTER) på alla tre startknapparna, M3U- och Xtream-formulären, Spara/Avbryt,
+    valideringsfel och att åtgärdsknapparna ligger inom skärmen på 720p.
+  - `NavigationInteractionTest` 3 tester (Robolectric + Compose): Demokanaler → kanalvy med
+    den medföljande testdatat, Tillbaka till startskärmen, samt felvy med tydligt meddelande
+    och "Försök igen" när laddningen misslyckas.
 - APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB**.
-- `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.0.0,
+- `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.0.1,
   minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och ikon.
 
-**Inte verifierat automatiskt:** faktisk uppspelning och D-pad-navigering på en fysisk
-Android TV/Google TV-enhet eller emulator – molnmiljön saknar enhetsemulering. Testa genom att
-installera APK:n och öppna **Demokanaler**.
+**Interaktionsfix (v1.0.1):** Startknapparna och dialogknapparna använder nu `TvButton`
+(foundation `clickable` + TV-fokusvisualisering) i stället för `androidx.tv.material3.Button`.
+Compose for TV 1.0.0 kopplar nämligen `onClick` enbart till D-pad/Enter-tangenter och
+tillgänglighetsåtgärden – komponenten har ingen pekinmatning alls, så tryck på skärmen
+ignorerades. Dessutom sätts startfokus först efter att layouten är klar (tidigare svaldes
+undantaget), och formulärens Spara/Avbryt ligger nu i en fast sidfot så att de alltid syns.
+En tillfällig diagnostikpanel högst upp visar varje registrerat tryck och resultatet.
+
+**Inte verifierat automatiskt:** faktisk uppspelning och interaktion på en fysisk
+Android TV/Google TV-enhet eller emulator – molnmiljön saknar enhetsemulering. Interaktionerna
+är verifierade i JVM-tester som injicerar riktiga pek- och tangenthändelser, men en manuell
+kontroll på enheten (både pekskärm och fjärrkontroll) återstår. Testa genom att installera
+APK:n, trycka på de tre startknapparna och öppna **Demokanaler**.
 
 ## Begränsningar och manuella steg
 

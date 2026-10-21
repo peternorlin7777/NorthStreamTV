@@ -48,7 +48,7 @@ fun TvTextField(
     val keyboard = LocalSoftwareKeyboardController.current
     val shape = RoundedCornerShape(10.dp)
 
-    Column(modifier = modifier) {
+    Column {
         Text(
             text = label,
             style = TextStyle(fontSize = 13.sp, color = TextMuted),
@@ -66,7 +66,9 @@ fun TvTextField(
                 VisualTransformation.None
             },
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
-            modifier = Modifier
+            // The caller's modifier (focusRequester/testTag/size) is applied to the editable node
+            // itself, so `focusRequester(...).requestFocus()` really targets this field.
+            modifier = modifier
                 .fillMaxWidth()
                 .onFocusChanged {
                     focused = it.isFocused

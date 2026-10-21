@@ -5,6 +5,7 @@ import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.Playlist
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
+import java.io.IOException
 
 /** Supplies text for `asset://` URLs so bundled demo content works without the network. */
 fun interface AssetReader {
@@ -18,7 +19,16 @@ class M3uPlaylistRepository(
 
     override suspend fun loadPlaylist(source: PlaylistSource): Playlist {
         val content = if (source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)) {
-            assetReader.read(source.url.removePrefix(PlaylistDefaults.ASSET_SCHEME))
+            val assetName = source.url.removePrefix(PlaylistDefaults.ASSET_SCHEME)
+            try {
+                assetReader.read(assetName)
+            } catch (error: Exception) {
+                throw IOException(
+                    "Den medföljande demolistan ”$assetName” kunde inte läsas. " +
+                        "Installera om appen eller öppna en egen M3U-spellista.",
+                    error,
+                )
+            }
         } else {
             http.get(source.url)
         }

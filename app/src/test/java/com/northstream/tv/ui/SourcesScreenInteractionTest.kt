@@ -1,0 +1,162 @@
+package com.northstream.tv.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.SourceType
+import com.northstream.tv.ui.sources.SourcesScreen
+import com.northstream.tv.ui.theme.NorthStreamTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Drives the start screen through real input injection: pointer taps (phone/tablet/TV with touch
+ * remote) and D-pad center key events (Android TV remote). These tests fail against the old
+ * `androidx.tv.material3.Button`, which had no pointer input at all, and pass with [TvButton].
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+class SourcesScreenInteractionTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val saved = mutableListOf<PlaylistSource>()
+    private var demoOpenCount = 0
+
+    private fun setStartScreen() {
+        compose.setContent {
+            NorthStreamTheme {
+                var sources by remember { mutableStateOf(emptyList<PlaylistSource>()) }
+                SourcesScreen(
+                    sources = sources,
+                    onOpenSource = {},
+                    onOpenDemo = { demoOpenCount++ },
+                    onSaveSource = { source ->
+                        saved += source
+                        sources = sources + source
+                    },
+                    onDeleteSource = { source ->
+                        sources = sources.filterNot { it.id == source.id }
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `touch tap on the M3U button opens the M3U form`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").performTouchInput { click() }
+
+        compose.onNodeWithTag("field_m3u_url").assertExists()
+        compose.onNodeWithTag("field_name").assertExists()
+        compose.onNodeWithTag("btn_save").assertExists()
+        compose.onNodeWithTag("dialog_diagnostics").assertExists()
+    }
+
+    @Test
+    fun `dpad center on the M3U button opens the M3U form`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").requestFocus()
+        compose.onNodeWithTag("btn_add_m3u").performKeyInput { pressKey(Key.DirectionCenter) }
+
+        compose.onNodeWithTag("field_m3u_url").assertExists()
+    }
+
+    @Test
+    fun `touch tap on the Xtream button opens the Xtream form with all three fields`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_xtream").performTouchInput { click() }
+
+        compose.onNodeWithTag("field_xtream_server").assertExists()
+        compose.onNodeWithTag("field_xtream_username").assertExists()
+        compose.onNodeWithTag("field_xtream_password").assertExists()
+        // Regression guard: the action row must stay on screen on a 720p TV layout.
+        compose.onNodeWithTag("btn_save").assertIsDisplayed()
+        compose.onNodeWithTag("btn_cancel").assertIsDisplayed()
+    }
+
+    @Test
+    fun `dpad center on the Xtream button opens the Xtream form`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_xtream").requestFocus()
+        compose.onNodeWithTag("btn_add_xtream").performKeyInput { pressKey(Key.DirectionCenter) }
+
+        compose.onNodeWithTag("field_xtream_server").assertExists()
+    }
+
+    @Test
+    fun `touch tap on the demo button opens the channel view`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_demo").performTouchInput { click() }
+
+        compose.runOnIdle { assertEquals(1, demoOpenCount) }
+        compose.onNodeWithText("DIAGNOSTIK (tillfällig)").assertExists()
+    }
+
+    @Test
+    fun `saving the M3U form stores the source and closes the form`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").performTouchInput { click() }
+        compose.onNodeWithTag("field_m3u_url").requestFocus()
+        compose.onNodeWithTag("field_m3u_url").performTextInput("https://example.com/list.m3u")
+        compose.onNodeWithTag("btn_save").performTouchInput { click() }
+
+        compose.runOnIdle {
+            assertEquals(1, saved.size)
+            assertEquals("https://example.com/list.m3u", saved.single().url)
+            assertEquals(SourceType.M3U, saved.single().type)
+        }
+        compose.onNodeWithTag("btn_save").assertDoesNotExist()
+        compose.onNodeWithText("M3U-spellista").assertExists()
+    }
+
+    @Test
+    fun `saving without a URL shows a validation error and saves nothing`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").performTouchInput { click() }
+        compose.onNodeWithTag("btn_save").performTouchInput { click() }
+
+        compose.onNodeWithText("Ange en URL.").assertExists()
+        compose.runOnIdle { assertTrue(saved.isEmpty()) }
+    }
+
+    @Test
+    fun `cancel closes the form without saving`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_xtream").performTouchInput { click() }
+        compose.onNodeWithTag("btn_cancel").performTouchInput { click() }
+
+        compose.onNodeWithTag("field_xtream_server").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(saved.isEmpty()) }
+    }
+}
