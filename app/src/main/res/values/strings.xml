@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NorthStream TV</string>
+    <string name="app_tagline">IPTV-spelare för Android TV</string>
+
+    <string name="sources_title">Dina källor</string>
+    <string name="sources_subtitle">Lägg till en M3U/M3U8-spellista eller ett Xtream Codes-konto för att börja titta.</string>
+    <string name="sources_empty">Inga källor ännu. Lägg till en spellista eller öppna demokanalerna.</string>
+    <string name="sources_add_m3u">Lägg till M3U/M3U8</string>
+    <string name="sources_add_xtream">Lägg till Xtream Codes</string>
+    <string name="sources_open_demo">Öppna demokanaler</string>
+    <string name="sources_remove">Ta bort</string>
+    <string name="sources_demo_badge">Testdata</string>
+
+    <string name="dialog_cancel">Avbryt</string>
+    <string name="dialog_save">Spara</string>
+    <string name="dialog_m3u_title">Lägg till M3U/M3U8</string>
+    <string name="dialog_xtream_title">Lägg till Xtream Codes</string>
+    <string name="field_name">Namn</string>
+    <string name="field_playlist_url">Spellistans URL</string>
+    <string name="field_server_url">Server-URL (t.ex. http://server:8080)</string>
+    <string name="field_username">Användarnamn</string>
+    <string name="field_password">Lösenord</string>
+    <string name="error_url_required">Ange en URL.</string>
+    <string name="error_credentials_required">Ange användarnamn och lösenord.</string>
+
+    <string name="browse_all">Alla kanaler</string>
+    <string name="browse_search">Sök kanal…</string>
+    <string name="browse_channels">%1$d kanaler</string>
+    <string name="browse_empty">Inga kanaler matchar.</string>
+    <string name="browse_back">Tillbaka</string>
+    <string name="browse_retry">Försök igen</string>
+    <string name="loading">Laddar…</string>
+
+    <string name="player_hint">Tryck tillbaka för att stänga</string>
+    <string name="player_error">Kunde inte spela upp strömmen.</string>
+</resources>

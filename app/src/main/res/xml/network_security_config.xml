@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Many legitimate IPTV providers still serve plain HTTP playlists and streams.
+  Cleartext is allowed for user-supplied sources only; no hardcoded endpoints exist
+  in this project. Remove this exception if your provider is HTTPS-only.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
