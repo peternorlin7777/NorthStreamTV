@@ -206,7 +206,7 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
     tomma/ofullständiga svar, post utan `stream_id`, avvisad inloggning, OOM förkläs inte)
   - `XtreamLargeCatalogApiTest` 1 (6 000 filmer över HTTP/MockWebServer)
   - `XtreamCatalogMemoryTest` 2 (12 000 filmer i 40 MB heap; gamla strategin får OOM)
-- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (13 109 889 byte).
+- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (storleken varierar något mellan byggen).
 - `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.1.0,
   minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och ikon.
 
