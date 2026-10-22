@@ -18,6 +18,15 @@ data class PlaybackRequest(
     val title: String,
     val subtitle: String,
     val sources: List<PlaybackSource>,
+    /**
+     * Stable content key (`live:<id>`, `vod:<id>`, `series_ep:<id>`) used for per-item progress.
+     * It is deliberately not a URL: progress is stored without any credentials in it.
+     */
+    val contentKey: String? = null,
+    /** Poster/logo URL shown in "Fortsätt titta". */
+    val posterUrl: String? = null,
+    /** Live streams have no meaningful resume position. */
+    val isLive: Boolean = false,
 )
 
 /**
@@ -52,6 +61,9 @@ object PlaybackRequests {
             title = channel.name,
             subtitle = channel.groupTitle,
             sources = candidatesFrom(channel.streamUrl, extensions),
+            contentKey = "live:${channel.id}",
+            posterUrl = channel.logoUrl,
+            isLive = true,
         )
     }
 
@@ -59,12 +71,16 @@ object PlaybackRequests {
         title = movie.name,
         subtitle = movie.groupTitle,
         sources = candidatesFrom(movie.streamUrl, fallbacks(movie.containerExtension, MOVIE_EXTENSIONS)),
+        contentKey = "vod:${movie.id}",
+        posterUrl = movie.logoUrl,
     )
 
     fun episode(series: SeriesDetail, episode: Episode): PlaybackRequest = PlaybackRequest(
         title = series.name,
         subtitle = "S${episode.season} · A${episode.number} · ${episode.title}",
         sources = candidatesFrom(episode.streamUrl, fallbacks(episode.containerExtension, MOVIE_EXTENSIONS)),
+        contentKey = "series_ep:${episode.id}",
+        posterUrl = series.coverUrl,
     )
 
     /** Ordered, de-duplicated candidates derived from a single stream URL. */

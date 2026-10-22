@@ -18,6 +18,8 @@ data class Movie(
     val plot: String? = null,
     val duration: String? = null,
     val sourceId: String = "",
+    /** Provider's `added` timestamp in epoch seconds, when the panel sends one. */
+    val addedAtSeconds: Long? = null,
 )
 
 /** A series as returned by `get_series` (episodes are loaded separately). */
@@ -32,6 +34,8 @@ data class SeriesSummary(
     val rating: String? = null,
     val year: String? = null,
     val sourceId: String = "",
+    /** Provider's `last_modified` timestamp in epoch seconds, when the panel sends one. */
+    val addedAtSeconds: Long? = null,
 )
 
 data class SeriesDetail(

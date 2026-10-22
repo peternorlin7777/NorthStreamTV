@@ -69,6 +69,18 @@ object XtreamUrls {
         return builder.build().toString()
     }
 
+    /**
+     * Bulk programme guide for the whole account: `{server}/xmltv.php?username=…&password=…`.
+     * This is the documented Xtream XMLTV endpoint, so the guide does not need one request per
+     * channel.
+     */
+    fun xmltvUrl(host: String, username: String, password: String): String =
+        "${normalizeHost(host)}/xmltv.php".toHttpUrl().newBuilder()
+            .addQueryParameter("username", username)
+            .addQueryParameter("password", password)
+            .build()
+            .toString()
+
     fun liveStreamUrl(
         host: String,
         username: String,

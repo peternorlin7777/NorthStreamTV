@@ -5,30 +5,50 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +67,8 @@ import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.delay
 
 /**
@@ -55,11 +77,20 @@ import kotlinx.coroutines.delay
  * The request carries ordered candidates (the provider's format first, then fallbacks). When a
  * format fails the player tries the next one and only shows the error panel after every
  * candidate failed, so a panel that serves `.ts` instead of `.m3u8` still plays.
+ *
+ * Closing has one implementation: [closePlayer] saves the position, stops and releases the only
+ * player instance, then returns to the previous screen. The X button, the system back gesture
+ * and the error panel's "Tillbaka" all use it, so no audio can keep playing after leaving.
  */
 @Composable
 fun PlayerScreen(
     request: PlaybackRequest,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    resumePositionMs: Long = 0L,
+    onProgress: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
+    playerFactory: (Context) -> Player = { context -> ExoPlayer.Builder(context).build() },
+    videoSurface: @Composable BoxScope.(Player) -> Unit = { player -> DefaultVideoSurface(player) },
 ) {
     val context = LocalContext.current
     var candidateIndex by remember(request) { mutableIntStateOf(0) }
@@ -67,14 +98,41 @@ fun PlayerScreen(
     var errorMessage by remember(request) { mutableStateOf<String?>(null) }
     var statusMessage by remember(request) { mutableStateOf<String?>(null) }
     var buffering by remember(request) { mutableStateOf(true) }
-    var overlayVisible by remember(request) { mutableStateOf(true) }
+    var controlsVisible by remember(request) { mutableStateOf(true) }
+    var interactionToken by remember(request) { mutableIntStateOf(0) }
+    var playing by remember(request) { mutableStateOf(true) }
+    var positionMs by remember(request) { mutableLongStateOf(0L) }
+    var durationMs by remember(request) { mutableLongStateOf(0L) }
+    var released by remember(request) { mutableStateOf(false) }
+    var resumeApplied by remember(request) { mutableStateOf(false) }
+
+    val closeFocus = remember { FocusRequester() }
+    val playFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
 
-    val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply { playWhenReady = true }
+    val progressSink by rememberUpdatedState(onProgress)
+    val player = remember(request) { playerFactory(context) }
+
+    /** Stores the resume position; never sends URLs, only a content key handled by the caller. */
+    fun reportProgress() {
+        if (request.isLive || released) return
+        val duration = player.duration
+        val position = player.currentPosition
+        if (duration > 0 && position > 0) progressSink(position, duration)
     }
 
-    DisposableEffect(exoPlayer, request) {
+    /** Single closing path for the X button, the back gesture and the error panel. */
+    fun closePlayer() {
+        reportProgress()
+        if (!released) {
+            released = true
+            player.stop()
+            player.release()
+        }
+        onBack()
+    }
+
+    DisposableEffect(player, request) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val next = candidateIndex + 1
@@ -101,16 +159,47 @@ fun PlayerScreen(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) {
-                    statusMessage = null
-                    errorMessage = null
+                when (playbackState) {
+                    Player.STATE_READY -> {
+                        statusMessage = null
+                        errorMessage = null
+                        durationMs = player.duration.coerceAtLeast(0)
+                        if (!resumeApplied) {
+                            resumeApplied = true
+                            val duration = player.duration
+                            val target = if (duration > 0) {
+                                min(resumePositionMs, duration - RESUME_GUARD_MS)
+                            } else {
+                                resumePositionMs
+                            }
+                            if (!request.isLive && target > RESUME_MIN_MS) {
+                                player.seekTo(target)
+                                statusMessage = "Fortsätter från ${formatClock(target)}"
+                            }
+                        }
+                    }
+
+                    Player.STATE_ENDED -> {
+                        // A finished VOD item must not be offered as "continue watching" again.
+                        reportProgress()
+                    }
                 }
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
         }
-        exoPlayer.addListener(listener)
+
+        player.addListener(listener)
+
         onDispose {
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
+            player.removeListener(listener)
+            if (!released) {
+                reportProgress()
+                released = true
+                player.release()
+            }
         }
     }
 
@@ -121,65 +210,90 @@ fun PlayerScreen(
             .setUri(candidate.url)
             .apply { candidate.mimeType?.let { setMimeType(it) } }
             .build()
-        exoPlayer.setMediaItem(mediaItem)
-        exoPlayer.prepare()
-        exoPlayer.play()
+        player.setMediaItem(mediaItem)
+        player.prepare()
+        player.play()
+    }
+
+    // Auto-hide the controls after a few seconds; any remote key brings them back.
+    LaunchedEffect(interactionToken) {
+        controlsVisible = true
+        delay(CONTROLS_HIDE_MS)
+        controlsVisible = false
     }
 
     LaunchedEffect(request.title) {
-        overlayVisible = true
-        delay(5_000)
-        overlayVisible = false
+        delay(1_500)
+        statusMessage = null
+    }
+
+    LaunchedEffect(player, controlsVisible) {
+        while (controlsVisible) {
+            positionMs = player.currentPosition
+            durationMs = player.duration.coerceAtLeast(0)
+            delay(1_000)
+        }
+    }
+
+    // Keep a position even when the app is closed without pressing anything.
+    LaunchedEffect(player) {
+        while (true) {
+            delay(PROGRESS_SAVE_INTERVAL_MS)
+            if (player.isPlaying) reportProgress()
+        }
     }
 
     LaunchedEffect(errorMessage) {
-        if (errorMessage != null) retryFocus.requestFocusWhenReady()
+        if (errorMessage != null) {
+            controlsVisible = true
+            retryFocus.requestFocusWhenReady()
+        }
     }
 
     KeepScreenOn()
-    BackHandler(onBack = onBack)
+    BackHandler(onBack = { closePlayer() })
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
-    ) {
-        AndroidView(
-            factory = { viewContext ->
-                PlayerView(viewContext).apply {
-                    player = exoPlayer
-                    useController = true
-                    controllerShowTimeoutMs = 3_500
-                    setShowNextButton(false)
-                    setShowPreviousButton(false)
-                }
+            .background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) interactionToken++
+                false
             },
-            update = { view -> view.player = exoPlayer },
-            modifier = Modifier.fillMaxSize(),
-        )
+    ) {
+        videoSurface(player)
 
-        AnimatedVisibility(
-            visible = overlayVisible && errorMessage == null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopStart),
-        ) {
+        // Title block follows the same visibility rules as the rest of the overlay.
+        OverlayAlpha(visible = controlsVisible) {
             Column(
                 modifier = Modifier
-                    .background(Color(0xB3000000))
-                    .padding(horizontal = 28.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .align(Alignment.TopStart)
+                    .padding(start = 24.dp, top = 18.dp, end = 120.dp)
+                    .background(Color(0xB3000000), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
                     text = request.title,
-                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                    style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 )
                 Text(
-                    text = "${request.subtitle} · Tryck tillbaka för att stänga",
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    text = request.subtitle,
+                    style = TextStyle(fontSize = 12.sp, color = TextMuted),
                 )
             }
         }
+
+        CloseButton(
+            onClick = { closePlayer() },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 16.dp, end = 20.dp)
+                .focusRequester(closeFocus)
+                .then(if (errorMessage == null) Modifier.focusProperties { down = playFocus } else Modifier)
+                .testTag("btn_close_player"),
+        )
 
         if (buffering && errorMessage == null) {
             Text(
@@ -197,10 +311,40 @@ fun PlayerScreen(
                 style = TextStyle(fontSize = 13.sp, color = Accent),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(20.dp)
-                    .background(Color(0xCC000000))
+                    .padding(start = 24.dp, bottom = 96.dp)
+                    .background(Color(0xCC000000), RoundedCornerShape(8.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
+        }
+
+        if (errorMessage == null) {
+            OverlayAlpha(visible = controlsVisible) {
+                PlayerControls(
+                    playing = playing,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    onTogglePlay = {
+                        if (player.isPlaying) player.pause() else player.play()
+                        interactionToken++
+                    },
+                    onSeekBack = {
+                        player.seekTo(max(0L, player.currentPosition - SKIP_MS))
+                        interactionToken++
+                    },
+                    onSeekForward = {
+                        val duration = player.duration
+                        val target = player.currentPosition + SKIP_MS
+                        player.seekTo(if (duration > 0) min(target, duration) else target)
+                        interactionToken++
+                    },
+                    playFocus = playFocus,
+                    closeFocus = closeFocus,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                )
+            }
         }
 
         errorMessage?.let { message ->
@@ -217,11 +361,7 @@ fun PlayerScreen(
                 ) {
                     Text(
                         text = "Uppspelningen misslyckades",
-                        style = TextStyle(
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
-                        ),
+                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                     )
                     Text(
                         text = message,
@@ -252,13 +392,141 @@ fun PlayerScreen(
                         )
                         TvButton(
                             label = "Tillbaka",
-                            onClick = onBack,
+                            onClick = { closePlayer() },
                             modifier = Modifier.testTag("btn_playback_back"),
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OverlayAlpha(visible: Boolean, content: @Composable BoxScope.() -> Unit) {
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        label = "playerOverlayAlpha",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha },
+        content = content,
+    )
+}
+
+@Composable
+private fun PlayerControls(
+    playing: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    onTogglePlay: () -> Unit,
+    onSeekBack: () -> Unit,
+    onSeekForward: () -> Unit,
+    playFocus: FocusRequester,
+    closeFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .background(Color(0xCC000000), RoundedCornerShape(12.dp))
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TvButton(
+                label = if (playing) "Pausa" else "Spela",
+                onClick = onTogglePlay,
+                modifier = Modifier
+                    .focusRequester(playFocus)
+                    .focusProperties { up = closeFocus }
+                    .testTag("btn_play_pause"),
+            )
+            TvButton(
+                label = "−10 s",
+                onClick = onSeekBack,
+                modifier = Modifier.testTag("btn_seek_back"),
+            )
+            TvButton(
+                label = "+10 s",
+                onClick = onSeekForward,
+                modifier = Modifier.testTag("btn_seek_forward"),
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "${formatClock(positionMs)} / ${if (durationMs > 0) formatClock(durationMs) else "live"}",
+                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color(0x55FFFFFF)),
+        ) {
+            if (durationMs > 0) {
+                val fraction = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(fraction)
+                        .background(Accent),
+                )
+            }
+        }
+    }
+}
+
+/** Always-visible close button; also reachable with the D-pad (Down → play/pause). */
+@Composable
+private fun CloseButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = CircleShape
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(shape)
+            .background(Color(0xCC000000))
+            .border(2.dp, Color(0x66FFFFFF), shape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Stäng uppspelningen" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "✕",
+            style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White),
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.DefaultVideoSurface(player: Player) {
+    AndroidView(
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                useController = false
+                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+            }
+        },
+        update = { view -> view.player = player },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+internal fun formatClock(millis: Long): String {
+    val totalSeconds = (millis / 1000).coerceAtLeast(0)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%02d:%02d".format(minutes, seconds)
     }
 }
 
@@ -302,3 +570,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
+
+private const val CONTROLS_HIDE_MS = 6_000L
+private const val RESUME_MIN_MS = 5_000L
+private const val RESUME_GUARD_MS = 10_000L
+private const val SKIP_MS = 10_000L
+private const val PROGRESS_SAVE_INTERVAL_MS = 10_000L

@@ -1,9 +1,6 @@
 package com.northstream.tv.ui.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,14 +9,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,30 +23,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import coil.compose.AsyncImage
-import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.LoadingPane
+import com.northstream.tv.ui.components.MediaCard
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
-import com.northstream.tv.ui.theme.Accent
-import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 
@@ -59,7 +47,8 @@ import com.northstream.tv.ui.theme.TextPrimary
  * Category rail + searchable grid used by Live-TV, Filmer and Serier.
  *
  * Filtering happens locally so typing and category changes are instant and work the same on a
- * touch screen and with a D-pad.
+ * touch screen and with a D-pad. Only visible cards are composed, and the filter result is
+ * memoised so a large movie catalog is never re-filtered by focus moves or image loads.
  */
 @Composable
 fun <T> CatalogPane(
@@ -92,8 +81,8 @@ fun <T> CatalogPane(
 
     val allItems = state.valueOrNull()?.items.orEmpty()
     // A movie catalog can hold tens of thousands of entries, so filtering is only repeated when
-    // a filter input really changes instead of on every recomposition (focus moves, images
-    // arriving, the other sections loading). With no active filter the original list is reused.
+    // a filter input really changes instead of on every recomposition. With no active filter the
+    // original list is reused.
     val filtered = remember(allItems, query, selectedCategory, onlyFavorites, favorites) {
         if (query.isBlank() && selectedCategory == null && !onlyFavorites) {
             allItems
@@ -199,7 +188,7 @@ fun <T> CatalogPane(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                items(filtered, key = { itemKey(it) }) { item ->
+                                itemsIndexed(filtered, key = { _, item -> itemKey(item) }) { _, item ->
                                     val key = itemKey(item)
                                     val favoriteKey = "$favoriteScope:$key"
                                     MediaCard(
@@ -210,6 +199,7 @@ fun <T> CatalogPane(
                                         poster = poster,
                                         onClick = { onItemClick(item) },
                                         onToggleFavorite = { onToggleFavorite(favoriteKey) },
+                                        modifier = Modifier.fillMaxWidth(),
                                         testTag = "${testTagPrefix}_item_$key",
                                         favoriteTestTag = "${testTagPrefix}_fav_$key",
                                     )
@@ -267,85 +257,6 @@ private fun CategoryColumn(
                     style = TextStyle(fontSize = 15.sp, color = TextPrimary),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MediaCard(
-    title: String,
-    subtitle: String?,
-    imageUrl: String?,
-    favorite: Boolean,
-    poster: Boolean,
-    onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    testTag: String,
-    favoriteTestTag: String,
-) {
-    FocusableTile(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag),
-        contentPadding = 8,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (poster) 180.dp else 104.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                .background(SurfaceDark),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (imageUrl.isNullOrBlank()) {
-                ChannelLogo(
-                    logoUrl = null,
-                    name = title,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    contentScale = if (poster) ContentScale.Crop else ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = title,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = subtitle.orEmpty(),
-                style = TextStyle(fontSize = 11.sp, color = TextMuted),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .testTag(favoriteTestTag)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleFavorite)
-                    .semantics {
-                        contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
-                    }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = if (favorite) "★" else "☆",
-                    style = TextStyle(fontSize = 16.sp, color = if (favorite) Accent else TextMuted),
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.northstream.tv.data
 
+import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.EpgEntry
@@ -26,6 +27,20 @@ interface ContentRepository {
     ): SeriesDetail
     suspend fun epg(source: PlaylistSource, channel: Channel, limit: Int = 12): List<EpgEntry>
     suspend fun account(source: PlaylistSource): XtreamAccount
+
+    /**
+     * Bulk TV guide for all channels at once. Repositories that cannot provide one return an
+     * explanatory [GuideResult.Empty]; the guide UI then falls back to [epg] per channel.
+     *
+     * Default implementation keeps existing fakes/tests working without a guide.
+     */
+    suspend fun guide(
+        source: PlaylistSource,
+        channels: List<Channel>,
+        windowStartMillis: Long,
+        windowEndMillis: Long,
+        force: Boolean = false,
+    ): GuideResult = GuideResult.Empty("TV-guiden är inte tillgänglig för den här profilen.")
 }
 
 /** Verifies credentials against `player_api.php` without saving anything. */

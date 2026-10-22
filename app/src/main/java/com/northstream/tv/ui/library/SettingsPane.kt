@@ -50,6 +50,8 @@ fun SettingsPane(
     onDeleteProfile: () -> Unit,
     onOpenDemo: () -> Unit,
     onClearFavorites: () -> Unit,
+    onClearContinueWatching: () -> Unit,
+    continueWatchingCount: Int,
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -141,6 +143,20 @@ fun SettingsPane(
                 label = "Rensa favoriter",
                 onClick = onClearFavorites,
                 modifier = Modifier.testTag("btn_clear_favorites"),
+            )
+        }
+
+        Section("Fortsätt titta") {
+            InfoRow("Sparade positioner", "$continueWatchingCount st")
+            Text(
+                text = "Positioner sparas per profil utan strömadresser, så inga inloggningsuppgifter " +
+                    "hamnar i historiken.",
+                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+            )
+            TvButton(
+                label = "Rensa fortsätt titta",
+                onClick = onClearContinueWatching,
+                modifier = Modifier.testTag("btn_clear_continue"),
             )
         }
 

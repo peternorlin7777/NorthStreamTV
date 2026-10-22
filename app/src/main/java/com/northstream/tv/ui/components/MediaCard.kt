@@ -1,0 +1,162 @@
+package com.northstream.tv.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.SurfaceDark
+import com.northstream.tv.ui.theme.TextMuted
+import com.northstream.tv.ui.theme.TextPrimary
+
+/**
+ * Shared card for channels, movies, series and guide rows.
+ *
+ * Posters use a fixed 2:3 area and a single lazy-loaded image, so a catalog with tens of
+ * thousands of entries only ever composes (and decodes) what is on screen. The favourite star is
+ * its own focus target, which makes it reachable with the D-pad as well as with a tap.
+ */
+@Composable
+fun MediaCard(
+    title: String,
+    subtitle: String?,
+    imageUrl: String?,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
+    poster: Boolean = false,
+    progress: Float? = null,
+    testTag: String? = null,
+    favoriteTestTag: String? = null,
+    badge: String? = null,
+) {
+    FocusableTile(
+        onClick = onClick,
+        modifier = modifier.then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentPadding = 8,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(if (poster) POSTER_RATIO else WIDE_RATIO)
+                .clip(RoundedCornerShape(8.dp))
+                .background(SurfaceDark),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (imageUrl.isNullOrBlank()) {
+                ChannelLogo(
+                    logoUrl = null,
+                    name = title,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    contentScale = if (poster) ContentScale.Crop else ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            badge?.let { label ->
+                Text(
+                    text = label,
+                    style = TextStyle(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF00131C),
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Accent)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .then(if (favoriteTestTag != null) Modifier.testTag(favoriteTestTag) else Modifier)
+                    .clip(CircleShape)
+                    .background(Color(0xB3000000))
+                    .clickable(onClick = onToggleFavorite)
+                    .semantics {
+                        contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
+                    }
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = if (favorite) "★" else "☆",
+                    style = TextStyle(fontSize = 15.sp, color = if (favorite) Accent else TextMuted),
+                )
+            }
+
+            progress?.let { value ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color(0x66000000)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(value.coerceIn(0f, 1f))
+                            .background(Accent),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = title,
+            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = subtitle.orEmpty(),
+                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+private const val POSTER_RATIO = 2f / 3f
+private const val WIDE_RATIO = 16f / 9f

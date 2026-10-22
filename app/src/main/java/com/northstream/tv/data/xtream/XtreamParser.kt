@@ -191,6 +191,8 @@ object XtreamParser {
             containerExtension = extension,
             rating = dto.text("rating"),
             sourceId = source.id,
+            // `added` is epoch seconds on most panels; absent on some, which the home row respects.
+            addedAtSeconds = dto.long("added")?.takeIf { it > 0 },
         )
     }
 
@@ -219,6 +221,8 @@ object XtreamParser {
                 rating = dto.text("rating"),
                 year = dto.text("releaseDate")?.take(4) ?: dto.text("release_date")?.take(4),
                 sourceId = source.id,
+                addedAtSeconds = dto.long("last_modified")?.takeIf { it > 0 }
+                    ?: dto.long("added")?.takeIf { it > 0 },
             )
         }
     }

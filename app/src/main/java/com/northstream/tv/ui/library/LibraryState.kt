@@ -23,10 +23,13 @@ data class EpgData(
     val entries: List<EpgEntry>,
 )
 
+/** Top-level destinations in the profile workspace, in rail order. */
 enum class LibrarySection(val label: String) {
+    HOME("Hem"),
     LIVE("Live-TV"),
     MOVIES("Filmer"),
     SERIES("Serier"),
+    FAVORITES("Favoriter"),
     GUIDE("TV-guide"),
     SETTINGS("Inställningar"),
 }

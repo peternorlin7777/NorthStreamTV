@@ -2,6 +2,7 @@ package com.northstream.tv.ui.browse
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import com.northstream.tv.data.PlaylistRepository
+import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.components.ChannelLogo
@@ -56,6 +60,7 @@ fun BrowseScreen(
     repository: PlaylistRepository,
     onBack: () -> Unit,
     onChannelClick: (Channel) -> Unit,
+    favoritesStore: FavoritesStore? = null,
 ) {
     val viewModel: BrowseViewModel = viewModel(
         key = "browse_${source.id}",
@@ -65,6 +70,11 @@ fun BrowseScreen(
     val categoryFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
     var focusGranted by remember(source.id) { mutableStateOf(false) }
+    // M3U channels use their own ids, so the same key format as Xtream keeps them isolated.
+    var favorites by remember(source.id) {
+        mutableStateOf(favoritesStore?.load(source.id).orEmpty())
+    }
+    var onlyFavorites by remember(source.id) { mutableStateOf(false) }
 
     LaunchedEffect(source.id) {
         viewModel.load(source)
@@ -123,6 +133,13 @@ fun BrowseScreen(
                     .width(320.dp)
                     .testTag("field_search"),
             )
+            if (favoritesStore != null) {
+                TvButton(
+                    label = if (onlyFavorites) "★ Favoriter" else "☆ Favoriter",
+                    onClick = { onlyFavorites = !onlyFavorites },
+                    modifier = Modifier.testTag("btn_browse_favorites"),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -143,11 +160,30 @@ fun BrowseScreen(
                     firstFocusRequester = categoryFocus,
                 )
                 Spacer(modifier = Modifier.width(24.dp))
-                ChannelGrid(
-                    channels = current.channels,
-                    onChannelClick = onChannelClick,
-                    modifier = Modifier.weight(1f),
-                )
+                val visible = if (onlyFavorites) {
+                    current.channels.filter { favorites.contains("live:${it.id}") }
+                } else {
+                    current.channels
+                }
+                if (visible.isEmpty()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Inga favoritkanaler ännu",
+                            style = TextStyle(fontSize = 16.sp, color = TextMuted),
+                        )
+                    }
+                } else {
+                    ChannelGrid(
+                        channels = visible,
+                        favorites = favorites,
+                        onChannelClick = onChannelClick,
+                        onToggleFavorite = { channel ->
+                            val key = "live:${channel.id}"
+                            favorites = favoritesStore?.toggle(source.id, key) ?: favorites
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -203,7 +239,9 @@ private fun CategoryColumn(
 @Composable
 private fun ChannelGrid(
     channels: List<Channel>,
+    favorites: Set<String>,
     onChannelClick: (Channel) -> Unit,
+    onToggleFavorite: (Channel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (channels.isEmpty()) {
@@ -224,13 +262,23 @@ private fun ChannelGrid(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         items(channels, key = { it.id }) { channel ->
-            ChannelCard(channel = channel, onClick = { onChannelClick(channel) })
+            ChannelCard(
+                channel = channel,
+                favorite = favorites.contains("live:${channel.id}"),
+                onClick = { onChannelClick(channel) },
+                onToggleFavorite = { onToggleFavorite(channel) },
+            )
         }
     }
 }
 
 @Composable
-private fun ChannelCard(channel: Channel, onClick: () -> Unit) {
+private fun ChannelCard(
+    channel: Channel,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
     FocusableTile(
         onClick = onClick,
         modifier = Modifier
@@ -239,13 +287,31 @@ private fun ChannelCard(channel: Channel, onClick: () -> Unit) {
             .testTag("channel_${channel.id}"),
         contentPadding = 10,
     ) {
-        ChannelLogo(
-            logoUrl = channel.logoUrl,
-            name = channel.name,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        )
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            ChannelLogo(
+                logoUrl = channel.logoUrl,
+                name = channel.name,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .testTag("channel_fav_${channel.id}")
+                    .clickable(onClick = onToggleFavorite)
+                    .semantics {
+                        contentDescription = if (favorite) "Ta bort favoritkanal" else "Lägg till favoritkanal"
+                    }
+                    .padding(4.dp),
+            ) {
+                Text(
+                    text = if (favorite) "★" else "☆",
+                    style = TextStyle(
+                        fontSize = 16.sp,
+                        color = if (favorite) Accent else TextMuted,
+                    ),
+                )
+            }
+        }
         Text(
             text = channel.name,
             style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary),

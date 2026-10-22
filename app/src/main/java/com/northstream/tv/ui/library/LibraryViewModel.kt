@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.northstream.tv.data.ContentRepository
+import com.northstream.tv.data.epg.GuideResult
+import com.northstream.tv.data.epg.GuideWindow
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
@@ -18,6 +20,9 @@ import kotlinx.coroutines.launch
 /**
  * Loads every Xtream section for one profile once, and keeps each section's own
  * loading/error state so one failing endpoint never hides the others.
+ *
+ * The TV guide is loaded lazily (only when the guide is opened) because it needs the channel list
+ * and the provider's bulk XMLTV answer; the repository caches it for ten minutes.
  */
 class LibraryViewModel(
     private val source: PlaylistSource,
@@ -35,6 +40,9 @@ class LibraryViewModel(
 
     private val _account = MutableStateFlow<Loadable<XtreamAccount>>(Loadable.Loading)
     val account: StateFlow<Loadable<XtreamAccount>> = _account.asStateFlow()
+
+    private val _guide = MutableStateFlow<Loadable<GuideResult>?>(null)
+    val guide: StateFlow<Loadable<GuideResult>?> = _guide.asStateFlow()
 
     private val _guideChannel = MutableStateFlow<Channel?>(null)
     val guideChannel: StateFlow<Channel?> = _guideChannel.asStateFlow()
@@ -56,6 +64,41 @@ class LibraryViewModel(
     fun retrySeries() = loadSeries()
 
     fun retryAccount() = loadAccount()
+
+    /**
+     * Loads the bulk guide. Safe to call whenever the guide becomes visible: an already loaded
+     * result is kept unless [force] is set (the "Uppdatera" button).
+     */
+    fun loadGuide(force: Boolean = false) {
+        val channels = (_live.value as? Loadable.Ready)?.value?.items.orEmpty()
+        if (channels.isEmpty()) return
+        val current = _guide.value
+        if (!force && (current is Loadable.Loading || current is Loadable.Ready)) return
+
+        _guide.value = Loadable.Loading
+        viewModelScope.launch {
+            _guide.value = try {
+                val window = GuideWindow.around(System.currentTimeMillis())
+                Loadable.Ready(
+                    repository.guide(
+                        source = source,
+                        channels = channels,
+                        windowStartMillis = window.startMillis,
+                        windowEndMillis = window.endMillis,
+                        force = force,
+                    ),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (outOfMemory: OutOfMemoryError) {
+                Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
+            } catch (error: Exception) {
+                Loadable.Failed(userMessage(error))
+            }
+        }
+    }
+
+    fun refreshGuide() = loadGuide(force = true)
 
     fun selectGuideChannel(channel: Channel) {
         _guideChannel.value = channel

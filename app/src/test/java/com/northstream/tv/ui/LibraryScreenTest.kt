@@ -16,6 +16,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
+import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Category
@@ -190,6 +191,7 @@ class LibraryScreenTest {
     }
 
     private lateinit var favoritesStore: FavoritesStore
+    private lateinit var continueWatchingStore: ContinueWatchingStore
     private var openedSeries: SeriesSummary? = null
     private var lastRequest: PlaybackRequest? = null
 
@@ -217,7 +219,10 @@ class LibraryScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("northstream_favorites", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        context.getSharedPreferences("northstream_playback", Context.MODE_PRIVATE)
+            .edit().clear().commit()
         favoritesStore = FavoritesStore(context)
+        continueWatchingStore = ContinueWatchingStore(context)
     }
 
     private fun setLibrary(repository: ContentRepository) {
@@ -227,6 +232,7 @@ class LibraryScreenTest {
                     source = source,
                     repository = repository,
                     favoritesStore = favoritesStore,
+                    continueWatchingStore = continueWatchingStore,
                     connectionTester = XtreamConnectionTester { account },
                     onBack = {},
                     onPlay = { lastRequest = it },
@@ -237,6 +243,11 @@ class LibraryScreenTest {
                 )
             }
         }
+    }
+
+    /** The workspace opens on Hem; the catalog tests need the Live-TV section. */
+    private fun openLive() {
+        compose.onNodeWithTag("rail_live").performTouchInput { click() }
     }
 
     private fun waitForText(text: String, substring: Boolean = false) {
@@ -250,6 +261,7 @@ class LibraryScreenTest {
     @Test
     fun `live section shows channels from the profile`() {
         setLibrary(repository())
+        openLive()
 
         waitForText("Testkanal Ett")
         compose.onNodeWithText("3 av 3").assertExists()
@@ -259,6 +271,7 @@ class LibraryScreenTest {
     @Test
     fun `search narrows the channel grid`() {
         setLibrary(repository())
+        openLive()
         waitForText("Testkanal Ett")
 
         compose.onNodeWithTag("field_search").requestFocus()
@@ -272,6 +285,7 @@ class LibraryScreenTest {
     @Test
     fun `category filters the channel grid`() {
         setLibrary(repository())
+        openLive()
         waitForText("Testkanal Ett")
 
         compose.onNodeWithTag("category_Nyheter").performTouchInput { click() }
@@ -283,7 +297,7 @@ class LibraryScreenTest {
     @Test
     fun `movies and series sections load their own content`() {
         setLibrary(repository())
-        waitForText("Testkanal Ett")
+        waitForText("Hem")
 
         compose.onNodeWithTag("rail_movies").performTouchInput { click() }
         waitForText("Testfilm Ett")
@@ -298,6 +312,7 @@ class LibraryScreenTest {
     @Test
     fun `favorite can be toggled and used as a filter`() {
         setLibrary(repository())
+        openLive()
         waitForText("Testkanal Ett")
 
         compose.onNodeWithTag("live_fav_xt_101").performTouchInput { click() }
@@ -312,7 +327,7 @@ class LibraryScreenTest {
     @Test
     fun `tv guide shows programme listings for the selected channel`() {
         setLibrary(repository())
-        waitForText("Testkanal Ett")
+        waitForText("Hem")
 
         compose.onNodeWithTag("rail_guide").performTouchInput { click() }
         waitForText("Välj en kanal för att se programtablån från leverantören.", substring = true)
@@ -326,7 +341,7 @@ class LibraryScreenTest {
     @Test
     fun `settings show account details and never the password`() {
         setLibrary(repository())
-        waitForText("Testkanal Ett")
+        waitForText("Hem")
 
         compose.onNodeWithTag("rail_settings").performTouchInput { click() }
 
@@ -341,6 +356,7 @@ class LibraryScreenTest {
     @Test
     fun `failed section shows an error and retry loads the data`() {
         setLibrary(repository(failFirstLiveCall = true))
+        openLive()
 
         waitForText("Kunde inte hämta Live-TV")
         compose.onNodeWithText("Servern svarade HTTP 500").assertExists()
@@ -353,6 +369,7 @@ class LibraryScreenTest {
     @Test
     fun `dpad center on a channel starts playback with the right request`() {
         setLibrary(repository())
+        openLive()
         waitForText("Testkanal Ett")
 
         compose.onNodeWithTag("live_item_xt_101").requestFocus()
@@ -369,7 +386,7 @@ class LibraryScreenTest {
     @Test
     fun `profile edit dialog is reachable from settings`() {
         setLibrary(repository())
-        waitForText("Testkanal Ett")
+        waitForText("Hem")
 
         compose.onNodeWithTag("rail_settings").performTouchInput { click() }
         compose.onNodeWithTag("btn_edit_profile").performTouchInput { click() }

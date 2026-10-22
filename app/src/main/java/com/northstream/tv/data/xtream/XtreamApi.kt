@@ -27,7 +27,10 @@ import kotlinx.coroutines.coroutineScope
  * [XtreamException] with a message that is safe to show in the UI. No URL, username or
  * password is ever logged or included in those messages.
  */
-class XtreamApi(private val http: HttpFetcher) {
+class XtreamApi(
+    private val http: HttpFetcher,
+    private val guide: XtreamGuide = XtreamGuide(http),
+) {
 
     suspend fun accountInfo(source: PlaylistSource): XtreamAccount {
         val body = call(source, action = null)
@@ -112,6 +115,19 @@ class XtreamApi(private val http: HttpFetcher) {
             emptyList()
         }
     }
+
+    /**
+     * Bulk programme guide (XMLTV). One request covers all channels of the account.
+     *
+     * @see XtreamGuide for caching and the fallback behaviour when a panel has no XMLTV data.
+     */
+    suspend fun guide(
+        source: PlaylistSource,
+        channels: List<Channel>,
+        windowStartMillis: Long,
+        windowEndMillis: Long,
+        force: Boolean = false,
+    ) = guide.guide(source, channels, windowStartMillis, windowEndMillis, force)
 
     // ------------------------------------------------------------------ HTTP
 

@@ -3,6 +3,7 @@ package com.northstream.tv.ui
 import android.content.Context
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +17,8 @@ import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.browse.BrowseScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.io.IOException
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +32,48 @@ class NavigationInteractionTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    @Before
+    fun clearFavourites() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("northstream_favorites", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        context.getSharedPreferences("northstream_playback", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+    }
+
+    @Test
+    fun `m3u channels can be favourited and filtered with the same key format`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val container = AppContainer(context)
+
+        compose.setContent {
+            NorthStreamTheme { NorthStreamApp(container) }
+        }
+
+        compose.onNodeWithTag("btn_demo").performTouchInput { click() }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Big Buck Bunny", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        compose.onAllNodesWithContentDescription("Lägg till favoritkanal")[0]
+            .performTouchInput { click() }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            container.favoritesStore.count("demo") == 1
+        }
+        val favouriteKey = container.favoritesStore.load("demo").single()
+        assertTrue(favouriteKey.startsWith("live:demo_"))
+
+        compose.onNodeWithTag("btn_browse_favorites").performTouchInput { click() }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Apple BipBop", substring = true)
+                .fetchSemanticsNodes()
+                .isEmpty()
+        }
+        compose.onNodeWithText("Big Buck Bunny", substring = true).assertExists()
+    }
 
     @Test
     fun `tapping demo channels opens the browse screen with the bundled test channels`() {

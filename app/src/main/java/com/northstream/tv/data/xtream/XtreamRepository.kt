@@ -2,6 +2,7 @@ package com.northstream.tv.data.xtream
 
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.PlaylistRepository
+import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.EpgEntry
@@ -47,4 +48,12 @@ class XtreamRepository(
     }
 
     override suspend fun account(source: PlaylistSource): XtreamAccount = api.accountInfo(source)
+
+    override suspend fun guide(
+        source: PlaylistSource,
+        channels: List<Channel>,
+        windowStartMillis: Long,
+        windowEndMillis: Long,
+        force: Boolean,
+    ): GuideResult = api.guide(source, channels, windowStartMillis, windowEndMillis, force)
 }

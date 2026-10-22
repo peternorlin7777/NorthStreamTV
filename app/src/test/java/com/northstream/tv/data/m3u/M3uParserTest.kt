@@ -106,6 +106,59 @@ class M3uParserTest {
         )
 
         assertEquals(listOf("B", "A"), playlist.categories.map { it.name })
-        assertEquals(listOf("src_0", "src_1", "src_2"), playlist.channels.map { it.id })
+        assertEquals(3, playlist.channels.map { it.id }.distinct().size)
+        assertTrue(playlist.channels.all { it.id.startsWith("src_") })
+    }
+
+    @Test
+    fun `channel ids are derived from the stream url and survive reordering`() {
+        val first = M3uParser.parse(
+            content = """
+                #EXTM3U
+                #EXTINF:-1,Alpha
+                https://example.com/alpha.m3u8
+                #EXTINF:-1,Beta
+                https://example.com/beta.m3u8
+            """.trimIndent(),
+            sourceId = "src",
+        )
+        val reordered = M3uParser.parse(
+            content = """
+                #EXTM3U
+                #EXTINF:-1,Ny kanal
+                https://example.com/ny.m3u8
+                #EXTINF:-1,Beta
+                https://example.com/beta.m3u8
+                #EXTINF:-1,Alpha
+                https://example.com/alpha.m3u8
+            """.trimIndent(),
+            sourceId = "src",
+        )
+
+        val betaBefore = first.channels.first { it.name == "Beta" }.id
+        val betaAfter = reordered.channels.first { it.name == "Beta" }.id
+        assertEquals(betaBefore, betaAfter)
+        assertEquals(
+            first.channels.first { it.name == "Alpha" }.id,
+            reordered.channels.first { it.name == "Alpha" }.id,
+        )
+        // A new channel does not shift the ids of the existing ones.
+        assertEquals(3, reordered.channels.map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun `duplicate stream urls still get unique ids`() {
+        val playlist = M3uParser.parse(
+            content = """
+                #EXTM3U
+                #EXTINF:-1,Samma
+                https://example.com/same.m3u8
+                #EXTINF:-1,Samma igen
+                https://example.com/same.m3u8
+            """.trimIndent(),
+            sourceId = "src",
+        )
+
+        assertEquals(2, playlist.channels.map { it.id }.distinct().size)
     }
 }

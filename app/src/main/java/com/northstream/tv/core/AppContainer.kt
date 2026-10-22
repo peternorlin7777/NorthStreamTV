@@ -6,6 +6,7 @@ import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.RemotePlaylistRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.http.HttpFetcher
+import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.CredentialCipher
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.local.KeystoreCredentialCipher
@@ -30,6 +31,7 @@ class AppContainer(
 
     val sourceStore: SourceStore = SourceStore(appContext, credentialCipher)
     val favoritesStore: FavoritesStore = FavoritesStore(appContext)
+    val continueWatchingStore: ContinueWatchingStore = ContinueWatchingStore(appContext)
 
     private val xtreamRepository = XtreamRepository(xtreamApi)
 

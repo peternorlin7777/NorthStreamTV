@@ -1,0 +1,395 @@
+package com.northstream.tv.ui.library
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.northstream.tv.data.local.ContinueWatchingEntry
+import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.Movie
+import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.SeriesSummary
+import com.northstream.tv.data.playback.PlaybackRequest
+import com.northstream.tv.data.playback.PlaybackRequests
+import com.northstream.tv.ui.components.EmptyPane
+import com.northstream.tv.ui.components.LoadingPane
+import com.northstream.tv.ui.components.MediaCard
+import com.northstream.tv.ui.components.TvButton
+import com.northstream.tv.ui.components.requestFocusWhenReady
+import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.TextMuted
+import com.northstream.tv.ui.theme.TextPrimary
+
+/** One card on the home screen, already resolved from the loaded catalogs. */
+private data class HomeCard(
+    val key: String,
+    val title: String,
+    val subtitle: String?,
+    val imageUrl: String?,
+    val poster: Boolean,
+    val favoriteKey: String,
+    val progress: Float? = null,
+    val badge: String? = null,
+    val request: PlaybackRequest? = null,
+    val series: SeriesSummary? = null,
+)
+
+private data class HomeRow(
+    val id: String,
+    val title: String,
+    val section: LibrarySection,
+    val cards: List<HomeCard>,
+)
+
+/**
+ * Start screen of a profile: only rows that actually have data, so an account without VOD or
+ * without watch history never shows an empty placeholder.
+ *
+ * Rows are horizontally lazy and the whole screen is one `LazyColumn`, so a catalog with tens of
+ * thousands of entries still composes only the visible cards.
+ */
+@Composable
+fun HomePane(
+    source: PlaylistSource,
+    live: Loadable<CatalogData<Channel>>,
+    movies: Loadable<CatalogData<Movie>>,
+    series: Loadable<CatalogData<SeriesSummary>>,
+    favorites: Set<String>,
+    continueWatching: List<ContinueWatchingEntry>,
+    onToggleFavorite: (String) -> Unit,
+    onPlay: (PlaybackRequest) -> Unit,
+    onOpenSeries: (SeriesSummary) -> Unit,
+    onOpenSection: (LibrarySection) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val channels = live.valueOrNull()?.items.orEmpty()
+    val movieItems = movies.valueOrNull()?.items.orEmpty()
+    val seriesItems = series.valueOrNull()?.items.orEmpty()
+
+    val rows = remember(source.id, channels, movieItems, seriesItems, favorites, continueWatching) {
+        buildHomeRows(
+            source = source,
+            channels = channels,
+            movies = movieItems,
+            series = seriesItems,
+            favorites = favorites,
+            continueWatching = continueWatching,
+        )
+    }
+
+    val firstFocus = remember { FocusRequester() }
+    var focusGranted by remember { mutableStateOf(false) }
+    val loading = live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
+
+    LaunchedEffect(rows, loading) {
+        if (rows.isNotEmpty() && !focusGranted) {
+            focusGranted = firstFocus.requestFocusWhenReady()
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize().testTag("home_pane")) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "Hem",
+                style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+            )
+            Text(
+                text = source.name,
+                style = TextStyle(fontSize = 13.sp, color = Accent),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = summary(channels.size, movieItems.size, seriesItems.size),
+                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        when {
+            loading && rows.isEmpty() -> LoadingPane(
+                message = "Hämtar kataloger från servern…",
+                modifier = Modifier.weight(1f),
+            )
+
+            rows.isEmpty() -> EmptyPane(
+                message = "Inget att visa ännu",
+                hint = "Katalogen laddas när profilen är ansluten. Öppna Live-TV, Filmer eller " +
+                    "Serier i menyn till vänster.",
+                modifier = Modifier.weight(1f),
+            )
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                items(rows, key = { it.title }) { row ->
+                    HomeRowContent(
+                        row = row,
+                        favorites = favorites,
+                        onToggleFavorite = onToggleFavorite,
+                        onPlay = onPlay,
+                        onOpenSeries = onOpenSeries,
+                        onOpenSection = onOpenSection,
+                        firstFocus = if (row == rows.first()) firstFocus else null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRowContent(
+    row: HomeRow,
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+    onPlay: (PlaybackRequest) -> Unit,
+    onOpenSeries: (SeriesSummary) -> Unit,
+    onOpenSection: (LibrarySection) -> Unit,
+    firstFocus: FocusRequester?,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = row.title,
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                modifier = Modifier.weight(1f),
+            )
+            if (row.section != LibrarySection.HOME) {
+                TvButton(
+                    label = "Visa alla",
+                    onClick = { onOpenSection(row.section) },
+                    modifier = Modifier.testTag("home_more_${row.section.name.lowercase()}"),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(end = 8.dp),
+        ) {
+            itemsIndexed(row.cards, key = { _, card -> card.key }) { index, card ->
+                MediaCard(
+                    title = card.title,
+                    subtitle = card.subtitle,
+                    imageUrl = card.imageUrl,
+                    favorite = favorites.contains(card.favoriteKey),
+                    poster = card.poster,
+                    progress = card.progress,
+                    badge = card.badge,
+                    onClick = {
+                        val series = card.series
+                        val request = card.request
+                        if (series != null) onOpenSeries(series) else request?.let(onPlay)
+                    },
+                    onToggleFavorite = { onToggleFavorite(card.favoriteKey) },
+                    modifier = Modifier
+                        .width(if (card.poster) 152.dp else 210.dp)
+                        .then(
+                            if (firstFocus != null && index == 0) {
+                                Modifier.focusRequester(firstFocus)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    testTag = "home_${row.id}_item_${card.key.replace(':', '_')}",
+                    favoriteTestTag = "home_${row.id}_fav_${card.key.replace(':', '_')}",
+                )
+            }
+        }
+    }
+}
+
+private fun summary(channels: Int, movies: Int, series: Int): String = buildList {
+    if (channels > 0) add("$channels kanaler")
+    if (movies > 0) add("$movies filmer")
+    if (series > 0) add("$series serier")
+}.joinToString(" · ").ifEmpty { "Laddar…" }
+
+/**
+ * Builds the rows from already-loaded data. Nothing is invented: a row exists only when the
+ * provider returned the content (and, for "new", only when it sent an `added` timestamp).
+ */
+private fun buildHomeRows(
+    source: PlaylistSource,
+    channels: List<Channel>,
+    movies: List<Movie>,
+    series: List<SeriesSummary>,
+    favorites: Set<String>,
+    continueWatching: List<ContinueWatchingEntry>,
+): List<HomeRow> {
+    val channelsById = channels.associateBy { it.id }
+    val moviesById = movies.associateBy { it.id }
+
+    val continueCards = continueWatching.mapNotNull { entry ->
+        val prefix = entry.key.substringBefore(':', "")
+        val itemId = entry.key.substringAfter(':', "")
+        when (prefix) {
+            "live" -> channelsById[itemId]?.let { channel ->
+                HomeCard(
+                    key = entry.key,
+                    title = channel.name,
+                    subtitle = "Senast sedd",
+                    imageUrl = channel.logoUrl,
+                    poster = false,
+                    favoriteKey = "live:${channel.id}",
+                    progress = entry.progress.takeIf { it > 0f },
+                    badge = "FORTSÄTT",
+                    request = PlaybackRequests.live(source, channel),
+                )
+            }
+
+            "vod" -> moviesById[itemId]?.let { movie ->
+                HomeCard(
+                    key = entry.key,
+                    title = movie.name,
+                    subtitle = remaining(entry),
+                    imageUrl = movie.logoUrl,
+                    poster = true,
+                    favoriteKey = "vod:${movie.id}",
+                    progress = entry.progress,
+                    badge = "FORTSÄTT",
+                    request = PlaybackRequests.movie(movie),
+                )
+            }
+
+            else -> null
+        }
+    }
+
+    val favouriteChannels = channels
+        .filter { favorites.contains("live:${it.id}") }
+        .map { channel ->
+            HomeCard(
+                key = "live:${channel.id}",
+                title = channel.name,
+                subtitle = channel.groupTitle,
+                imageUrl = channel.logoUrl,
+                poster = false,
+                favoriteKey = "live:${channel.id}",
+                request = PlaybackRequests.live(source, channel),
+            )
+        }
+
+    val favouriteMovies = movies
+        .filter { favorites.contains("vod:${it.id}") }
+        .map { movie ->
+            HomeCard(
+                key = "vod:${movie.id}",
+                title = movie.name,
+                subtitle = movie.rating?.takeIf { it.isNotBlank() }?.let { "★ $it" },
+                imageUrl = movie.logoUrl,
+                poster = true,
+                favoriteKey = "vod:${movie.id}",
+                request = PlaybackRequests.movie(movie),
+            )
+        }
+
+    val favouriteSeries = series
+        .filter { favorites.contains("series:${it.id}") }
+        .map { summary ->
+            HomeCard(
+                key = "series:${summary.id}",
+                title = summary.name,
+                subtitle = summary.year ?: summary.groupTitle,
+                imageUrl = summary.coverUrl,
+                poster = true,
+                favoriteKey = "series:${summary.id}",
+                series = summary,
+            )
+        }
+
+    val newestMovies = movies
+        .filter { (it.addedAtSeconds ?: 0) > 0 }
+        .sortedByDescending { it.addedAtSeconds }
+        .take(NEWEST_LIMIT)
+        .map { movie ->
+            HomeCard(
+                key = "vod:${movie.id}",
+                title = movie.name,
+                subtitle = movie.groupTitle,
+                imageUrl = movie.logoUrl,
+                poster = true,
+                favoriteKey = "vod:${movie.id}",
+                badge = "NY",
+                request = PlaybackRequests.movie(movie),
+            )
+        }
+
+    val newestSeries = series
+        .filter { (it.addedAtSeconds ?: 0) > 0 }
+        .sortedByDescending { it.addedAtSeconds }
+        .take(NEWEST_LIMIT)
+        .map { summary ->
+            HomeCard(
+                key = "series:${summary.id}",
+                title = summary.name,
+                subtitle = summary.year ?: summary.groupTitle,
+                imageUrl = summary.coverUrl,
+                poster = true,
+                favoriteKey = "series:${summary.id}",
+                series = summary,
+            )
+        }
+
+    return listOfNotNull(
+        HomeRow("continue", "Fortsätt titta", LibrarySection.HOME, continueCards)
+            .takeIf { it.cards.isNotEmpty() },
+        HomeRow("favourite_channels", "Favoritkanaler", LibrarySection.FAVORITES, favouriteChannels)
+            .takeIf { it.cards.isNotEmpty() },
+        HomeRow("favourite_movies", "Favoritfilmer", LibrarySection.FAVORITES, favouriteMovies)
+            .takeIf { it.cards.isNotEmpty() },
+        HomeRow("favourite_series", "Favoritserier", LibrarySection.FAVORITES, favouriteSeries)
+            .takeIf { it.cards.isNotEmpty() },
+        HomeRow("new_movies", "Nya filmer", LibrarySection.MOVIES, newestMovies)
+            .takeIf { it.cards.isNotEmpty() },
+        HomeRow("new_series", "Nya serier", LibrarySection.SERIES, newestSeries)
+            .takeIf { it.cards.isNotEmpty() },
+    )
+}
+
+private fun remaining(entry: ContinueWatchingEntry): String {
+    if (entry.durationMs <= 0) return "Fortsätt titta"
+    val left = ((entry.durationMs - entry.positionMs) / 60_000).coerceAtLeast(1)
+    return "$left min kvar"
+}
+
+private const val NEWEST_LIMIT = 20

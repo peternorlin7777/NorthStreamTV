@@ -24,6 +24,7 @@ object M3uParser {
 
     fun parse(content: String, sourceId: String): Playlist {
         val channels = mutableListOf<Channel>()
+        val usedIds = mutableSetOf<String>()
         var pendingName: String? = null
         var pendingAttributes: Map<String, String> = emptyMap()
         var pendingGroup: String? = null
@@ -54,7 +55,9 @@ object M3uParser {
                         ?: PlaylistDefaults.UNCATEGORIZED_GROUP
 
                     channels += Channel(
-                        id = "${sourceId}_${index}",
+                        // Derived from the stream URL, not the list position: a reordered playlist
+                        // must not orphan favourites or change what the user starred.
+                        id = stableId(sourceId, line, usedIds),
                         name = name,
                         streamUrl = line,
                         groupTitle = group,
@@ -76,6 +79,22 @@ object M3uParser {
             categories = buildCategories(channels),
             channels = channels,
         )
+    }
+
+    /** FNV-1a over the stream URL, so the id is stable across restarts and reorderings. */
+    private fun stableId(sourceId: String, streamUrl: String, used: MutableSet<String>): String {
+        var hash = 0x811C9DC5u
+        for (byte in streamUrl.toByteArray(Charsets.UTF_8)) {
+            hash = (hash xor byte.toUByte().toUInt()) * 0x01000193u
+        }
+        val base = "${sourceId}_${hash.toString(16).padStart(8, '0')}"
+        var candidate = base
+        var suffix = 2
+        while (!used.add(candidate)) {
+            candidate = "${base}_$suffix"
+            suffix++
+        }
+        return candidate
     }
 
     private fun buildCategories(channels: List<Channel>): List<Category> =

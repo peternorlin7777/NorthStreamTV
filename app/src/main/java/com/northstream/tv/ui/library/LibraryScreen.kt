@@ -1,7 +1,6 @@
 package com.northstream.tv.ui.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
+import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
@@ -48,16 +48,17 @@ import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 
 /**
- * Xtream profile workspace: Live-TV, Filmer, Serier, TV-guide and Inställningar.
+ * Xtream profile workspace: Hem, Live-TV, Filmer, Serier, Favoriter, TV-guide and Inställningar.
  *
- * Built for both input models: the rail and every list auto-focus for the D-pad, and all
- * controls are ordinary tap targets on a touch screen.
+ * Built for both input models: the rail and every list auto-focus for the D-pad, and all controls
+ * are ordinary tap targets on a touch screen.
  */
 @Composable
 fun LibraryScreen(
     source: PlaylistSource,
     repository: ContentRepository,
     favoritesStore: FavoritesStore,
+    continueWatchingStore: ContinueWatchingStore,
     connectionTester: XtreamConnectionTester,
     onBack: () -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
@@ -75,11 +76,15 @@ fun LibraryScreen(
     val movies by viewModel.movies.collectAsStateWithLifecycle()
     val series by viewModel.series.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
+    val guide by viewModel.guide.collectAsStateWithLifecycle()
     val epg by viewModel.epg.collectAsStateWithLifecycle()
     val guideChannel by viewModel.guideChannel.collectAsStateWithLifecycle()
 
-    var section by remember(source.id) { mutableStateOf(LibrarySection.LIVE) }
+    var section by remember(source.id) { mutableStateOf(LibrarySection.HOME) }
     var favorites by remember(source.id) { mutableStateOf(favoritesStore.load(source.id)) }
+    var continueWatching by remember(source.id) {
+        mutableStateOf(continueWatchingStore.resumable(source.id))
+    }
     var editingProfile by remember(source.id) { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -87,6 +92,14 @@ fun LibraryScreen(
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
+    }
+
+    // The guide needs the channel list and one bulk request; load it when the section is opened.
+    LaunchedEffect(section, live) {
+        if (section == LibrarySection.GUIDE && live is Loadable.Ready) viewModel.loadGuide()
+        if (section == LibrarySection.HOME) {
+            continueWatching = continueWatchingStore.resumable(source.id)
+        }
     }
 
     BackHandler(onBack = onBack)
@@ -99,6 +112,7 @@ fun LibraryScreen(
         Rail(
             source = source,
             section = section,
+            favoritesCount = favorites.size,
             onSelect = { section = it },
             onBack = onBack,
         )
@@ -107,6 +121,19 @@ fun LibraryScreen(
 
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             when (section) {
+                LibrarySection.HOME -> HomePane(
+                    source = source,
+                    live = live,
+                    movies = movies,
+                    series = series,
+                    favorites = favorites,
+                    continueWatching = continueWatching,
+                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                    onPlay = onPlay,
+                    onOpenSeries = onOpenSeries,
+                    onOpenSection = { section = it },
+                )
+
                 LibrarySection.LIVE -> CatalogPane(
                     title = "Live-TV",
                     state = live,
@@ -168,10 +195,27 @@ fun LibraryScreen(
                     testTagPrefix = "series",
                 )
 
+                LibrarySection.FAVORITES -> FavoritesPane(
+                    source = source,
+                    live = live,
+                    movies = movies,
+                    series = series,
+                    favorites = favorites,
+                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                    onPlay = onPlay,
+                    onOpenSeries = onOpenSeries,
+                    onOpenSection = { section = it },
+                )
+
                 LibrarySection.GUIDE -> GuidePane(
                     live = live,
-                    epg = epg,
+                    guide = guide,
+                    favorites = favorites,
+                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                    onPlayChannel = { channel -> onPlay(PlaybackRequests.live(source, channel)) },
+                    onRefreshGuide = viewModel::refreshGuide,
                     selectedChannel = guideChannel,
+                    epg = epg,
                     onSelectChannel = viewModel::selectGuideChannel,
                     onRetryLive = viewModel::retryLive,
                     onRetryEpg = viewModel::retryEpg,
@@ -186,10 +230,16 @@ fun LibraryScreen(
                     onEditProfile = { editingProfile = true },
                     onDeleteProfile = {
                         favoritesStore.clear(source.id)
+                        continueWatchingStore.clear(source.id)
                         onProfileDeleted()
                     },
                     onOpenDemo = onOpenDemo,
                     onClearFavorites = { favorites = favoritesStore.clear(source.id) },
+                    onClearContinueWatching = {
+                        continueWatchingStore.clear(source.id)
+                        continueWatching = emptyList()
+                    },
+                    continueWatchingCount = continueWatching.size,
                 )
             }
         }
@@ -212,6 +262,7 @@ fun LibraryScreen(
 private fun Rail(
     source: PlaylistSource,
     section: LibrarySection,
+    favoritesCount: Int,
     onSelect: (LibrarySection) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -243,11 +294,24 @@ private fun Rail(
                     .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
                     .testTag("rail_${entry.name.lowercase()}"),
             ) {
-                Text(
-                    text = entry.label,
-                    style = TextStyle(fontSize = 14.sp, color = TextPrimary),
-                    maxLines = 1,
-                )
+                Row {
+                    Text(
+                        text = entry.label,
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = if (section == entry) FontWeight.Bold else FontWeight.Normal,
+                            color = TextPrimary,
+                        ),
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (entry == LibrarySection.FAVORITES && favoritesCount > 0) {
+                        Text(
+                            text = favoritesCount.toString(),
+                            style = TextStyle(fontSize = 12.sp, color = Accent),
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

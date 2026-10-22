@@ -6,6 +6,67 @@ eller Android Studio krävs.
 
 ## Funktioner
 
+**Gränssnitt (Compose for TV)**
+
+- Sju destinationer i vänsterpanelen: **Hem**, **Live-TV**, **Filmer**, **Serier**, **Favoriter**,
+  **TV-guide** och **Inställningar**. Panelen, korten och kategorilistorna är byggda för
+  fjärrkontrollens D-pad (OK/Back) och fungerar även med pekskärm.
+- **Hem** visar bara rader som har data: *Fortsätt titta*, *Favoritkanaler*, *Favoritfilmer*,
+  *Favoritserier*, *Nya filmer* och *Nya serier*. Nya-raderna byggs enbart på leverantörens egna
+  `added`/`last_modified`-tidsstämplar, aldrig på påhittade datum.
+- Filmaffischer i 2:3, kanallogotyper, tydlig fokusram/skala, laddnings-, tom- och felvyer per
+  sektion samt hantering av saknade bilder (initialbokstav i stället för trasig bild).
+- Katalogerna renderas lazy (`LazyVerticalGrid`/`LazyRow`) och filtreringen räknas bara om när ett
+  filter faktiskt ändras, så en katalog med tiotusentals filmer aldrig kopieras vid varje omritning.
+
+**Favoriter (kanaler, filmer och serier)**
+
+- Stjärna på varje kort i Live-TV, Filmer, Serier, M3U-vyn och i TV-guiden. Favoritstatus syns
+  direkt i korten, och en stjärnfiltrerad vy finns i varje katalog.
+- **Favoriter**-vyn samlar allt med filter för *Alla / Kanaler / Filmer / Serier*, direktuppspelning
+  från korten och genvägar till sektionerna.
+- Nycklar är stabila provider-id:n (`live:<id>`, `vod:<id>`, `series:<id>`) och lagras per profil.
+  M3U-kanaler får id:n som härleds från ström-URL:en (FNV-1a), inte från listpositionen, så en
+  omsorterad spellista tappar inte favoriter. Nyckelformatet är oförändrat sedan tidigare
+  versioner, så redan sparade favoriter fungerar utan migrering.
+- Ett tillfälligt nätverksfel eller en saknad post raderar aldrig favoriten: nyckeln ligger kvar och
+  kortet dyker upp igen när katalogen finns. Dubbletter kan inte uppstå (`StringSet`), och
+  favoriterna följer profilen. Antal saknade favoriter visas i vyn.
+
+**TV-guide**
+
+- Tidsbaserat rutnät: kanaler i vänsterkolumnen, programblock på en tidslinje med timmarkeringar,
+  en markerad "nu"-linje och **PÅGÅR**-markering för aktuellt program.
+- Programdetaljer med titel, kanal, start/sluttid och beskrivning, plus **Spela kanal** och
+  favoritmarkering direkt i dialogen.
+- Favoritfilter (`★ Favoritkanaler`), **Uppdatera** (tvingar ny hämtning) och start av en kanal
+  direkt från guidekolumnen.
+- Guiden hämtas som **XMLTV** i ett enda anrop (`xmltv.php`) och cachas i minnet i 10 minuter, så
+  den gör aldrig ett anrop per synlig kanal. Saknar panelen XMLTV-data visas en förklaring och
+  guiden faller tillbaka på den tidigare kanal-för-kanal-tablån (`get_short_epg` med
+  `get_simple_data_table` som reserv) – ingen programinformation hittas på.
+- Tiderna tolkas med den offset som står i XMLTV-dokumentet och visas i enhetens lokala tidszon.
+
+**Fortsätt titta**
+
+- Spelaren sparar position och längd per profil och objekt (max 20 poster). Endast metadata och en
+  innehållsnyckel lagras – aldrig ström-URL:er eller inloggningsuppgifter.
+- Ett påbörjat VOD-avsnitt/film visas på Hem med progressbar och "X min kvar"; nästa uppspelning
+  fortsätter från sparad position (positioner under 5 s eller nära slutet ignoreras).
+- Kan rensas i Inställningar och raderas när en profil tas bort.
+
+**Spelare**
+
+- Tydlig **X-knapp** uppe till höger, alltid synlig under uppspelning och åtkomlig med D-pad
+  (Upp från kontrollerna, OK för att stänga).
+- X-knappen, systemets backgest/Back-knapp och felpanelens **Tillbaka** använder samma
+  stängningsfunktion: positionen sparas, den enda spelarinstansen stoppas och släpps, och appen
+  återgår till vyn som startade uppspelningen. Inget ljud fortsätter i bakgrunden.
+- Egna kontroller i Compose (paus/spela, −10 s, +10 s, tid och progress) som tonas ut automatiskt
+  efter sex sekunder och visas igen vid första knapptryck. Ingen dubbel spelare skapas.
+- Leverantörens format provas först (`allowed_output_formats`, `container_extension`) med
+  reservformat (`.ts`, `.mp4`, `.mkv`) innan ett tydligt fel visas.
+
 **Xtream Codes (prioriterad väg)**
 
 - Inloggningsformulär: profilnamn (valfritt), serveradress med protokoll och port, användarnamn,
@@ -15,13 +76,9 @@ eller Android Studio krävs.
 - Fullständig API-klient för de dokumenterade anropen: `player_api.php` (konto),
   `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`,
   `get_series_categories`, `get_series`, `get_series_info`, `get_short_epg` (med
-  `get_simple_data_table` som reserv).
-- Fem separata vyer: **Live-TV**, **Filmer**, **Serier**, **TV-guide** och **Inställningar**.
+  `get_simple_data_table` som reserv) samt `xmltv.php` för TV-guiden.
 - Kategorier, sökning och favoriter i varje sektion, laddningsindikatorer och tydliga
   felmeddelanden per sektion (ett trasigt API-område gömmer inte de andra).
-- Uppspelning via Media3/ExoPlayer med leverantörens format först (`allowed_output_formats`,
-  `container_extension`) och automatiska reservformat (`.ts`, `.mp4`, `.mkv`) innan ett tydligt
-  fel visas.
 
 **Övrigt**
 
@@ -31,7 +88,6 @@ eller Android Studio krävs.
   Äldre klartextposter migreras automatiskt vid första läsningen.
 - Inget lösenord och inga fullständiga autentiserade URL:er skrivs till loggar; en
   redigeringsfunktion (`Redaction`) finns för URL:er som ändå behöver visas.
-- D-pad-anpassat gränssnitt: startfokus, fokusramar och skalbara kort i alla vyer.
 
 ## Xtream: så byggs anropen
 
@@ -41,7 +97,8 @@ eller Android Studio krävs.
 | Live | `action=get_live_categories` + `action=get_live_streams` |
 | Film | `action=get_vod_categories` + `action=get_vod_streams` |
 | Serier | `action=get_series_categories` + `action=get_series` + `action=get_series_info&series_id=…` |
-| EPG | `action=get_short_epg&stream_id=…&limit=…`, reserv: `action=get_simple_data_table&stream_id=…` |
+| EPG (per kanal) | `action=get_short_epg&stream_id=…&limit=…`, reserv: `action=get_simple_data_table&stream_id=…` |
+| EPG (hela kontot) | `xmltv.php?username=…&password=…` |
 | Liveström | `{server}/live/{user}/{pass}/{stream_id}.{ext}` |
 | Film | `{server}/movie/{user}/{pass}/{stream_id}.{container_extension}` |
 | Avsnitt | `{server}/series/{user}/{pass}/{episode_id}.{container_extension}` |
@@ -54,6 +111,19 @@ Felöversättning: timeout, okänd värd, TLS-fel, HTTP-fel, HTML-svar (fel serv
 ogiltig JSON blir alla läsbara `XtreamException`-meddelanden utan uppgifter i klartext.
 Saknar leverantören en funktion (t.ex. ingen EPG eller inga filmer) visas en tom vy med
 förklaring i stället för ett fel.
+
+## TV-guiden: XMLTV i stället för ett anrop per kanal
+
+`xmltv.php` returnerar hela kontots programtablå (flera megabyte för många kanaler). Svaret läses
+därför som en **ström** och `XmltvParser` plockar bara ut `<programme>`-element för profilens
+`epg_channel_id` inom det visade tidsfönstret (en timme bakåt, elva timmar framåt). Antalet
+program som behålls är hårt begränsat (20 000) och parsern bygger aldrig ett DOM-träd, vilket
+håller minnet platt även på billiga TV-boxar.
+
+Resultatet cachas i minnet per profil i 10 minuter (`XtreamGuide`), så att bläddra mellan
+sektioner inte hämtar guiden igen. **Uppdatera** tvingar en ny hämtning. Om panelen svarar med
+HTML, 404 eller en tom tablå visas ett tydligt meddelande och den gamla kanalvisa tablån används
+i stället – guiden fyller aldrig i program som leverantören inte skickat.
 
 ## Stora filmkataloger (minnesfix)
 
@@ -75,9 +145,9 @@ vilket är precis det fel användare såg. `XtreamCatalogStreamingTest` täcker 
 inläsning (bara en liten del av svaret läses för de första posterna), stora kataloger, BOM,
 tomma/avkortade/ofullständiga svar och att `OutOfMemoryError` aldrig förkläs till ”ogiltig JSON”.
 
-Posters laddas lazy (`LazyVerticalGrid` renderar bara synliga kort) och Coil-cachen är begränsad
-till `min(heap/8, 24 MB)` i stället för standardvärdet 25 % av heapen. Filtreringen i
-katalogvyn räknas bara om när ett filter faktiskt ändras, inte vid varje omritning.
+Nya vyer påverkar inte detta: Hem, Favoriter och guiden återanvänder katalogerna som redan är
+inlästa, filtrerar dem bara när ett filter ändras och renderar lazy. Coil-cachen är begränsad
+till `min(heap/8, 24 MB)` i stället för standardvärdet 25 % av heapen.
 
 ## Hämta APK-filen med bara en mobil
 
@@ -103,7 +173,7 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
    - **USB-minne** om TV:n har USB-port: kopiera APK:n till minnet och öppna den med en
      filhanterare på TV:n.
    - **Downloader (AFTVnews)** på TV:n kan hämta APK:n från en direktlänk – en sådan länk
-     skapas enklast som en GitHub Release (se "Nästa steg" nedan).
+     skapas enklast som en GitHub Release (se "Begränsningar" nedan).
 5. **Tillåt installation** – första gången måste du godkänna "Installera okända appar" för den
    app du använder (Send files to TV / filhanteraren).
 6. **Starta NorthStream TV** från TV:ns apprad (bannern heter *NorthStream TV*). Öppna
@@ -121,7 +191,7 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
 - Sätter upp **JDK 17 (Temurin)** med Gradle-cache.
 - Installerar **Android SDK** (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`)
   och accepterar licenser – fungerar utan Android Studio.
-- Kör **`./gradlew testDebugUnitTest`** (104 JVM-/Robolectric-tester) och
+- Kör **`./gradlew testDebugUnitTest`** (179 JVM-/Robolectric-tester) och
   **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v4`**
   som artifacten `northstream-tv-debug-apk`. Vid testfel laddas även testrapporten upp.
@@ -134,34 +204,38 @@ minSdk 24.
 ```
 app/src/main/java/com/northstream/tv/
 ├── MainActivity.kt                  Compose for TV-startpunkt (immersive mode)
-├── NorthStreamApplication.kt        Äger AppContainer
+├── NorthStreamApplication.kt        Äger AppContainer + begränsad Coil-cache
 ├── core/AppContainer.kt             Manuell DI (lätt att byta mot Hilt)
 ├── data/
 │   ├── model/Playlist.kt            PlaylistSource, Category, Channel, StreamKind
 │   ├── model/Content.kt             Movie, SeriesSummary/Detail, EpgEntry, XtreamAccount
-│   ├── ContentRepository.kt         Interface för Live/Filmer/Serier/EPG/Konto
+│   ├── ContentRepository.kt         Interface för Live/Filmer/Serier/EPG/Guide/Konto
 │   ├── PlaylistRepository.kt        Interface + RemotePlaylistRepository
 │   ├── Redaction.kt                 Tar bort uppgifter ur URL:er före visning/logg
-│   ├── playback/PlaybackRequest.kt  Kandidatlistor per format (m3u8/ts/mp4/mkv)
-│   ├── m3u/M3uParser.kt             Ren Kotlin-parser, helt enhetstestad
+│   ├── playback/PlaybackRequest.kt  Kandidatlistor per format + innehållsnyckel
+│   ├── epg/Guide.kt                 Guide-modeller, tidsfönster, GuideRepository
+│   ├── epg/XmltvParser.kt           Strömmande XMLTV-läsare + tidszonsmedveten tidsparser
+│   ├── m3u/M3uParser.kt             Ren Kotlin-parser med URL-baserade stabila id:n
 │   ├── m3u/M3uPlaylistRepository.kt
-│   ├── xtream/XtreamApi.kt          Dedikerad API-klient med felöversättning
-│   ├── xtream/XtreamUrls.kt         URL-byggare + servervalidering
+│   ├── xtream/XtreamApi.kt          API-klient med felöversättning
+│   ├── xtream/XtreamGuide.kt        XMLTV-hämtning + 10-minuterscache per profil
+│   ├── xtream/XtreamUrls.kt         URL-byggare (player_api.php, strömmar, xmltv.php)
 │   ├── xtream/XtreamParser.kt       JSON → domänmodell (konto, VOD, serier, EPG)
-│   ├── xtream/XtreamJson.kt         Tålig JSON-läsning + strömmande VOD-array (id/rating som tal eller sträng)
+│   ├── xtream/XtreamJson.kt         Tålig JSON-läsning + strömmande VOD-array
 │   ├── xtream/XtreamLogin.kt        Formulärvalidering (ren Kotlin)
 │   ├── xtream/XtreamRepository.kt   Repository för en profil
 │   ├── local/SourceStore.kt         Profiler med krypterat lösenord + migrering
 │   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
-│   ├── local/FavoritesStore.kt      Favoriter per profil
+│   ├── local/FavoritesStore.kt      Typade favoriter per profil (live/vod/series)
+│   ├── local/ContinueWatchingStore.kt  Positioner per profil, utan URL:er
 │   └── http/HttpFetcher.kt          OkHttp med timeouts; strömmar stora svar
 └── ui/
-    ├── NorthStreamApp.kt            Tillståndsbaserad navigering
+    ├── NorthStreamApp.kt            Tillståndsbaserad navigering + progresslagring
     ├── sources/                     Startvy + M3U-dialog + Xtream-inloggning
-    ├── library/                     Library-vy, sektioner, guide, inställningar, seriedetalj
-    ├── browse/                      Enkel kanalvy för M3U/demo
-    ├── player/                      Media3-spelare med formatreserv och felpanel
-    └── components/                  TvButton, TvTextField, fokus, lägen (loading/error/empty)
+    ├── library/                     Hem, kataloger, favoriter, TV-guide, seriedetalj, inställningar
+    ├── browse/                      Kanalvy för M3U/demo med favoritfilter
+    ├── player/                      Media3-spelare med X-knapp, kontroller och resume
+    └── components/                  MediaCard, TvButton, TvTextField, fokus, lägen
 ```
 
 ## Testdata (endast öppna, legitima källor)
@@ -178,56 +252,73 @@ app/src/main/java/com/northstream/tv/
 
 Inga privata IPTV-konton, lösenord eller leverantörs-URL:er finns i källkoden eller i testerna.
 Alla testuppgifter är påhittade (`testuser` / `synthetic-pass` mot `panel.example`), och alla
-API-tester körs mot MockWebServer.
+API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 
 ## Verifierat resultat
 
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
-- `./gradlew testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **118 tester, 0 fel, 0 överhoppade**:
-  - `M3uParserTest` 6, `M3uPlaylistRepositoryTest` 4 (inkl. att demolistan fortfarande är giltig)
-  - `XtreamUrlsTest` 4 (normalisering, kodning, live/movie/series-URL:er)
+- `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
+- **179 tester, 0 fel, 0 överhoppade**:
+  - `M3uParserTest` 8 (inkl. stabila id:n vid omsortering och dubbla URL:er),
+    `M3uPlaylistRepositoryTest` 4
+  - `XtreamUrlsTest` 4, `XtreamParserTest` 5
   - `XtreamApiTest` 13 (MockWebServer: konto, live, VOD, serier, serieinfo, EPG + reserv-EPG,
     HTTP 503, HTML-svar, ogiltig JSON, timeout, saknade uppgifter – och att felmeddelanden
     aldrig innehåller användarnamn/lösenord)
-  - `XtreamRepositoryTest` 2, `XtreamParserTest` 5
-  - `XtreamContentParserTest` 15 (konto aktivt/utgånget/avvisat, filmer, serier, säsonger,
-    avsnitt, base64-kodad EPG, tomma svar)
-  - `XtreamLoginValidatorTest` 9 (protokoll, port, snedstreck, `player_api.php`, obligatoriska fält)
-  - `PlaybackRequestsTest` 7 (formatordning, reserver, MIME-typer, query-URL:er)
-  - `RedactionTest` 4, `SourceStoreTest` 6 (kryptering på disk, migrering, favoritisolering)
-  - `SourcesScreenInteractionTest` 8, `XtreamLoginDialogTest` 8 (dolt lösenord, visa/dölj,
-    valideringsfel, Anslut mot fejkad server, D-pad, Spara)
-  - `LibraryScreenTest` 10 (sektioner, sökning, kategorier, favoritfilter, TV-guide, inställningar,
-    fel + "Försök igen", D-pad-start av uppspelning, profilredigering)
-  - `NavigationInteractionTest` 3 (Demokanaler → kanalvy, Tillbaka, felvy)
-  - `XtreamCatalogStreamingTest` 11 (stor filkatalog från filström, lat inläsning, BOM,
-    tomma/ofullständiga svar, post utan `stream_id`, avvisad inloggning, OOM förkläs inte)
-  - `XtreamLargeCatalogApiTest` 1 (6 000 filmer över HTTP/MockWebServer)
+  - `XtreamGuideTest` 7 (XMLTV-mappning via `epg_channel_id`, okända kanaler, 10-minuterscache,
+    tvingad uppdatering, HTML/404, kanaler utan EPG-id, saknade uppgifter)
+  - `XmltvParserTest` 11 (offset i dokumentet, entiteter, CDATA, halvöppet tidsfönster,
+    kanalfilter, programtak, avkortad XML, skräptider, lokal tidszon)
+  - `XtreamContentParserTest` 15, `XtreamLoginValidatorTest` 9, `XtreamRepositoryTest` 2
+  - `PlaybackRequestsTest` 7, `RedactionTest` 4
+  - `SourceStoreTest` 6 (kryptering på disk, migrering, favoritisolering)
+  - `FavoritesStoreTest` 7 (typade favoriter, dubbletter, persistens, profiler, gamla nycklar)
+  - `ContinueWatchingStoreTest` 8 (position, klart-objekt, tak, isolering, ingen URL i lagringen,
+    trasig payload)
+  - `LibraryScreenTest` 10 (sektioner, sökning, kategorier, favoritfilter, guide-fallback,
+    inställningar, fel + "Försök igen", D-pad-start av uppspelning, profilredigering)
+  - `HomeAndFavoritesTest` 11 (Hem-rader bara med data, Fortsätt titta, favoritfilter,
+    favoritvy med direktuppspelning, ta bort favorit, D-pad i sektionspanelen)
+  - `GuideGridTest` 7 (rutnät, PÅGÅR, programdetaljer + spela kanal, favoritfilter, uppdatering,
+    saknad/felande guide)
+  - `PlayerScreenTest` 7 (X-knapp för live/film/avsnitt, X och backgest stänger och släpper
+    spelaren, X nås med D-pad + OK, kontroller)
+  - `NavigationInteractionTest` 4 (Demokanaler → kanalvy, Tillbaka, felvy, M3U-favorit + filter)
+  - `SourcesScreenInteractionTest` 8, `XtreamLoginDialogTest` 8
+  - `XtreamCatalogStreamingTest` 11, `XtreamLargeCatalogApiTest` 1
   - `XtreamCatalogMemoryTest` 2 (12 000 filmer i 40 MB heap; gamla strategin får OOM)
 - APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (storleken varierar något mellan byggen).
-- `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.1.0,
+- `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version **1.2.0 (versionCode 4)**,
   minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och ikon.
 
-**Inte verifierat automatiskt:** faktisk uppspelning, Keystore-kryptering och interaktion på en
-fysisk Android TV/Google TV-enhet eller emulator – molnmiljön saknar enhetsemulering och
-Android Keystore finns bara på en riktig enhet. Allt ovan är verifierat i JVM-/Robolectric-tester
-som injicerar riktiga pek- och tangenthändelser, men en manuell kontroll återstår. Testa:
-installera APK:n, lägg till din Xtream-profil med **Anslut** (kontrollera statusraden), öppna
-Live-TV/Filmer/Serier/TV-guide, spela en kanal, och starta om appen för att se att profilen
-finns kvar med krypterat lösenord.
+**Inte verifierat automatiskt:** faktisk uppspelning, Keystore-kryptering, TV-guidens utseende på
+stor skärm och interaktion på en fysisk Android TV/Google TV-enhet eller emulator – molnmiljön
+saknar enhetsemulering och Android Keystore finns bara på en riktig enhet. Testerna injicerar
+riktiga pek- och tangenthändelser (inkl. D-pad) och använder en fejkad Media3-spelare för att
+verifiera stängningslogiken, men en manuell kontroll återstår. Testa särskilt:
 
-Minnesfixen är verifierad i JVM med begränsad heap (40 MB) och i enhetstester, men enhetens
-verkliga heap och leverantörens faktiska katalogstorlek syns bara på din TV. Om filmerna
-fortfarande visar minnesfel behöver vi veta hur många filmer servern returnerar.
+1. **Hem** – att raderna stämmer med ditt abonnemang och att "Fortsätt titta" dyker upp efter att
+   du pausat en film och gått tillbaka.
+2. **Favoriter** – markera kanal/film/serie, starta om appen och kontrollera att stjärnorna finns
+   kvar och att Favoriter-vyn visar dem.
+3. **TV-guide** – att din panel faktiskt publicerar `xmltv.php`; annars visas förklarande
+   fallback. Kontrollera att tiderna stämmer med din tidszon och att "NU"-linjen ligger rätt.
+4. **X-knappen** – att den syns i övre högra hörnet för live, film och avsnitt, att den nås med
+   piltangenter och att ljudet tystnar direkt när du stänger.
+5. Att Live-TV, filmer och serier fortfarande spelar som förut.
 
 ## Begränsningar och manuella steg
 
 - **Ingen enhetsverifiering i molnet.** Se ovan; det är det enda som inte är automatiskt testat.
+- **TV-guiden kräver XMLTV-stöd** hos leverantören för rutnätet. Utan det används den kanalvisa
+  tablån, och då visas bara en kanal i taget.
+- Guiden visar ett fönster på en timme bakåt och elva timmar framåt. Program utanför fönstret
+  hämtas inte, och extremt stora tablåer klipps vid 20 000 program (markeras i vyn).
+- **Fortsätt titta** gäller filmer och serieavsnitt. Livekanaler har ingen resume-position, och
+  avsnitt som inte längre finns i katalogen visas inte på Hem (positionen sparas ändå per nyckel).
 - Textinmatning på TV använder systemets skärmtangentbord. På en del TV-fjärrkontroller är det
   omständligt att skriva långa lösenord; använd en touchfjärr eller telefon-app om möjligt.
-- Favoriter lagras per profil och kan rensas i Inställningar. Det finns ingen historik ännu.
 - M3U-import är kvar men prioriteras efter Xtream; M3U-vyn visar livekanaler, inte film/serie.
 - Klartext-HTTP är tillåtet eftersom många lagliga IPTV-leverantörer fortfarande använder HTTP
   (se `res/xml/network_security_config.xml`). Stäng av om din leverantör bara använder HTTPS.

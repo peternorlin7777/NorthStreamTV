@@ -36,6 +36,8 @@ fun FocusableTile(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     contentPadding: Int = 12,
+    /** Called when the tile gains focus (the guide uses it to scroll a block into view). */
+    onFocused: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -57,7 +59,10 @@ fun FocusableTile(
                 color = borderColor,
                 shape = shape,
             )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused?.invoke()
+            }
             .clickable(onClick = onClick)
             .padding(contentPadding.dp),
     ) {
