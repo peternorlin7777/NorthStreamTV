@@ -55,6 +55,30 @@ ogiltig JSON blir alla läsbara `XtreamException`-meddelanden utan uppgifter i k
 Saknar leverantören en funktion (t.ex. ingen EPG eller inga filmer) visas en tom vy med
 förklaring i stället för ett fel.
 
+## Stora filmkataloger (minnesfix)
+
+`get_vod_streams` är det enda Xtream-svaret utan praktisk storleksgräns. En del paneler
+returnerar tiotusentals filmer (flera megabyte JSON). Tidigare lästes hela svaret in som en
+sträng och byggdes sedan upp till ett komplett JSON-träd, vilket kan bli många gånger större än
+själva svaret och gav `OutOfMemoryError` på TV-boxar med liten heap – Live-TV och serier
+fungerade samtidigt som filmerna inte kunde tolkas.
+
+Nu strömmas filmsvaret: `HttpFetcher.useStream` lämnar OkHttp-svaret som en `InputStream` och
+`XtreamJson.objectSequence` tolkar en film i taget. Bara den färdiga `List<Movie>` behålls i
+minnet, och kategorierna hämtas före filmsvaret så att båda svaren aldrig ligger i minnet
+samtidigt. Övriga endpoints (konto, kategorier, serier, EPG) är små och läses som förut, så
+Live-TV och serieuppspelning är oförändrade.
+
+Skyddet testas i `XtreamCatalogMemoryTest`: en syntetisk katalog med 12 000 filmer tolkas i en
+separat JVM med 40 MB heap. Samma katalog med den gamla strategin (`--legacy`) får slut på minne,
+vilket är precis det fel användare såg. `XtreamCatalogStreamingTest` täcker dessutom lat
+inläsning (bara en liten del av svaret läses för de första posterna), stora kataloger, BOM,
+tomma/avkortade/ofullständiga svar och att `OutOfMemoryError` aldrig förkläs till ”ogiltig JSON”.
+
+Posters laddas lazy (`LazyVerticalGrid` renderar bara synliga kort) och Coil-cachen är begränsad
+till `min(heap/8, 24 MB)` i stället för standardvärdet 25 % av heapen. Filtreringen i
+katalogvyn räknas bara om när ett filter faktiskt ändras, inte vid varje omritning.
+
 ## Hämta APK-filen med bara en mobil
 
 Bygget körs automatiskt vid varje push till `main` och kan även startas manuellt.
@@ -124,13 +148,13 @@ app/src/main/java/com/northstream/tv/
 │   ├── xtream/XtreamApi.kt          Dedikerad API-klient med felöversättning
 │   ├── xtream/XtreamUrls.kt         URL-byggare + servervalidering
 │   ├── xtream/XtreamParser.kt       JSON → domänmodell (konto, VOD, serier, EPG)
-│   ├── xtream/XtreamJson.kt         Tålig JSON-läsning (id/rating som tal eller sträng)
+│   ├── xtream/XtreamJson.kt         Tålig JSON-läsning + strömmande VOD-array (id/rating som tal eller sträng)
 │   ├── xtream/XtreamLogin.kt        Formulärvalidering (ren Kotlin)
 │   ├── xtream/XtreamRepository.kt   Repository för en profil
 │   ├── local/SourceStore.kt         Profiler med krypterat lösenord + migrering
 │   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
 │   ├── local/FavoritesStore.kt      Favoriter per profil
-│   └── http/HttpFetcher.kt          OkHttp med timeouts
+│   └── http/HttpFetcher.kt          OkHttp med timeouts; strömmar stora svar
 └── ui/
     ├── NorthStreamApp.kt            Tillståndsbaserad navigering
     ├── sources/                     Startvy + M3U-dialog + Xtream-inloggning
@@ -161,7 +185,7 @@ API-tester körs mot MockWebServer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **104 tester, 0 fel, 0 överhoppade**:
+- **118 tester, 0 fel, 0 överhoppade**:
   - `M3uParserTest` 6, `M3uPlaylistRepositoryTest` 4 (inkl. att demolistan fortfarande är giltig)
   - `XtreamUrlsTest` 4 (normalisering, kodning, live/movie/series-URL:er)
   - `XtreamApiTest` 13 (MockWebServer: konto, live, VOD, serier, serieinfo, EPG + reserv-EPG,
@@ -178,7 +202,11 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
   - `LibraryScreenTest` 10 (sektioner, sökning, kategorier, favoritfilter, TV-guide, inställningar,
     fel + "Försök igen", D-pad-start av uppspelning, profilredigering)
   - `NavigationInteractionTest` 3 (Demokanaler → kanalvy, Tillbaka, felvy)
-- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (13 073 537 byte).
+  - `XtreamCatalogStreamingTest` 11 (stor filkatalog från filström, lat inläsning, BOM,
+    tomma/ofullständiga svar, post utan `stream_id`, avvisad inloggning, OOM förkläs inte)
+  - `XtreamLargeCatalogApiTest` 1 (6 000 filmer över HTTP/MockWebServer)
+  - `XtreamCatalogMemoryTest` 2 (12 000 filmer i 40 MB heap; gamla strategin får OOM)
+- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (13 109 889 byte).
 - `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.1.0,
   minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och ikon.
 
@@ -189,6 +217,10 @@ som injicerar riktiga pek- och tangenthändelser, men en manuell kontroll åters
 installera APK:n, lägg till din Xtream-profil med **Anslut** (kontrollera statusraden), öppna
 Live-TV/Filmer/Serier/TV-guide, spela en kanal, och starta om appen för att se att profilen
 finns kvar med krypterat lösenord.
+
+Minnesfixen är verifierad i JVM med begränsad heap (40 MB) och i enhetstester, men enhetens
+verkliga heap och leverantörens faktiska katalogstorlek syns bara på din TV. Om filmerna
+fortfarande visar minnesfel behöver vi veta hur många filmer servern returnerar.
 
 ## Begränsningar och manuella steg
 

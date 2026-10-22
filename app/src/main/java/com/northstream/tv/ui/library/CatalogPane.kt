@@ -91,12 +91,22 @@ fun <T> CatalogPane(
     val retryFocus = remember { FocusRequester() }
 
     val allItems = state.valueOrNull()?.items.orEmpty()
-    val filtered = allItems.filter { item ->
-        val key = itemKey(item)
-        val matchesCategory = selectedCategory == null || itemGroup(item) == selectedCategory
-        val matchesQuery = query.isBlank() || itemTitle(item).contains(query.trim(), ignoreCase = true)
-        val matchesFavorite = !onlyFavorites || favorites.contains("$favoriteScope:$key")
-        matchesCategory && matchesQuery && matchesFavorite
+    // A movie catalog can hold tens of thousands of entries, so filtering is only repeated when
+    // a filter input really changes instead of on every recomposition (focus moves, images
+    // arriving, the other sections loading). With no active filter the original list is reused.
+    val filtered = remember(allItems, query, selectedCategory, onlyFavorites, favorites) {
+        if (query.isBlank() && selectedCategory == null && !onlyFavorites) {
+            allItems
+        } else {
+            allItems.filter { item ->
+                val key = itemKey(item)
+                val matchesCategory = selectedCategory == null || itemGroup(item) == selectedCategory
+                val matchesQuery =
+                    query.isBlank() || itemTitle(item).contains(query.trim(), ignoreCase = true)
+                val matchesFavorite = !onlyFavorites || favorites.contains("$favoriteScope:$key")
+                matchesCategory && matchesQuery && matchesFavorite
+            }
+        }
     }
 
     LaunchedEffect(state, onlyFavorites) {

@@ -1,11 +1,17 @@
 package com.northstream.tv.data.xtream
 
+import java.io.BufferedInputStream
+import java.io.InputStream
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.DecodeSequenceMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeToSequence
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
@@ -15,8 +21,31 @@ import kotlinx.serialization.json.longOrNull
  * Xtream servers disagree on types: `stream_id` can be `101` or `"101"`, `rating` can be
  * `7.5`, `"7.5"` or `null`, and `auth` can be `1`, `"1"` or `true`. Reading through
  * [JsonElement] avoids a serializer per field and never crashes on a single odd value.
+ *
+ * Two ways of reading a response exist:
+ *
+ * - [objectSequence] streams a top-level JSON array element by element from the HTTP response.
+ *   Use it for endpoints with unbounded payloads (`get_vod_streams` can return tens of
+ *   thousands of movies). Only one element's JSON tree is alive at a time, so memory stays
+ *   proportional to the parsed result instead of the whole response.
+ * - [array] / [objectOf] remain for the small, bounded answers (account info, categories,
+ *   series detail, programme listings) where keeping the body string is harmless.
+ *
+ * An [OutOfMemoryError] is deliberately never caught here: pretending a memory failure is
+ * "invalid JSON" hides the real problem and leaves the app running with an unstable heap.
  */
 internal object XtreamJson {
+
+    /** Buffer for the streaming reader; the response is never held in one string. */
+    private const val STREAM_BUFFER_BYTES = 16 * 1024
+
+    /** A non-array body this size is clearly not a small error object, so it is rejected. */
+    private const val MAX_INLINE_BODY_BYTES = 64 * 1024
+
+    private const val PEEK_LIMIT = 8 * 1024
+
+    private const val TOKEN_ARRAY = '['.code
+    private const val TOKEN_HTML = '<'.code
 
     val json: Json = Json {
         ignoreUnknownKeys = true
@@ -39,6 +68,44 @@ internal object XtreamJson {
         }
     }
 
+    /**
+     * Streams the objects of a top-level JSON array from [input].
+     *
+     * Each element is decoded on its own, so the caller receives one [JsonObject] at a time and
+     * can map it straight into a domain model. Non-object elements are skipped, exactly like the
+     * string based [array] path. The sequence reads from [input] lazily; the stream is owned by
+     * the caller and must stay open while the sequence is consumed.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    fun objectSequence(input: InputStream, what: String): Sequence<JsonObject> = sequence {
+        // Always wrap: the peek below marks and resets, which needs a buffer we control.
+        val stream = BufferedInputStream(input, STREAM_BUFFER_BYTES)
+        skipByteOrderMark(stream)
+
+        when (peekFirstToken(stream)) {
+            null -> return@sequence // Blank answer: the provider has no items, not an error.
+            TOKEN_HTML -> throw htmlResponse()
+            TOKEN_ARRAY -> {
+                try {
+                    val elements = json.decodeToSequence<JsonElement>(
+                        stream = stream,
+                        deserializer = JsonElement.serializer(),
+                        format = DecodeSequenceMode.ARRAY_WRAPPED,
+                    )
+                    for (element in elements) {
+                        if (element is JsonObject) yield(element)
+                    }
+                } catch (error: SerializationException) {
+                    throw parseFailure(what, error)
+                } catch (error: IllegalArgumentException) {
+                    throw parseFailure(what, error)
+                }
+            }
+            // Xtream reports a rejected login and other problems as a single object.
+            else -> rejectNonArray(stream, what)
+        }
+    }
+
     fun objectOf(body: String, what: String): JsonObject {
         if (body.isBlank()) {
             throw XtreamException("Servern returnerade ett tomt svar för $what.")
@@ -51,17 +118,75 @@ internal object XtreamJson {
     private fun parse(body: String, what: String): JsonElement {
         val trimmed = body.trim().removePrefix("\uFEFF")
         if (trimmed.isEmpty()) return JsonObject(emptyMap())
-        if (trimmed.startsWith("<")) {
-            throw XtreamException(
-                "Servern svarade med en webbsida i stället för Xtream-data. " +
-                    "Kontrollera att serveradressen pekar på en Xtream-server (player_api.php).",
-            )
+        if (trimmed.startsWith("<")) throw htmlResponse()
+        return try {
+            json.parseToJsonElement(trimmed)
+        } catch (error: SerializationException) {
+            throw parseFailure(what, error)
+        } catch (error: IllegalArgumentException) {
+            throw parseFailure(what, error)
         }
-        return runCatching { json.parseToJsonElement(trimmed) }.getOrElse { error ->
-            throw XtreamException(
-                "Kunde inte tolka svaret från Xtream-servern för $what. " +
-                    (error.message ?: "Ogiltig JSON."),
-            )
+    }
+
+    private fun parseFailure(what: String, error: Throwable) = XtreamException(
+        "Kunde inte tolka svaret från Xtream-servern för $what. " +
+            (error.message ?: "Ogiltig JSON."),
+        error,
+    )
+
+    private fun htmlResponse() = XtreamException(
+        "Servern svarade med en webbsida i stället för Xtream-data. " +
+            "Kontrollera att serveradressen pekar på en Xtream-server (player_api.php).",
+    )
+
+    /**
+     * Reads the beginning of a non-array answer and hands it to [array] so the caller gets the
+     * same precise error it would get for a complete body (login rejected, unexpected object,
+     * invalid JSON).
+     */
+    private fun rejectNonArray(stream: BufferedInputStream, what: String): Nothing {
+        val body = readLimited(stream, MAX_INLINE_BODY_BYTES)
+        array(body, what) // Always throws for a body that does not start with '['.
+        throw XtreamException("Xtream-servern returnerade ett oväntat svar för $what.")
+    }
+
+    private fun readLimited(stream: InputStream, maxBytes: Int): String {
+        val buffer = ByteArray(maxBytes)
+        var total = 0
+        while (total < maxBytes) {
+            val read = stream.read(buffer, total, maxBytes - total)
+            if (read < 0) break
+            total += read
+        }
+        return String(buffer, 0, total, Charsets.UTF_8)
+    }
+
+    /** Consumes a UTF-8 byte order mark, which some panels prepend to every answer. */
+    private fun skipByteOrderMark(stream: BufferedInputStream) {
+        stream.mark(3)
+        val first = stream.read()
+        val second = stream.read()
+        val third = stream.read()
+        val isBom = first == 0xEF && second == 0xBB && third == 0xBF
+        if (!isBom) stream.reset()
+    }
+
+    /**
+     * Returns the first non-whitespace byte without consuming it, or null when the answer is
+     * empty. The peek is bounded so the buffer limit is never hit.
+     */
+    private fun peekFirstToken(stream: BufferedInputStream): Int? {
+        stream.mark(PEEK_LIMIT)
+        try {
+            var byte = stream.read()
+            var scanned = 0
+            while (byte != -1 && byte.toChar().isWhitespace() && scanned < PEEK_LIMIT / 2) {
+                byte = stream.read()
+                scanned++
+            }
+            return if (byte == -1) null else byte
+        } finally {
+            stream.reset()
         }
     }
 

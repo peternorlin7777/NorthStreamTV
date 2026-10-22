@@ -90,6 +90,8 @@ class LibraryViewModel(
                 Loadable.Ready(EpgData(channel, repository.epg(source, channel)))
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (outOfMemory: OutOfMemoryError) {
+                Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
             } catch (error: Exception) {
                 Loadable.Failed(userMessage(error))
             }
@@ -103,6 +105,10 @@ class LibraryViewModel(
                 Loadable.Ready(block())
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (outOfMemory: OutOfMemoryError) {
+                // The catalog was too large for this device. Report it as a memory problem, not
+                // as a broken Xtream answer, and leave the other sections usable.
+                Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
             } catch (error: Exception) {
                 Loadable.Failed(userMessage(error))
             }
@@ -112,6 +118,11 @@ class LibraryViewModel(
     private fun userMessage(error: Exception): String =
         error.message?.takeIf { it.isNotBlank() }
             ?: "Ett oväntat fel inträffade. Försök igen."
+
+    private companion object {
+        const val OUT_OF_MEMORY_MESSAGE =
+            "Katalogen är för stor för enhetens minne. Stäng andra appar och försök igen."
+    }
 }
 
 class LibraryViewModelFactory(

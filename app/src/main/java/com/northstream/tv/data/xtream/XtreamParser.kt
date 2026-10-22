@@ -20,6 +20,7 @@ import com.northstream.tv.data.xtream.XtreamJson.obj
 import com.northstream.tv.data.xtream.XtreamJson.strings
 import com.northstream.tv.data.xtream.XtreamJson.text
 import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.io.encoding.Base64
@@ -131,30 +132,66 @@ object XtreamParser {
     ): List<Movie> {
         val items = XtreamJson.array(body, "filmer")
         val categoryNames = categories.associate { it.id to it.name }
+        val movies = ArrayList<Movie>(items.size)
 
-        return items.mapIndexedNotNull { index, element ->
-            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
-            val streamId = dto.text("stream_id")?.trim().orEmpty()
-            if (streamId.isEmpty()) return@mapIndexedNotNull null
-
-            val extension = normalizeExtension(dto.text("container_extension"), fallback = "mp4")
-            Movie(
-                id = "vod_$streamId",
-                name = dto.text("name") ?: "Film ${index + 1}",
-                streamUrl = XtreamUrls.movieStreamUrl(
-                    host = source.url,
-                    username = source.username.orEmpty(),
-                    password = source.password.orEmpty(),
-                    streamId = streamId,
-                    extension = extension,
-                ),
-                groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
-                logoUrl = dto.text("stream_icon"),
-                containerExtension = extension,
-                rating = dto.text("rating"),
-                sourceId = source.id,
-            )
+        items.forEachIndexed { index, element ->
+            val dto = element as? JsonObject ?: return@forEachIndexed
+            movie(dto, index, source, categoryNames)?.let(movies::add)
         }
+        return movies
+    }
+
+    /**
+     * Maps `get_vod_streams` straight from the HTTP response stream.
+     *
+     * Movie catalogs are the one Xtream answer with no practical size limit: a panel can return
+     * hundreds of thousands of entries. Reading the body into a `String` and then into a full
+     * [JsonElement] tree costs many times the payload in heap, which is what killed the app.
+     * Here one movie object is decoded and mapped at a time, and only the resulting [Movie]
+     * list is retained.
+     */
+    fun parseMovies(
+        input: InputStream,
+        source: PlaylistSource,
+        categories: List<Category>,
+    ): List<Movie> {
+        val categoryNames = categories.associate { it.id to it.name }
+        val movies = ArrayList<Movie>()
+        var index = 0
+
+        XtreamJson.objectSequence(input, "filmer").forEach { dto ->
+            movie(dto, index, source, categoryNames)?.let(movies::add)
+            index++
+        }
+        return movies
+    }
+
+    private fun movie(
+        dto: JsonObject,
+        index: Int,
+        source: PlaylistSource,
+        categoryNames: Map<String, String>,
+    ): Movie? {
+        val streamId = dto.text("stream_id")?.trim().orEmpty()
+        if (streamId.isEmpty()) return null
+
+        val extension = normalizeExtension(dto.text("container_extension"), fallback = "mp4")
+        return Movie(
+            id = "vod_$streamId",
+            name = dto.text("name") ?: "Film ${index + 1}",
+            streamUrl = XtreamUrls.movieStreamUrl(
+                host = source.url,
+                username = source.username.orEmpty(),
+                password = source.password.orEmpty(),
+                streamId = streamId,
+                extension = extension,
+            ),
+            groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+            logoUrl = dto.text("stream_icon"),
+            containerExtension = extension,
+            rating = dto.text("rating"),
+            sourceId = source.id,
+        )
     }
 
     // ----------------------------------------------------------------- series

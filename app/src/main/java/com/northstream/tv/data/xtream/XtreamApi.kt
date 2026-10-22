@@ -12,6 +12,7 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.StreamKind
 import com.northstream.tv.data.model.XtreamAccount
 import java.io.IOException
+import java.io.InputStream
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -42,13 +43,23 @@ class XtreamApi(private val http: HttpFetcher) {
         Playlist(sourceId = source.id, categories = categories, channels = channels)
     }
 
-    suspend fun movies(source: PlaylistSource): Catalog<Movie> = coroutineScope {
-        val categoriesDeferred = async { call(source, "get_vod_categories") }
-        val moviesDeferred = async { call(source, "get_vod_streams") }
-
-        val categories = XtreamParser.parseCategories(categoriesDeferred.await(), StreamKind.MOVIE)
-        val movies = XtreamParser.parseMovies(moviesDeferred.await(), source, categories)
-        Catalog(categories, movies)
+    /**
+     * Movie catalog.
+     *
+     * The small category answer is fetched first; the movie list is then parsed directly from
+     * the response stream so a large catalog never exists as a String plus a JSON tree. The two
+     * requests are deliberately not started together: on a device whose heap only fits the
+     * finished catalog, holding both responses at the same time is what tips it over.
+     */
+    suspend fun movies(source: PlaylistSource): Catalog<Movie> {
+        val categories = XtreamParser.parseCategories(
+            call(source, "get_vod_categories"),
+            StreamKind.MOVIE,
+        )
+        val movies = callStream(source, "get_vod_streams") { input ->
+            XtreamParser.parseMovies(input, source, categories)
+        }
+        return Catalog(categories, movies)
     }
 
     suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> = coroutineScope {
@@ -109,6 +120,29 @@ class XtreamApi(private val http: HttpFetcher) {
         action: String?,
         parameters: Map<String, String> = emptyMap(),
     ): String {
+        val url = apiUrl(source, action, parameters)
+        return withErrorMapping(action) { http.get(url) }
+    }
+
+    /**
+     * Same as [call], but hands the response body to [block] as a stream so large answers are
+     * never buffered whole. [OutOfMemoryError] is not translated here: the caller must be able
+     * to tell a real memory problem apart from invalid JSON.
+     */
+    private suspend fun <T> callStream(
+        source: PlaylistSource,
+        action: String,
+        block: (InputStream) -> T,
+    ): T {
+        val url = apiUrl(source, action, emptyMap())
+        return withErrorMapping(action) { http.useStream(url, block) }
+    }
+
+    private fun apiUrl(
+        source: PlaylistSource,
+        action: String?,
+        parameters: Map<String, String>,
+    ): String {
         val username = source.username?.trim().orEmpty()
         val password = source.password.orEmpty()
         require(username.isNotEmpty()) { "Användarnamn saknas i profilen." }
@@ -116,44 +150,44 @@ class XtreamApi(private val http: HttpFetcher) {
             "Lösenord saknas i profilen. Redigera profilen och ange lösenordet igen."
         }
 
-        val url = XtreamUrls.apiUrl(
+        return XtreamUrls.apiUrl(
             host = source.url,
             username = username,
             password = password,
             action = action,
             parameters = parameters,
         )
+    }
 
-        return try {
-            http.get(url)
-        } catch (timeout: SocketTimeoutException) {
-            throw XtreamException(
-                "Servern svarade inte i tid (tidsgränsen överskreds). Kontrollera nätverket.",
-                timeout,
-            )
-        } catch (timeout: InterruptedIOException) {
-            throw XtreamException(
-                "Servern svarade inte i tid (tidsgränsen överskreds). Kontrollera nätverket.",
-                timeout,
-            )
-        } catch (unknownHost: UnknownHostException) {
-            throw XtreamException(
-                "Kunde inte hitta Xtream-servern. Kontrollera serveradressen och internetanslutningen.",
-                unknownHost,
-            )
-        } catch (ssl: SSLException) {
-            throw XtreamException(
-                "Säker anslutning (TLS) misslyckades. Prova http:// om servern inte stöder https://.",
-                ssl,
-            )
-        } catch (api: XtreamException) {
-            throw api
-        } catch (io: IOException) {
-            throw XtreamException(
-                "Kunde inte hämta ${label(action)}: ${io.message ?: "nätverksfel"}",
-                io,
-            )
-        }
+    private suspend fun <T> withErrorMapping(action: String?, block: suspend () -> T): T = try {
+        block()
+    } catch (timeout: SocketTimeoutException) {
+        throw XtreamException(
+            "Servern svarade inte i tid (tidsgränsen överskreds). Kontrollera nätverket.",
+            timeout,
+        )
+    } catch (timeout: InterruptedIOException) {
+        throw XtreamException(
+            "Servern svarade inte i tid (tidsgränsen överskreds). Kontrollera nätverket.",
+            timeout,
+        )
+    } catch (unknownHost: UnknownHostException) {
+        throw XtreamException(
+            "Kunde inte hitta Xtream-servern. Kontrollera serveradressen och internetanslutningen.",
+            unknownHost,
+        )
+    } catch (ssl: SSLException) {
+        throw XtreamException(
+            "Säker anslutning (TLS) misslyckades. Prova http:// om servern inte stöder https://.",
+            ssl,
+        )
+    } catch (api: XtreamException) {
+        throw api
+    } catch (io: IOException) {
+        throw XtreamException(
+            "Kunde inte hämta ${label(action)}: ${io.message ?: "nätverksfel"}",
+            io,
+        )
     }
 
     private fun label(action: String?): String = when (action) {

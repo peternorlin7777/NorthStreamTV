@@ -1,6 +1,7 @@
 package com.northstream.tv.data.http
 
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +13,21 @@ class HttpFetcher(
     private val client: OkHttpClient = defaultClient(),
 ) {
     suspend fun get(url: String): String = withContext(Dispatchers.IO) {
+        open(url).use { body -> body.string() }
+    }
+
+    /**
+     * Streams a response body into [block] without turning it into a `String`.
+     *
+     * Used by the movie catalog: `get_vod_streams` can be tens of megabytes, and keeping that as
+     * one string (or several copies of it) is what makes cheap TV boxes run out of memory.
+     * The body is only valid inside [block]; it is closed afterwards, also on failure.
+     */
+    suspend fun <T> useStream(url: String, block: (InputStream) -> T): T = withContext(Dispatchers.IO) {
+        open(url).use { body -> body.byteStream().use(block) }
+    }
+
+    private fun open(url: String): okhttp3.ResponseBody {
         require(url.isNotBlank()) { "Tom URL" }
         val request = Request.Builder()
             .url(url)
@@ -19,11 +35,14 @@ class HttpFetcher(
             .header("Accept", "*/*")
             .build()
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("Servern svarade HTTP ${response.code}")
-            }
-            response.body?.string().orEmpty()
+        val response = client.newCall(request).execute()
+        if (!response.isSuccessful) {
+            response.close()
+            throw IOException("Servern svarade HTTP ${response.code}")
+        }
+        return response.body ?: run {
+            response.close()
+            throw IOException("Servern svarade utan innehåll")
         }
     }
 
