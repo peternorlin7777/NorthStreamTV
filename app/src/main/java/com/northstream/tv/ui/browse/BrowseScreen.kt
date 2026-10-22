@@ -42,7 +42,6 @@ import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.components.ChannelLogo
-import com.northstream.tv.ui.components.DiagnosticsPanel
 import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
@@ -127,18 +126,6 @@ fun BrowseScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-
-        DiagnosticsPanel(
-            message = when (val current = state) {
-                BrowseUiState.Loading -> "Laddar ”${source.name}” (${source.type}) från ${source.url} …"
-                is BrowseUiState.Ready ->
-                    "${current.totalChannels} kanaler, ${current.categories.size} kategorier laddade från ${source.url}"
-                is BrowseUiState.Error -> "FEL: ${current.message}"
-            },
-            modifier = Modifier.testTag("diagnostics"),
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
 
         when (val current = state) {
             BrowseUiState.Loading -> CenteredMessage("Laddar spellistan…", Modifier.weight(1f))

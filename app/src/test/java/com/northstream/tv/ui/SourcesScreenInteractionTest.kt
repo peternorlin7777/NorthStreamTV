@@ -16,8 +16,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
+import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.ui.sources.SourcesScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import org.junit.Assert.assertEquals
@@ -30,8 +32,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Drives the start screen through real input injection: pointer taps (phone/tablet/TV with touch
- * remote) and D-pad center key events (Android TV remote). These tests fail against the old
- * `androidx.tv.material3.Button`, which had no pointer input at all, and pass with [TvButton].
+ * remote) and D-pad center key events (Android TV remote).
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -44,12 +45,24 @@ class SourcesScreenInteractionTest {
     private val saved = mutableListOf<PlaylistSource>()
     private var demoOpenCount = 0
 
+    private val tester = XtreamConnectionTester {
+        XtreamAccount(
+            username = "testuser",
+            status = "Active",
+            isActive = true,
+            maxConnections = 2,
+            activeConnections = 1,
+            allowedOutputFormats = listOf("m3u8", "ts"),
+        )
+    }
+
     private fun setStartScreen() {
         compose.setContent {
             NorthStreamTheme {
                 var sources by remember { mutableStateOf(emptyList<PlaylistSource>()) }
                 SourcesScreen(
                     sources = sources,
+                    connectionTester = tester,
                     onOpenSource = {},
                     onOpenDemo = { demoOpenCount++ },
                     onSaveSource = { source ->
@@ -73,7 +86,6 @@ class SourcesScreenInteractionTest {
         compose.onNodeWithTag("field_m3u_url").assertExists()
         compose.onNodeWithTag("field_name").assertExists()
         compose.onNodeWithTag("btn_save").assertExists()
-        compose.onNodeWithTag("dialog_diagnostics").assertExists()
     }
 
     @Test
@@ -87,7 +99,7 @@ class SourcesScreenInteractionTest {
     }
 
     @Test
-    fun `touch tap on the Xtream button opens the Xtream form with all three fields`() {
+    fun `touch tap on the Xtream button opens the Xtream form with all fields and actions`() {
         setStartScreen()
 
         compose.onNodeWithTag("btn_add_xtream").performTouchInput { click() }
@@ -95,7 +107,9 @@ class SourcesScreenInteractionTest {
         compose.onNodeWithTag("field_xtream_server").assertExists()
         compose.onNodeWithTag("field_xtream_username").assertExists()
         compose.onNodeWithTag("field_xtream_password").assertExists()
+        compose.onNodeWithTag("field_xtream_name").assertExists()
         // Regression guard: the action row must stay on screen on a 720p TV layout.
+        compose.onNodeWithTag("btn_connect").assertIsDisplayed()
         compose.onNodeWithTag("btn_save").assertIsDisplayed()
         compose.onNodeWithTag("btn_cancel").assertIsDisplayed()
     }
@@ -117,7 +131,6 @@ class SourcesScreenInteractionTest {
         compose.onNodeWithTag("btn_demo").performTouchInput { click() }
 
         compose.runOnIdle { assertEquals(1, demoOpenCount) }
-        compose.onNodeWithText("DIAGNOSTIK (tillfällig)").assertExists()
     }
 
     @Test
@@ -150,7 +163,7 @@ class SourcesScreenInteractionTest {
     }
 
     @Test
-    fun `cancel closes the form without saving`() {
+    fun `cancel closes the Xtream form without saving`() {
         setStartScreen()
 
         compose.onNodeWithTag("btn_add_xtream").performTouchInput { click() }

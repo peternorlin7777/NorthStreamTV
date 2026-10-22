@@ -1,0 +1,116 @@
+package com.northstream.tv.data.playback
+
+import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.Episode
+import com.northstream.tv.data.model.Movie
+import com.northstream.tv.data.model.PlaylistDefaults
+import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.SeriesDetail
+
+/** One URL ExoPlayer can try, with an explicit MIME type when the container is known. */
+data class PlaybackSource(
+    val url: String,
+    val mimeType: String? = null,
+)
+
+/** Everything the player needs: labels for the overlay plus ordered playback candidates. */
+data class PlaybackRequest(
+    val title: String,
+    val subtitle: String,
+    val sources: List<PlaybackSource>,
+)
+
+/**
+ * Builds playback URLs the way Xtream panels document them.
+ *
+ * Live streams are served as `…/live/{user}/{pass}/{stream_id}.{ext}` where the extension comes
+ * from the account's `allowed_output_formats` (m3u8 / ts). VOD and episodes use the
+ * `container_extension` returned by the API. Because providers differ, each request carries
+ * ordered fallbacks; the player tries the next candidate when one format fails.
+ */
+object PlaybackRequests {
+
+    private val LIVE_EXTENSIONS = listOf("m3u8", "ts")
+    private val MOVIE_EXTENSIONS = listOf("mp4", "mkv", "avi")
+    private val MIME_TYPES = mapOf(
+        "m3u8" to "application/x-mpegURL",
+        "mpd" to "application/dash+xml",
+        "mp4" to "video/mp4",
+        "m4v" to "video/mp4",
+    )
+
+    fun live(source: PlaylistSource, channel: Channel): PlaybackRequest {
+        val isBundled = source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
+        val extensions = if (source.type == com.northstream.tv.data.model.SourceType.XTREAM && !isBundled) {
+            val declared = source.outputFormats.filter { it in LIVE_EXTENSIONS }
+            (declared + LIVE_EXTENSIONS).distinct()
+        } else {
+            emptyList()
+        }
+
+        return PlaybackRequest(
+            title = channel.name,
+            subtitle = channel.groupTitle,
+            sources = candidatesFrom(channel.streamUrl, extensions),
+        )
+    }
+
+    fun movie(movie: Movie): PlaybackRequest = PlaybackRequest(
+        title = movie.name,
+        subtitle = movie.groupTitle,
+        sources = candidatesFrom(movie.streamUrl, fallbacks(movie.containerExtension, MOVIE_EXTENSIONS)),
+    )
+
+    fun episode(series: SeriesDetail, episode: Episode): PlaybackRequest = PlaybackRequest(
+        title = series.name,
+        subtitle = "S${episode.season} · A${episode.number} · ${episode.title}",
+        sources = candidatesFrom(episode.streamUrl, fallbacks(episode.containerExtension, MOVIE_EXTENSIONS)),
+    )
+
+    /** Ordered, de-duplicated candidates derived from a single stream URL. */
+    fun candidatesFrom(url: String, extensions: List<String>): List<PlaybackSource> {
+        if (url.isBlank()) return emptyList()
+        val trimmed = url.trim()
+
+        // A URL with a query string is tried verbatim: rewriting the path would break tokens.
+        if ('?' in trimmed) {
+            val extension = trimmed.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
+            return listOf(PlaybackSource(trimmed, mimeTypeFor(extension)))
+        }
+
+        val path = trimmed.substringAfterLast('/')
+        val dotIndex = path.lastIndexOf('.')
+        val rawExtension = if (dotIndex > 0) path.substring(dotIndex + 1) else ""
+        val hasExtension = rawExtension.length in 1..5 && rawExtension.all { it.isLetterOrDigit() }
+        val base = if (hasExtension) trimmed.substring(0, trimmed.length - rawExtension.length - 1) else trimmed
+
+        if (extensions.isEmpty()) {
+            return listOf(PlaybackSource(trimmed, mimeTypeFor(rawExtension)))
+        }
+
+        val ordered = extensions
+            .map { it.trim().trimStart('.').lowercase() }
+            .filter { it.isEmpty() || it.all { char -> char.isLetterOrDigit() } }
+            .distinct()
+            .map { extension ->
+                if (extension.isEmpty()) {
+                    PlaybackSource(base, null)
+                } else {
+                    PlaybackSource("$base.$extension", mimeTypeFor(extension))
+                }
+            }
+
+        val original = PlaybackSource(trimmed, mimeTypeFor(rawExtension))
+        if (!hasExtension) return ordered.distinctBy { it.url }
+
+        // Keep the provider's declared format order; only prepend the original URL when the
+        // declared list does not already contain that exact format.
+        val withOriginal = if (ordered.any { it.url == trimmed }) ordered else listOf(original) + ordered
+        return withOriginal.distinctBy { it.url }
+    }
+
+    fun mimeTypeFor(extension: String): String? = MIME_TYPES[extension.lowercase()]
+
+    private fun fallbacks(containerExtension: String, defaults: List<String>): List<String> =
+        (listOf(containerExtension) + defaults).map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+}

@@ -2,162 +2,318 @@ package com.northstream.tv.data.xtream
 
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.Episode
+import com.northstream.tv.data.model.EpgEntry
+import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.Season
+import com.northstream.tv.data.model.SeriesDetail
+import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.StreamKind
+import com.northstream.tv.data.model.XtreamAccount
+import com.northstream.tv.data.xtream.XtreamJson.array
+import com.northstream.tv.data.xtream.XtreamJson.bool
+import com.northstream.tv.data.xtream.XtreamJson.int
+import com.northstream.tv.data.xtream.XtreamJson.long
+import com.northstream.tv.data.xtream.XtreamJson.obj
+import com.northstream.tv.data.xtream.XtreamJson.strings
+import com.northstream.tv.data.xtream.XtreamJson.text
 import java.io.IOException
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonDecoder
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import java.text.SimpleDateFormat
+import java.util.Locale
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 /** Friendly error for anything Xtream-specific (bad credentials, unexpected payload). */
-class XtreamException(message: String) : IOException(message)
+class XtreamException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /**
- * Xtream Codes returns ids as either strings or numbers depending on server version, so all
- * ids go through this serializer instead of failing to parse.
+ * Pure JSON → domain mapping for every Xtream endpoint the app uses.
+ *
+ * Only the actions documented for Xtream-compatible panels are used:
+ * `player_api.php` (account info), `get_live_categories`, `get_live_streams`,
+ * `get_vod_categories`, `get_vod_streams`, `get_series_categories`, `get_series`,
+ * `get_series_info`, `get_short_epg` and `get_simple_data_table`.
  */
-object FlexibleStringSerializer : KSerializer<String> {
-    override val descriptor =
-        PrimitiveSerialDescriptor("com.northstream.tv.FlexibleString", PrimitiveKind.STRING)
-
-    override fun deserialize(decoder: Decoder): String =
-        if (decoder is JsonDecoder) {
-            when (val element = decoder.decodeJsonElement()) {
-                is JsonPrimitive -> element.content
-                else -> ""
-            }
-        } else {
-            decoder.decodeString()
-        }
-
-    override fun serialize(encoder: Encoder, value: String) = encoder.encodeString(value)
-}
-
-@Serializable
-private data class XtreamCategoryDto(
-    @SerialName("category_id")
-    @Serializable(with = FlexibleStringSerializer::class)
-    val categoryId: String = "",
-    @SerialName("category_name")
-    val categoryName: String = "",
-)
-
-@Serializable
-private data class XtreamLiveStreamDto(
-    @SerialName("stream_id")
-    @Serializable(with = FlexibleStringSerializer::class)
-    val streamId: String = "",
-    @SerialName("name")
-    val name: String = "",
-    @SerialName("stream_icon")
-    val streamIcon: String? = null,
-    @SerialName("epg_channel_id")
-    val epgChannelId: String? = null,
-    @SerialName("category_id")
-    @Serializable(with = FlexibleStringSerializer::class)
-    val categoryId: String = "",
-)
-
-/** Pure JSON → domain mapping, unit tested against recorded Xtream responses. */
 object XtreamParser {
 
-    val json: Json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        coerceInputValues = true
-        explicitNulls = false
+    private const val XTREAM_DATE_PATTERN = "yyyy-MM-dd HH:mm:ss"
+
+    // ---------------------------------------------------------------- account
+
+    fun parseAccount(body: String): XtreamAccount {
+        val root = XtreamJson.objectOf(body, "kontoinformation")
+        val user = root.obj("user_info")
+            ?: throw XtreamException(
+                "Xtream-servern returnerade ingen kontoinformation. Kontrollera serveradressen.",
+            )
+
+        val authenticated = user.bool("auth") ?: true
+        if (!authenticated) {
+            throw XtreamException("Inloggningen misslyckades. Kontrollera användarnamn och lösenord.")
+        }
+
+        val status = user.text("status").orEmpty()
+        val server = root.obj("server_info")
+        val expiresAt = user.long("exp_date")?.takeIf { it > 0 }?.times(1000)
+
+        return XtreamAccount(
+            username = user.text("username").orEmpty(),
+            status = status,
+            isActive = status.isBlank() || status.equals("Active", ignoreCase = true),
+            isTrial = user.bool("is_trial") ?: false,
+            expiresAtMillis = expiresAt,
+            maxConnections = user.int("max_connections"),
+            activeConnections = user.int("active_cons"),
+            allowedOutputFormats = user.strings("allowed_output_formats").map { it.lowercase() },
+            serverUrl = server?.text("url"),
+            serverProtocol = server?.text("server_protocol"),
+            timezone = server?.text("timezone"),
+            serverNowMillis = server?.long("timestamp_now")?.takeIf { it > 0 }?.times(1000),
+        )
     }
 
+    // ------------------------------------------------------------- categories
+
     fun parseCategories(body: String, kind: StreamKind = StreamKind.LIVE): List<Category> {
-        val payload = requireJsonArray(body)
-        val categories = runCatching {
-            json.decodeFromString<List<XtreamCategoryDto>>(payload)
-        }.getOrElse { error ->
-            throw XtreamException("Kunde inte läsa kategorier från Xtream-servern (${error.message}).")
-        }
-        return categories.mapIndexedNotNull { index, dto ->
-            val name = dto.categoryName.trim().ifEmpty { return@mapIndexedNotNull null }
-            Category(
-                id = dto.categoryId.ifBlank { "category_$index" },
-                name = name,
-                kind = kind,
-            )
+        val items = XtreamJson.array(body, "kategorier")
+        return items.mapIndexedNotNull { index, element ->
+            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
+            val name = dto.text("category_name") ?: return@mapIndexedNotNull null
+            val id = dto.text("category_id") ?: "category_${index + 1}"
+            Category(id = id, name = name, kind = kind)
         }
     }
+
+    // ------------------------------------------------------------ live streams
 
     fun parseLiveStreams(
         body: String,
         source: PlaylistSource,
         categories: List<Category>,
     ): List<Channel> {
-        val payload = requireJsonArray(body)
-        val streams = runCatching {
-            json.decodeFromString<List<XtreamLiveStreamDto>>(payload)
-        }.getOrElse { error ->
-            throw XtreamException("Kunde inte läsa kanaler från Xtream-servern (${error.message}).")
-        }
+        val items = XtreamJson.array(body, "livekanaler")
         val categoryNames = categories.associate { it.id to it.name }
 
-        return streams.mapIndexedNotNull { index, dto ->
-            val streamId = dto.streamId.trim()
+        return items.mapIndexedNotNull { index, element ->
+            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
+            val streamId = dto.text("stream_id")?.trim().orEmpty()
             if (streamId.isEmpty()) return@mapIndexedNotNull null
 
             Channel(
                 id = "${source.id}_$streamId",
-                name = dto.name.trim().ifEmpty { "Kanal ${index + 1}" },
+                name = dto.text("name") ?: "Kanal ${index + 1}",
                 streamUrl = XtreamUrls.liveStreamUrl(
                     host = source.url,
                     username = source.username.orEmpty(),
                     password = source.password.orEmpty(),
                     streamId = streamId,
                 ),
-                groupTitle = categoryNames[dto.categoryId] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
-                logoUrl = dto.streamIcon?.trim()?.takeIf { it.isNotEmpty() },
-                epgChannelId = dto.epgChannelId?.trim()?.takeIf { it.isNotEmpty() },
+                groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+                logoUrl = dto.text("stream_icon"),
+                epgChannelId = dto.text("epg_channel_id"),
                 kind = StreamKind.LIVE,
+                sourceId = source.id,
+                providerId = streamId,
+            )
+        }
+    }
+
+    // ----------------------------------------------------------------- movies
+
+    fun parseMovies(
+        body: String,
+        source: PlaylistSource,
+        categories: List<Category>,
+    ): List<Movie> {
+        val items = XtreamJson.array(body, "filmer")
+        val categoryNames = categories.associate { it.id to it.name }
+
+        return items.mapIndexedNotNull { index, element ->
+            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
+            val streamId = dto.text("stream_id")?.trim().orEmpty()
+            if (streamId.isEmpty()) return@mapIndexedNotNull null
+
+            val extension = normalizeExtension(dto.text("container_extension"), fallback = "mp4")
+            Movie(
+                id = "vod_$streamId",
+                name = dto.text("name") ?: "Film ${index + 1}",
+                streamUrl = XtreamUrls.movieStreamUrl(
+                    host = source.url,
+                    username = source.username.orEmpty(),
+                    password = source.password.orEmpty(),
+                    streamId = streamId,
+                    extension = extension,
+                ),
+                groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+                logoUrl = dto.text("stream_icon"),
+                containerExtension = extension,
+                rating = dto.text("rating"),
                 sourceId = source.id,
             )
         }
     }
 
-    /**
-     * Xtream answers with a JSON object when authentication fails, e.g.
-     * `{"user_info":{"auth":0}}`. Turn that into a readable error instead of a parse crash.
-     */
-    private fun requireJsonArray(body: String): String {
-        val trimmed = body.trim()
-        if (trimmed.startsWith("[")) return trimmed
-        if (trimmed.isEmpty()) return "[]"
+    // ----------------------------------------------------------------- series
 
-        if (trimmed.startsWith("{")) {
-            val auth = runCatching {
-                json.parseToJsonElement(trimmed)
-                    .jsonObject["user_info"]
-                    ?.jsonObject
-                    ?.get("auth")
-                    ?.jsonPrimitive
-                    ?.intOrNull
-            }.getOrNull()
+    fun parseSeries(
+        body: String,
+        source: PlaylistSource,
+        categories: List<Category>,
+    ): List<SeriesSummary> {
+        val items = XtreamJson.array(body, "serier")
+        val categoryNames = categories.associate { it.id to it.name }
 
-            throw XtreamException(
-                when (auth) {
-                    0 -> "Inloggningen misslyckades. Kontrollera användarnamn och lösenord."
-                    else -> "Xtream-servern returnerade ett oväntat svar. Kontrollera serveradressen."
-                },
+        return items.mapIndexedNotNull { index, element ->
+            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
+            val seriesId = dto.text("series_id")?.trim().orEmpty()
+            if (seriesId.isEmpty()) return@mapIndexedNotNull null
+
+            SeriesSummary(
+                id = "series_$seriesId",
+                providerId = seriesId,
+                name = dto.text("name") ?: "Serie ${index + 1}",
+                groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+                coverUrl = dto.text("cover"),
+                plot = dto.text("plot"),
+                rating = dto.text("rating"),
+                year = dto.text("releaseDate")?.take(4) ?: dto.text("release_date")?.take(4),
+                sourceId = source.id,
+            )
+        }
+    }
+
+    fun parseSeriesDetail(
+        body: String,
+        source: PlaylistSource,
+        seriesId: String,
+        fallbackName: String = "",
+    ): SeriesDetail {
+        val root = XtreamJson.objectOf(body, "serieinformation")
+        val info = root.obj("info")
+
+        // `episodes` is an object keyed by season number: {"1": [ ...episodes... ]}.
+        val episodesBySeason = root.obj("episodes")
+        val seasonMeta = root.array("seasons")
+            .orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .associateBy { it.int("season") ?: it.int("id") ?: 0 }
+
+        val seasonNumbers = buildSet {
+            episodesBySeason?.keys?.forEach { key -> key.toIntOrNull()?.let(::add) }
+            seasonMeta.keys.forEach(::add)
+        }.filter { it > 0 }.sorted()
+
+        val seasons = seasonNumbers.mapNotNull { seasonNumber ->
+            val seasonObject = seasonMeta[seasonNumber]
+            val episodes = (episodesBySeason?.get(seasonNumber.toString()) as? JsonArray)
+                .orEmpty()
+                .mapIndexedNotNull { index, element ->
+                    val dto = element as? JsonObject ?: return@mapIndexedNotNull null
+                    val streamId = (dto.text("stream_id") ?: dto.text("id"))?.trim().orEmpty()
+                    if (streamId.isEmpty()) return@mapIndexedNotNull null
+
+                    val number = dto.int("episode_num") ?: (index + 1)
+                    val extension = normalizeExtension(dto.text("container_extension"), fallback = "mp4")
+                    val episodeInfo = dto.obj("info")
+
+                    Episode(
+                        id = "${source.id}_${seasonNumber}_${streamId}",
+                        title = dto.text("title") ?: "Avsnitt $number",
+                        season = seasonNumber,
+                        number = number,
+                        streamUrl = XtreamUrls.seriesStreamUrl(
+                            host = source.url,
+                            username = source.username.orEmpty(),
+                            password = source.password.orEmpty(),
+                            episodeId = streamId,
+                            extension = extension,
+                        ),
+                        containerExtension = extension,
+                        plot = episodeInfo?.text("plot"),
+                        duration = episodeInfo?.text("duration"),
+                    )
+                }
+
+            if (episodes.isEmpty()) return@mapNotNull null
+            Season(
+                number = seasonNumber,
+                name = seasonObject?.text("name") ?: "Säsong $seasonNumber",
+                episodes = episodes.sortedBy { it.number },
             )
         }
 
-        throw XtreamException("Xtream-servern returnerade ett oväntat svar.")
+        return SeriesDetail(
+            id = "series_$seriesId",
+            name = info?.text("name") ?: fallbackName.ifBlank { "Serie" },
+            coverUrl = info?.text("cover"),
+            plot = info?.text("plot"),
+            seasons = seasons,
+        )
+    }
+
+    // -------------------------------------------------------------------- EPG
+
+    fun parseEpg(body: String, channelId: String): List<EpgEntry> {
+        if (body.isBlank()) return emptyList()
+        val root = XtreamJson.objectOf(body, "programinformation")
+        val listings = root.array("epg_listings") ?: return emptyList()
+
+        return listings.mapIndexedNotNull { index, element ->
+            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
+            val start = dto.long("start_timestamp")?.takeIf { it > 0 }?.times(1000)
+                ?: parseXtreamDate(dto.text("start"))
+            val end = dto.long("stop_timestamp")?.takeIf { it > 0 }?.times(1000)
+                ?: parseXtreamDate(dto.text("end"))
+            val title = decodeEpgText(dto.text("title"))
+            if (start == null || title.isEmpty()) return@mapIndexedNotNull null
+
+            EpgEntry(
+                id = dto.text("id") ?: "${channelId}_$index",
+                channelId = dto.text("channel_id") ?: channelId,
+                title = title,
+                description = decodeEpgText(dto.text("description")),
+                startMillis = start,
+                endMillis = end ?: start,
+                nowPlaying = dto.bool("now_playing") == true,
+                hasArchive = dto.bool("has_archive") == true,
+            )
+        }.sortedBy { it.startMillis }
+    }
+
+    /**
+     * Many panels base64-encode `title`/`description`. Decode only when the value is clearly
+     * base64 *and* decodes to valid, printable UTF-8, so plain titles pass through unchanged.
+     */
+    @OptIn(ExperimentalEncodingApi::class)
+    fun decodeEpgText(raw: String?): String {
+        val value = raw?.trim().orEmpty()
+        if (value.length < 4) return value
+        val compact = value.filterNot { it.isWhitespace() }
+        if (compact.length % 4 != 0) return value
+        if (!compact.all { it.isLetterOrDigit() || it == '+' || it == '/' || it == '=' }) return value
+
+        val bytes = runCatching { Base64.decode(compact) }.getOrNull() ?: return value
+        if (bytes.isEmpty()) return value
+        val decoded = bytes.toString(Charsets.UTF_8)
+        if (!decoded.encodeToByteArray().contentEquals(bytes)) return value
+        if (decoded.any { it.code < 0x20 && it != '\n' && it != '\r' && it != '\t' }) return value
+        return decoded
+    }
+
+    private fun parseXtreamDate(value: String?): Long? {
+        if (value.isNullOrBlank()) return null
+        val format = SimpleDateFormat(XTREAM_DATE_PATTERN, Locale.US)
+        format.isLenient = false
+        return runCatching { format.parse(value)?.time }.getOrNull()
+    }
+
+    private fun normalizeExtension(raw: String?, fallback: String): String {
+        val cleaned = raw?.trim()?.trimStart('.')?.lowercase().orEmpty()
+        if (cleaned.isEmpty()) return fallback
+        return if (cleaned.all { it.isLetterOrDigit() }) cleaned else fallback
     }
 }

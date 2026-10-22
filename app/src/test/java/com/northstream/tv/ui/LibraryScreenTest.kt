@@ -1,0 +1,380 @@
+package com.northstream.tv.ui
+
+import android.content.Context
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.test.core.app.ApplicationProvider
+import com.northstream.tv.data.ContentRepository
+import com.northstream.tv.data.XtreamConnectionTester
+import com.northstream.tv.data.local.FavoritesStore
+import com.northstream.tv.data.model.Catalog
+import com.northstream.tv.data.model.Category
+import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.Episode
+import com.northstream.tv.data.model.EpgEntry
+import com.northstream.tv.data.model.Movie
+import com.northstream.tv.data.model.Playlist
+import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.Season
+import com.northstream.tv.data.model.SeriesDetail
+import com.northstream.tv.data.model.SeriesSummary
+import com.northstream.tv.data.model.SourceType
+import com.northstream.tv.data.model.StreamKind
+import com.northstream.tv.data.model.XtreamAccount
+import com.northstream.tv.data.playback.PlaybackRequest
+import com.northstream.tv.ui.library.LibraryScreen
+import com.northstream.tv.ui.theme.NorthStreamTheme
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Library UI driven by an in-memory repository; no network and no real credentials. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+class LibraryScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val source = PlaylistSource(
+        id = "xt",
+        name = "Testpanel",
+        type = SourceType.XTREAM,
+        url = "http://panel.example:8080",
+        username = "testuser",
+        password = "synthetic-pass",
+        outputFormats = listOf("m3u8", "ts"),
+    )
+
+    private val channels = listOf(
+        Channel(
+            id = "xt_101",
+            name = "Testkanal Ett",
+            streamUrl = "http://panel.example:8080/live/testuser/synthetic-pass/101.m3u8",
+            groupTitle = "Sport",
+            sourceId = "xt",
+            providerId = "101",
+        ),
+        Channel(
+            id = "xt_102",
+            name = "Testkanal Två",
+            streamUrl = "http://panel.example:8080/live/testuser/synthetic-pass/102.m3u8",
+            groupTitle = "Sport",
+            sourceId = "xt",
+            providerId = "102",
+        ),
+        Channel(
+            id = "xt_103",
+            name = "Nyhetskanal",
+            streamUrl = "http://panel.example:8080/live/testuser/synthetic-pass/103.m3u8",
+            groupTitle = "Nyheter",
+            sourceId = "xt",
+            providerId = "103",
+        ),
+    )
+
+    private val movies = listOf(
+        Movie(
+            id = "vod_501",
+            name = "Testfilm Ett",
+            streamUrl = "http://panel.example:8080/movie/testuser/synthetic-pass/501.mp4",
+            groupTitle = "Action",
+            containerExtension = "mp4",
+        ),
+    )
+
+    private val series = listOf(
+        SeriesSummary(
+            id = "series_900",
+            providerId = "900",
+            name = "Testserie",
+            groupTitle = "Drama",
+        ),
+    )
+
+    private val detail = SeriesDetail(
+        id = "series_900",
+        name = "Testserie",
+        seasons = listOf(
+            Season(
+                number = 1,
+                name = "Säsong 1",
+                episodes = listOf(
+                    Episode(
+                        id = "ep_1",
+                        title = "Första avsnittet",
+                        season = 1,
+                        number = 1,
+                        streamUrl = "http://panel.example:8080/series/testuser/synthetic-pass/7001.mp4",
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private val account = XtreamAccount(
+        username = "testuser",
+        status = "Active",
+        isActive = true,
+        maxConnections = 2,
+        activeConnections = 0,
+        allowedOutputFormats = listOf("m3u8", "ts"),
+    )
+
+    private class FakeRepository(private val failFirstLiveCall: Boolean = false) : ContentRepository {
+        var liveCalls = 0
+
+        var liveData: List<Channel> = emptyList()
+        var movieData: List<Movie> = emptyList()
+        var seriesData: List<SeriesSummary> = emptyList()
+        var detailData: SeriesDetail? = null
+        var epgData: List<EpgEntry> = emptyList()
+        var accountData: XtreamAccount? = null
+
+        override suspend fun live(source: PlaylistSource): Playlist {
+            liveCalls++
+            if (failFirstLiveCall && liveCalls == 1) {
+                throw IOException("Servern svarade HTTP 500")
+            }
+            return Playlist(
+                sourceId = source.id,
+                categories = listOf(
+                    Category("c1", "Sport"),
+                    Category("c2", "Nyheter"),
+                ),
+                channels = liveData,
+            )
+        }
+
+        override suspend fun movies(source: PlaylistSource) = Catalog(
+            listOf(Category("m1", "Action", StreamKind.MOVIE)),
+            movieData,
+        )
+
+        override suspend fun series(source: PlaylistSource) = Catalog(
+            listOf(Category("s1", "Drama", StreamKind.SERIES)),
+            seriesData,
+        )
+
+        override suspend fun seriesDetail(
+            source: PlaylistSource,
+            seriesId: String,
+            fallbackName: String,
+        ): SeriesDetail = checkNotNull(detailData)
+
+        override suspend fun epg(
+            source: PlaylistSource,
+            channel: Channel,
+            limit: Int,
+        ): List<EpgEntry> = epgData
+
+        override suspend fun account(source: PlaylistSource): XtreamAccount =
+            checkNotNull(accountData)
+    }
+
+    private lateinit var favoritesStore: FavoritesStore
+    private var openedSeries: SeriesSummary? = null
+    private var lastRequest: PlaybackRequest? = null
+
+    private fun repository(failFirstLiveCall: Boolean = false) = FakeRepository(failFirstLiveCall).apply {
+        liveData = channels
+        movieData = movies
+        seriesData = series
+        detailData = detail
+        accountData = account
+        epgData = listOf(
+            EpgEntry(
+                id = "ep1",
+                channelId = "101",
+                title = "Testprogram",
+                description = "Ett program i tablån.",
+                startMillis = 1_710_000_000_000,
+                endMillis = 1_710_003_600_000,
+                nowPlaying = true,
+            ),
+        )
+    }
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("northstream_favorites", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        favoritesStore = FavoritesStore(context)
+    }
+
+    private fun setLibrary(repository: ContentRepository) {
+        compose.setContent {
+            NorthStreamTheme {
+                LibraryScreen(
+                    source = source,
+                    repository = repository,
+                    favoritesStore = favoritesStore,
+                    connectionTester = XtreamConnectionTester { account },
+                    onBack = {},
+                    onPlay = { lastRequest = it },
+                    onOpenSeries = { openedSeries = it },
+                    onOpenDemo = {},
+                    onProfileSaved = {},
+                    onProfileDeleted = {},
+                )
+            }
+        }
+    }
+
+    private fun waitForText(text: String, substring: Boolean = false) {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(text, substring = substring)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `live section shows channels from the profile`() {
+        setLibrary(repository())
+
+        waitForText("Testkanal Ett")
+        compose.onNodeWithText("3 av 3").assertExists()
+        compose.onNodeWithTag("live_item_xt_103").assertExists()
+    }
+
+    @Test
+    fun `search narrows the channel grid`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("field_search").requestFocus()
+        compose.onNodeWithTag("field_search").performTextInput("Nyhets")
+
+        waitForText("Nyhetskanal")
+        compose.onNodeWithTag("live_item_xt_101").assertDoesNotExist()
+        compose.onNodeWithText("1 av 3").assertExists()
+    }
+
+    @Test
+    fun `category filters the channel grid`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("category_Nyheter").performTouchInput { click() }
+
+        waitForText("Nyhetskanal")
+        compose.onNodeWithTag("live_item_xt_101").assertDoesNotExist()
+    }
+
+    @Test
+    fun `movies and series sections load their own content`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+
+        compose.onNodeWithTag("rail_series").performTouchInput { click() }
+        waitForText("Testserie")
+        compose.onNodeWithTag("series_item_series_900").performTouchInput { click() }
+
+        compose.runOnIdle { assertEquals("Testserie", openedSeries?.name) }
+    }
+
+    @Test
+    fun `favorite can be toggled and used as a filter`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("live_fav_xt_101").performTouchInput { click() }
+        compose.onNodeWithTag("btn_fav_filter").performTouchInput { click() }
+
+        waitForText("1 av 3")
+        compose.onNodeWithTag("live_item_xt_101").assertExists()
+        compose.onNodeWithTag("live_item_xt_102").assertDoesNotExist()
+        assertTrue(favoritesStore.load("xt").contains("live:xt_101"))
+    }
+
+    @Test
+    fun `tv guide shows programme listings for the selected channel`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("rail_guide").performTouchInput { click() }
+        waitForText("Välj en kanal för att se programtablån från leverantören.", substring = true)
+        compose.onNodeWithTag("guide_channel_xt_101").performTouchInput { click() }
+
+        waitForText("Testprogram")
+        compose.onNodeWithText("Ett program i tablån.").assertExists()
+        compose.onNodeWithText("NU").assertExists()
+    }
+
+    @Test
+    fun `settings show account details and never the password`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("rail_settings").performTouchInput { click() }
+
+        waitForText("Aktivt konto", substring = true)
+        compose.onNodeWithText("http://panel.example:8080").assertExists()
+        compose.onNodeWithText("Sparat, krypterat med Android Keystore").assertExists()
+        assertTrue(
+            compose.onAllNodesWithText("synthetic-pass").fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
+    @Test
+    fun `failed section shows an error and retry loads the data`() {
+        setLibrary(repository(failFirstLiveCall = true))
+
+        waitForText("Kunde inte hämta Live-TV")
+        compose.onNodeWithText("Servern svarade HTTP 500").assertExists()
+
+        compose.onNodeWithTag("btn_retry").performTouchInput { click() }
+
+        waitForText("Testkanal Ett")
+    }
+
+    @Test
+    fun `dpad center on a channel starts playback with the right request`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("live_item_xt_101").requestFocus()
+        compose.onNodeWithTag("live_item_xt_101").performKeyInput { pressKey(Key.DirectionCenter) }
+
+        compose.runOnIdle {
+            val request = checkNotNull(lastRequest)
+            assertEquals("Testkanal Ett", request.title)
+            assertTrue(request.sources.first().url.endsWith("/101.m3u8"))
+            assertEquals("application/x-mpegURL", request.sources.first().mimeType)
+        }
+    }
+
+    @Test
+    fun `profile edit dialog is reachable from settings`() {
+        setLibrary(repository())
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("rail_settings").performTouchInput { click() }
+        compose.onNodeWithTag("btn_edit_profile").performTouchInput { click() }
+
+        compose.onNodeWithTag("field_xtream_server").assertExists()
+        compose.onNodeWithText("Redigera Xtream-profil").assertExists()
+    }
+}

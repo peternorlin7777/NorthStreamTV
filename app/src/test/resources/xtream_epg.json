@@ -1,0 +1,30 @@
+{
+  "epg_listings": [
+    {
+      "id": "e1",
+      "epg_id": "1",
+      "title": "VGVzdHByb2dyYW0=",
+      "lang": "sv",
+      "start": "2024-03-09 16:00:00",
+      "end": "2024-03-09 17:00:00",
+      "description": "QmVza3Jpdm5pbmcgYXYgcHJvZ3JhbW1ldA==",
+      "channel_id": "sport1.se",
+      "start_timestamp": "1710000000",
+      "stop_timestamp": "1710003600",
+      "now_playing": 1,
+      "has_archive": 0
+    },
+    {
+      "id": "e2",
+      "title": "Vanlig titel",
+      "start": "2024-03-09 17:00:00",
+      "end": "2024-03-09 18:00:00",
+      "description": "",
+      "channel_id": "sport1.se",
+      "start_timestamp": "1710003600",
+      "stop_timestamp": "1710007200",
+      "now_playing": 0,
+      "has_archive": 1
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+package com.northstream.tv.data.model
+
+/** A category list plus the items that belong to it. Used by every Xtream section. */
+data class Catalog<T>(
+    val categories: List<Category>,
+    val items: List<T>,
+)
+
+/** A movie from `get_vod_streams`. */
+data class Movie(
+    val id: String,
+    val name: String,
+    val streamUrl: String,
+    val groupTitle: String = PlaylistDefaults.UNCATEGORIZED_GROUP,
+    val logoUrl: String? = null,
+    val containerExtension: String = "mp4",
+    val rating: String? = null,
+    val plot: String? = null,
+    val duration: String? = null,
+    val sourceId: String = "",
+)
+
+/** A series as returned by `get_series` (episodes are loaded separately). */
+data class SeriesSummary(
+    val id: String,
+    /** The provider's own `series_id`, needed for `get_series_info`. */
+    val providerId: String,
+    val name: String,
+    val groupTitle: String = PlaylistDefaults.UNCATEGORIZED_GROUP,
+    val coverUrl: String? = null,
+    val plot: String? = null,
+    val rating: String? = null,
+    val year: String? = null,
+    val sourceId: String = "",
+)
+
+data class SeriesDetail(
+    val id: String,
+    val name: String,
+    val coverUrl: String? = null,
+    val plot: String? = null,
+    val seasons: List<Season> = emptyList(),
+) {
+    val episodeCount: Int get() = seasons.sumOf { it.episodes.size }
+}
+
+data class Season(
+    val number: Int,
+    val name: String,
+    val episodes: List<Episode> = emptyList(),
+)
+
+data class Episode(
+    val id: String,
+    val title: String,
+    val season: Int,
+    val number: Int,
+    val streamUrl: String,
+    val containerExtension: String = "mp4",
+    val plot: String? = null,
+    val duration: String? = null,
+)
+
+/** One programme listing from `get_short_epg` / `get_simple_data_table`. */
+data class EpgEntry(
+    val id: String,
+    val channelId: String,
+    val title: String,
+    val description: String,
+    val startMillis: Long,
+    val endMillis: Long,
+    val nowPlaying: Boolean = false,
+    val hasArchive: Boolean = false,
+)
+
+/**
+ * Verified account information from `player_api.php` (no `action`).
+ *
+ * The password is never part of this model: it is only used while building request URLs.
+ */
+data class XtreamAccount(
+    val username: String,
+    val status: String,
+    val isActive: Boolean,
+    val isTrial: Boolean = false,
+    val expiresAtMillis: Long? = null,
+    val maxConnections: Int? = null,
+    val activeConnections: Int? = null,
+    val allowedOutputFormats: List<String> = emptyList(),
+    val serverUrl: String? = null,
+    val serverProtocol: String? = null,
+    val timezone: String? = null,
+    val serverNowMillis: Long? = null,
+) {
+    /** Short, human readable status line used in Settings and the login form. */
+    val summary: String
+        get() = buildList {
+            add(if (isActive) "Aktivt konto" else "Kontot är inte aktivt${if (status.isBlank()) "" else " ($status)"}")
+            if (isTrial) add("provperiod")
+            maxConnections?.let { max ->
+                add("anslutningar ${activeConnections ?: 0}/$max")
+            }
+            add(if (expiresAtMillis != null) "giltigt till ${formatEpoch(expiresAtMillis)}" else "ingen utgångsdatum angiven")
+        }.joinToString(" · ")
+}
+
+private fun formatEpoch(millis: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(millis))

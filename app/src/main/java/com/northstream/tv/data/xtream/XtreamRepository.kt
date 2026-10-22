@@ -1,49 +1,50 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.PlaylistRepository
-import com.northstream.tv.data.http.HttpFetcher
+import com.northstream.tv.data.model.Catalog
+import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.EpgEntry
+import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.Playlist
 import com.northstream.tv.data.model.PlaylistSource
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import com.northstream.tv.data.model.SeriesDetail
+import com.northstream.tv.data.model.SeriesSummary
+import com.northstream.tv.data.model.XtreamAccount
 
 /**
- * Loads live channels from an Xtream Codes compatible panel.
+ * Repository for one Xtream Codes profile.
  *
- * The same endpoint already exposes `get_vod_streams` / `get_series`, so movies and
- * series can be added here later without touching the M3U path.
+ * It implements both [PlaylistRepository] (used by the generic playlist route) and
+ * [ContentRepository] (Live, Movies, Series, EPG and account info for the library UI).
  */
 class XtreamRepository(
-    private val http: HttpFetcher,
-) : PlaylistRepository {
+    private val api: XtreamApi,
+) : PlaylistRepository, ContentRepository {
 
-    override suspend fun loadPlaylist(source: PlaylistSource): Playlist {
-        val username = source.username?.trim().orEmpty()
-        val password = source.password.orEmpty()
-        require(username.isNotBlank()) { "Användarnamn saknas." }
-        require(password.isNotBlank()) { "Lösenord saknas." }
-        require(source.url.isNotBlank()) { "Serveradress saknas." }
+    override suspend fun loadPlaylist(source: PlaylistSource): Playlist = api.live(source)
 
-        val (categoriesBody, streamsBody) = coroutineScope {
-            val categoriesRequest = async {
-                http.get(XtreamUrls.apiUrl(source.url, username, password, "get_live_categories"))
-            }
-            val streamsRequest = async {
-                http.get(XtreamUrls.apiUrl(source.url, username, password, "get_live_streams"))
-            }
-            categoriesRequest.await() to streamsRequest.await()
-        }
+    override suspend fun live(source: PlaylistSource): Playlist = api.live(source)
 
-        val categories = XtreamParser.parseCategories(categoriesBody)
-        val channels = XtreamParser.parseLiveStreams(streamsBody, source, categories)
-        check(channels.isNotEmpty()) {
-            "Xtream-kontot returnerade inga livekanaler."
-        }
+    override suspend fun movies(source: PlaylistSource): Catalog<Movie> = api.movies(source)
 
-        return Playlist(
-            sourceId = source.id,
-            categories = categories,
-            channels = channels,
-        )
+    override suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> = api.series(source)
+
+    override suspend fun seriesDetail(
+        source: PlaylistSource,
+        seriesId: String,
+        fallbackName: String,
+    ): SeriesDetail = api.seriesDetail(source, seriesId, fallbackName)
+
+    override suspend fun epg(
+        source: PlaylistSource,
+        channel: Channel,
+        limit: Int,
+    ): List<EpgEntry> {
+        val providerId = channel.providerId
+            ?: throw XtreamException("Kanalen saknar id för programinformation.")
+        return api.epg(source, providerId, limit)
     }
+
+    override suspend fun account(source: PlaylistSource): XtreamAccount = api.accountInfo(source)
 }

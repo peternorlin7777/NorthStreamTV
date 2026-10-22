@@ -58,7 +58,7 @@ class XtreamRepositoryTest {
             password = "pass",
         )
 
-        val playlist = XtreamRepository(HttpFetcher()).loadPlaylist(source)
+        val playlist = XtreamRepository(XtreamApi(HttpFetcher())).loadPlaylist(source)
 
         assertEquals(listOf("Sport", "Nyheter"), playlist.categories.map { it.name })
         assertEquals(4, playlist.channels.size)
@@ -82,6 +82,6 @@ class XtreamRepositoryTest {
             type = SourceType.XTREAM,
             url = server.url("/").toString(),
         )
-        XtreamRepository(HttpFetcher()).loadPlaylist(source)
+        XtreamRepository(XtreamApi(HttpFetcher())).loadPlaylist(source)
     }
 }

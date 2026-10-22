@@ -16,7 +16,6 @@ import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.browse.BrowseScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.io.IOException
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,13 +98,6 @@ class NavigationInteractionTest {
         compose.onNodeWithText("Kontrollera nätverket och källans adress.", substring = true)
             .assertExists()
         compose.onNodeWithTag("btn_retry").assertExists()
-
-        val diagnostics = compose.onNodeWithTag("diagnostics")
-        diagnostics.assertExists()
-        assertTrue(
-            compose.onAllNodesWithText("FEL: Servern svarade HTTP 500", substring = true)
-                .fetchSemanticsNodes()
-                .isNotEmpty(),
-        )
+        compose.onNodeWithTag("btn_error_back").assertExists()
     }
 }

@@ -38,9 +38,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.northstream.tv.data.DemoPlaylist
+import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
-import com.northstream.tv.ui.components.DiagnosticsPanel
 import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
@@ -52,32 +52,26 @@ import com.northstream.tv.ui.theme.TextPrimary
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-/** Start screen: saved playlists, demo content and the two add-source forms. */
+private enum class SourceDialog { M3U, XTREAM }
+
+/** Start screen: saved profiles, demo content and the two add-source forms. */
 @Composable
 fun SourcesScreen(
     sources: List<PlaylistSource>,
+    connectionTester: XtreamConnectionTester,
     onOpenSource: (PlaylistSource) -> Unit,
     onOpenDemo: () -> Unit,
     onSaveSource: (PlaylistSource) -> Unit,
     onDeleteSource: (PlaylistSource) -> Unit,
 ) {
-    var dialogType by remember { mutableStateOf<SourceType?>(null) }
-    var diagnostics by remember { mutableStateOf("Ingen knapp har tryckts ännu.") }
+    var dialog by remember { mutableStateOf<SourceDialog?>(null) }
     val m3uFocus = remember { FocusRequester() }
     val xtreamFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
 
-    fun report(message: String) {
-        diagnostics = message
-    }
-
-    // Deterministic startup focus: retried after the first layout instead of swallowing the
-    // "FocusRequester is not initialized" exception, which left the D-pad with no focus target.
     LaunchedEffect(Unit) {
-        diagnostics = if (m3uFocus.requestFocusWhenReady()) {
-            "Startfokus satt på ”Lägg till M3U/M3U8” – fjärrkontroll redo."
-        } else {
-            "Kunde inte sätta startfokus automatiskt. Tryck på en knapp."
+        if (!m3uFocus.requestFocusWhenReady()) {
+            xtreamFocus.requestFocusWhenReady()
         }
     }
 
@@ -91,57 +85,46 @@ fun SourcesScreen(
             style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
         )
         Text(
-            text = "IPTV-spelare för Android TV · M3U/M3U8 och Xtream Codes",
+            text = "IPTV-spelare för Android TV · Xtream Codes och M3U/M3U8",
             style = TextStyle(fontSize = 15.sp, color = TextMuted),
         )
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             TvButton(
-                label = "Lägg till M3U/M3U8",
-                onClick = {
-                    report("TRYCK registrerat: ”Lägg till M3U/M3U8” → M3U-formuläret öppnas.")
-                    dialogType = SourceType.M3U
-                },
-                modifier = Modifier
-                    .focusRequester(m3uFocus)
-                    .testTag("btn_add_m3u"),
-            )
-            TvButton(
                 label = "Lägg till Xtream Codes",
-                onClick = {
-                    report("TRYCK registrerat: ”Lägg till Xtream Codes” → Xtream-formuläret öppnas.")
-                    dialogType = SourceType.XTREAM
-                },
+                onClick = { dialog = SourceDialog.XTREAM },
                 modifier = Modifier
                     .focusRequester(xtreamFocus)
                     .testTag("btn_add_xtream"),
             )
             TvButton(
+                label = "Lägg till M3U/M3U8",
+                onClick = { dialog = SourceDialog.M3U },
+                modifier = Modifier
+                    .focusRequester(m3uFocus)
+                    .testTag("btn_add_m3u"),
+            )
+            TvButton(
                 label = "Öppna demokanaler",
-                onClick = {
-                    report(
-                        "TRYCK registrerat: ”Öppna demokanaler” → kanalvyn öppnas med " +
-                            "${DemoPlaylist.source.name}.",
-                    )
-                    onOpenDemo()
-                },
+                onClick = onOpenDemo,
                 modifier = Modifier.testTag("btn_demo"),
             )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        DiagnosticsPanel(
-            message = "$diagnostics · sparade källor: ${sources.size}",
-            modifier = Modifier.testTag("diagnostics"),
+        Text(
+            text = "Profiler och lösenord sparas krypterat på enheten. " +
+                "Sparade profiler: ${sources.size}.",
+            style = TextStyle(fontSize = 12.sp, color = TextMuted),
         )
 
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Dina källor",
+            text = "Dina profiler",
             style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
         )
 
@@ -149,7 +132,7 @@ fun SourcesScreen(
 
         if (sources.isEmpty()) {
             Text(
-                text = "Inga källor ännu. Lägg till en spellista eller öppna demokanalerna " +
+                text = "Inga profiler ännu. Lägg till ett Xtream-konto eller öppna demokanalerna " +
                     "(öppna, offentliga testströmmar).",
                 style = TextStyle(fontSize = 15.sp, color = TextMuted),
             )
@@ -163,33 +146,39 @@ fun SourcesScreen(
                 SourceRow(
                     source = source,
                     onOpen = { onOpenSource(source) },
-                    onDelete = {
-                        onDeleteSource(source)
-                        report("TRYCK registrerat: ”Ta bort” → källan ”${source.name}” togs bort.")
-                    },
+                    onDelete = { onDeleteSource(source) },
                 )
             }
         }
     }
 
-    dialogType?.let { type ->
-        val openerFocus = if (type == SourceType.M3U) m3uFocus else xtreamFocus
-        AddSourceDialog(
-            type = type,
+    when (dialog) {
+        SourceDialog.M3U -> M3uSourceDialog(
             onDismiss = {
-                dialogType = null
-                report("Formuläret stängdes utan att spara.")
-                scope.launch { openerFocus.requestFocusWhenReady() }
+                dialog = null
+                scope.launch { m3uFocus.requestFocusWhenReady() }
             },
             onSave = { source ->
                 onSaveSource(source)
-                dialogType = null
-                report(
-                    "SPARAT: ”${source.name}” (${source.type}) · källor: ${sources.size + 1}",
-                )
-                scope.launch { openerFocus.requestFocusWhenReady() }
+                dialog = null
+                scope.launch { m3uFocus.requestFocusWhenReady() }
             },
         )
+
+        SourceDialog.XTREAM -> XtreamLoginDialog(
+            connectionTester = connectionTester,
+            onDismiss = {
+                dialog = null
+                scope.launch { xtreamFocus.requestFocusWhenReady() }
+            },
+            onSave = { source ->
+                onSaveSource(source)
+                dialog = null
+                scope.launch { xtreamFocus.requestFocusWhenReady() }
+            },
+        )
+
+        null -> Unit
     }
 }
 
@@ -221,7 +210,12 @@ private fun SourceRow(
                 style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = TextPrimary),
             )
             Text(
-                text = if (isDemo) "$typeLabel · Testdata (offentliga testströmmar)" else typeLabel,
+                text = buildString {
+                    append(typeLabel)
+                    source.username?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                    append(" · ").append(source.url)
+                    if (isDemo) append(" · Testdata")
+                },
                 style = TextStyle(fontSize = 13.sp, color = if (isDemo) Accent else TextMuted),
             )
         }
@@ -233,29 +227,19 @@ private fun SourceRow(
     }
 }
 
+/** M3U import stays available as a secondary option; Xtream is the primary flow. */
 @Composable
-private fun AddSourceDialog(
-    type: SourceType,
+private fun M3uSourceDialog(
     onDismiss: () -> Unit,
     onSave: (PlaylistSource) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val urlFocus = remember { FocusRequester() }
-    val isXtream = type == SourceType.XTREAM
 
     LaunchedEffect(Unit) {
         urlFocus.requestFocusWhenReady()
-    }
-
-    fun validate(): String? = when {
-        url.isBlank() -> "Ange en URL."
-        isXtream && username.isBlank() -> "Ange användarnamn."
-        isXtream && password.isBlank() -> "Ange lösenord."
-        else -> null
     }
 
     Dialog(
@@ -268,9 +252,6 @@ private fun AddSourceDialog(
                 containerColor = SurfaceDark,
                 contentColor = TextPrimary,
             ),
-            // Fixed height: the fields scroll inside, while Spara/Avbryt always stay visible.
-            // With the old wrap-content + single scroll Column the action row ended up below the
-            // fold on 720p TV screens, so the form could not be completed with a remote.
             modifier = Modifier
                 .width(640.dp)
                 .fillMaxHeight(0.9f),
@@ -282,7 +263,7 @@ private fun AddSourceDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = if (isXtream) "Lägg till Xtream Codes" else "Lägg till M3U/M3U8",
+                    text = "Lägg till M3U/M3U8",
                     style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 )
 
@@ -302,39 +283,17 @@ private fun AddSourceDialog(
                     )
                     TvTextField(
                         value = url,
-                        onValueChange = { url = it },
-                        label = if (isXtream) {
-                            "Serveradress (t.ex. http://server:8080)"
-                        } else {
-                            "Spellistans URL (http/https)"
+                        onValueChange = {
+                            url = it
+                            error = null
                         },
+                        label = "Spellistans URL (http/https)",
                         keyboardType = KeyboardType.Uri,
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(urlFocus)
-                            .testTag(if (isXtream) "field_xtream_server" else "field_m3u_url"),
+                            .testTag("field_m3u_url"),
                     )
-
-                    if (isXtream) {
-                        TvTextField(
-                            value = username,
-                            onValueChange = { username = it },
-                            label = "Användarnamn",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("field_xtream_username"),
-                        )
-                        TvTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = "Lösenord",
-                            isPassword = true,
-                            keyboardType = KeyboardType.Password,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("field_xtream_password"),
-                        )
-                    }
 
                     error?.let { message ->
                         Text(
@@ -346,13 +305,6 @@ private fun AddSourceDialog(
                         )
                     }
                 }
-
-                DiagnosticsPanel(
-                    message = "Formuläret är öppet för " +
-                        (if (isXtream) "Xtream Codes" else "M3U/M3U8") +
-                        " · använd pekskärm eller D-pad + Enter.",
-                    modifier = Modifier.testTag("dialog_diagnostics"),
-                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -366,19 +318,16 @@ private fun AddSourceDialog(
                     TvButton(
                         label = "Spara",
                         onClick = {
-                            error = validate()
-                            if (error != null) return@TvButton
-
+                            if (url.isBlank()) {
+                                error = "Ange en URL."
+                                return@TvButton
+                            }
                             onSave(
                                 PlaylistSource(
                                     id = UUID.randomUUID().toString(),
-                                    name = name.trim().ifBlank {
-                                        if (isXtream) "Xtream-konto" else "M3U-spellista"
-                                    },
-                                    type = type,
+                                    name = name.trim().ifBlank { "M3U-spellista" },
+                                    type = SourceType.M3U,
                                     url = url.trim(),
-                                    username = username.trim().takeIf { isXtream && it.isNotEmpty() },
-                                    password = password.takeIf { isXtream && it.isNotEmpty() },
                                 ),
                             )
                         },

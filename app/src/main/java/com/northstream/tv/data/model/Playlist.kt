@@ -22,6 +22,11 @@ data class PlaylistSource(
     val url: String,
     val username: String? = null,
     val password: String? = null,
+    /**
+     * Live output formats reported by the provider (`allowed_output_formats`), e.g.
+     * `["m3u8", "ts"]`. Empty means "not known", which falls back to m3u8 + ts.
+     */
+    val outputFormats: List<String> = emptyList(),
 )
 
 data class Category(
@@ -40,6 +45,8 @@ data class Channel(
     val epgChannelId: String? = null,
     val kind: StreamKind = StreamKind.LIVE,
     val sourceId: String = "",
+    /** Provider-side stream id (Xtream), needed for EPG lookups. Null for M3U channels. */
+    val providerId: String? = null,
 )
 
 data class Playlist(

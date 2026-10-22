@@ -6,12 +6,54 @@ eller Android Studio krävs.
 
 ## Funktioner
 
-- M3U/M3U8-spellistor via URL (kanaler, grupper, logotyper, `tvg-id`).
-- Xtream Codes (`player_api.php`): livekategorier och livekanaler, spellist-URL:er byggs automatiskt.
-- Källor sparas lokalt på enheten och kan tas bort.
-- Kanalbläddring med kategorier och sökning, D-pad-anpassat gränssnitt.
-- Uppspelning i helskärm med ExoPlayer (HLS, DASH och MP4).
-- Inbyggd demolista med enbart öppna, offentliga testströmmar.
+**Xtream Codes (prioriterad väg)**
+
+- Inloggningsformulär: profilnamn (valfritt), serveradress med protokoll och port, användarnamn,
+  lösenord (dolt som standard med **Visa lösenord**-knapp), **Anslut** och **Spara**.
+- **Anslut** verifierar kontot mot `player_api.php` och visar status, utgångsdatum,
+  anslutningsgräns och vilka format servern tillåter. **Spara** lagrar profilen på enheten.
+- Fullständig API-klient för de dokumenterade anropen: `player_api.php` (konto),
+  `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`,
+  `get_series_categories`, `get_series`, `get_series_info`, `get_short_epg` (med
+  `get_simple_data_table` som reserv).
+- Fem separata vyer: **Live-TV**, **Filmer**, **Serier**, **TV-guide** och **Inställningar**.
+- Kategorier, sökning och favoriter i varje sektion, laddningsindikatorer och tydliga
+  felmeddelanden per sektion (ett trasigt API-område gömmer inte de andra).
+- Uppspelning via Media3/ExoPlayer med leverantörens format först (`allowed_output_formats`,
+  `container_extension`) och automatiska reservformat (`.ts`, `.mp4`, `.mkv`) innan ett tydligt
+  fel visas.
+
+**Övrigt**
+
+- M3U/M3U8-spellistor via URL (kanaler, grupper, logotyper, `tvg-id`) som sekundärt alternativ.
+- Inbyggd demolista med enbart öppna, offentliga testströmmar – fungerar utan konto.
+- Profiler sparas lokalt och lösenord **krypteras med Android Keystore (AES/GCM)**.
+  Äldre klartextposter migreras automatiskt vid första läsningen.
+- Inget lösenord och inga fullständiga autentiserade URL:er skrivs till loggar; en
+  redigeringsfunktion (`Redaction`) finns för URL:er som ändå behöver visas.
+- D-pad-anpassat gränssnitt: startfokus, fokusramar och skalbara kort i alla vyer.
+
+## Xtream: så byggs anropen
+
+| Ändamål | Endpoint |
+| --- | --- |
+| Konto/status | `player_api.php?username=…&password=…` |
+| Live | `action=get_live_categories` + `action=get_live_streams` |
+| Film | `action=get_vod_categories` + `action=get_vod_streams` |
+| Serier | `action=get_series_categories` + `action=get_series` + `action=get_series_info&series_id=…` |
+| EPG | `action=get_short_epg&stream_id=…&limit=…`, reserv: `action=get_simple_data_table&stream_id=…` |
+| Liveström | `{server}/live/{user}/{pass}/{stream_id}.{ext}` |
+| Film | `{server}/movie/{user}/{pass}/{stream_id}.{container_extension}` |
+| Avsnitt | `{server}/series/{user}/{pass}/{episode_id}.{container_extension}` |
+
+Serveradressen normaliseras: `http://` läggs till om det saknas, avslutande snedstreck tas bort
+och en inklistrad `…/player_api.php`-URL reduceras till basadressen. Adresser med andra
+protokoll eller sökvägar avvisas i formuläret med ett konkret felmeddelande.
+
+Felöversättning: timeout, okänd värd, TLS-fel, HTTP-fel, HTML-svar (fel serveradress) och
+ogiltig JSON blir alla läsbara `XtreamException`-meddelanden utan uppgifter i klartext.
+Saknar leverantören en funktion (t.ex. ingen EPG eller inga filmer) visas en tom vy med
+förklaring i stället för ett fel.
 
 ## Hämta APK-filen med bara en mobil
 
@@ -41,7 +83,8 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
 5. **Tillåt installation** – första gången måste du godkänna "Installera okända appar" för den
    app du använder (Send files to TV / filhanteraren).
 6. **Starta NorthStream TV** från TV:ns apprad (bannern heter *NorthStream TV*). Öppna
-   **Demokanaler** för att testa uppspelning utan konto.
+   **Demokanaler** för att testa uppspelning utan konto, eller **Lägg till Xtream Codes** och
+   anslut med dina egna uppgifter.
 
 > APK:n är **debug-signerad** och avsedd för sideload/test. För Google Play krävs en egen
 > release-nyckel (manuellt steg, se nedan). Artifacts sparas i 30 dagar.
@@ -54,7 +97,7 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
 - Sätter upp **JDK 17 (Temurin)** med Gradle-cache.
 - Installerar **Android SDK** (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`)
   och accepterar licenser – fungerar utan Android Studio.
-- Kör **`./gradlew testDebugUnitTest`** (32 JVM-tester, varav 11 interaktionstester) och
+- Kör **`./gradlew testDebugUnitTest`** (104 JVM-/Robolectric-tester) och
   **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v4`**
   som artifacten `northstream-tv-debug-apk`. Vid testfel laddas även testrapporten upp.
@@ -66,30 +109,36 @@ minSdk 24.
 
 ```
 app/src/main/java/com/northstream/tv/
-├── MainActivity.kt              Compose for TV-startpunkt (immersive mode)
-├── NorthStreamApplication.kt    Äger AppContainer
-├── core/AppContainer.kt         Manuell DI (lätt att byta mot Hilt)
+├── MainActivity.kt                  Compose for TV-startpunkt (immersive mode)
+├── NorthStreamApplication.kt        Äger AppContainer
+├── core/AppContainer.kt             Manuell DI (lätt att byta mot Hilt)
 ├── data/
-│   ├── model/Playlist.kt        PlaylistSource, Category, Channel, StreamKind
-│   ├── PlaylistRepository.kt    Interface + RemotePlaylistRepository (väljer protokoll)
-│   ├── m3u/M3uParser.kt         Ren Kotlin-parser, helt enhetstestad
+│   ├── model/Playlist.kt            PlaylistSource, Category, Channel, StreamKind
+│   ├── model/Content.kt             Movie, SeriesSummary/Detail, EpgEntry, XtreamAccount
+│   ├── ContentRepository.kt         Interface för Live/Filmer/Serier/EPG/Konto
+│   ├── PlaylistRepository.kt        Interface + RemotePlaylistRepository
+│   ├── Redaction.kt                 Tar bort uppgifter ur URL:er före visning/logg
+│   ├── playback/PlaybackRequest.kt  Kandidatlistor per format (m3u8/ts/mp4/mkv)
+│   ├── m3u/M3uParser.kt             Ren Kotlin-parser, helt enhetstestad
 │   ├── m3u/M3uPlaylistRepository.kt
-│   ├── xtream/XtreamUrls.kt     URL-byggare (live/movie/series)
-│   ├── xtream/XtreamParser.kt   JSON → domänmodell, flexibla id-typer
-│   ├── xtream/XtreamRepository.kt
-│   ├── local/SourceStore.kt     Sparade källor (SharedPreferences)
-│   └── http/HttpFetcher.kt      OkHttp med timeouts
-└── ui/                          Compose for TV: Sources, Browse, Player
+│   ├── xtream/XtreamApi.kt          Dedikerad API-klient med felöversättning
+│   ├── xtream/XtreamUrls.kt         URL-byggare + servervalidering
+│   ├── xtream/XtreamParser.kt       JSON → domänmodell (konto, VOD, serier, EPG)
+│   ├── xtream/XtreamJson.kt         Tålig JSON-läsning (id/rating som tal eller sträng)
+│   ├── xtream/XtreamLogin.kt        Formulärvalidering (ren Kotlin)
+│   ├── xtream/XtreamRepository.kt   Repository för en profil
+│   ├── local/SourceStore.kt         Profiler med krypterat lösenord + migrering
+│   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
+│   ├── local/FavoritesStore.kt      Favoriter per profil
+│   └── http/HttpFetcher.kt          OkHttp med timeouts
+└── ui/
+    ├── NorthStreamApp.kt            Tillståndsbaserad navigering
+    ├── sources/                     Startvy + M3U-dialog + Xtream-inloggning
+    ├── library/                     Library-vy, sektioner, guide, inställningar, seriedetalj
+    ├── browse/                      Enkel kanalvy för M3U/demo
+    ├── player/                      Media3-spelare med formatreserv och felpanel
+    └── components/                  TvButton, TvTextField, fokus, lägen (loading/error/empty)
 ```
-
-Utbyggnadspunkter som redan finns i modellen:
-
-- **Filmer/serier**: `StreamKind.MOVIE/SERIES` och `XtreamUrls.movieStreamUrl/seriesStreamUrl`
-  finns; lägg till `get_vod_streams`/`get_series` i `XtreamRepository` och en flik i Browse.
-- **EPG**: `Channel.epgChannelId` fylls redan från `tvg-id` / `epg_channel_id`; lägg till
-  `xmltv.php` i en ny repository och en EPG-vy.
-- **Favoriter/historik**: nya repositories vid sidan av `PlaylistRepository`; UI:t är
-  tillståndsbaserat (`ui/NorthStreamApp.kt`) och enkelt att bygga ut till en `NavHost`.
 
 ## Testdata (endast öppna, legitima källor)
 
@@ -103,50 +152,51 @@ Utbyggnadspunkter som redan finns i modellen:
 | Shaka Angel One | Google Shaka-demoassets |
 | Sintel trailer | W3C:s testmedia (Blender Foundation, CC-BY) |
 
-Inga privata IPTV-konton, lösenord eller leverantörs-URL:er finns i källkoden. Alla
-uppgifter du själv lägger in sparas bara lokalt på enheten.
+Inga privata IPTV-konton, lösenord eller leverantörs-URL:er finns i källkoden eller i testerna.
+Alla testuppgifter är påhittade (`testuser` / `synthetic-pass` mot `panel.example`), och alla
+API-tester körs mot MockWebServer.
 
 ## Verifierat resultat
 
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **32 tester, 0 fel, 0 överhoppade**:
-  - `M3uParserTest` 6 tester
-  - `M3uPlaylistRepositoryTest` 4 tester (inkl. att den medföljande demolistan är giltig)
-  - `XtreamParserTest` 5 tester
-  - `XtreamRepositoryTest` 2 tester (mot MockWebServer)
-  - `XtreamUrlsTest` 4 tester
-  - `SourcesScreenInteractionTest` 8 tester (Robolectric + Compose): pektryck och D-pad
-    (DPAD_CENTER) på alla tre startknapparna, M3U- och Xtream-formulären, Spara/Avbryt,
-    valideringsfel och att åtgärdsknapparna ligger inom skärmen på 720p.
-  - `NavigationInteractionTest` 3 tester (Robolectric + Compose): Demokanaler → kanalvy med
-    den medföljande testdatat, Tillbaka till startskärmen, samt felvy med tydligt meddelande
-    och "Försök igen" när laddningen misslyckas.
-- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB**.
-- `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.0.1,
+- **104 tester, 0 fel, 0 överhoppade**:
+  - `M3uParserTest` 6, `M3uPlaylistRepositoryTest` 4 (inkl. att demolistan fortfarande är giltig)
+  - `XtreamUrlsTest` 4 (normalisering, kodning, live/movie/series-URL:er)
+  - `XtreamApiTest` 13 (MockWebServer: konto, live, VOD, serier, serieinfo, EPG + reserv-EPG,
+    HTTP 503, HTML-svar, ogiltig JSON, timeout, saknade uppgifter – och att felmeddelanden
+    aldrig innehåller användarnamn/lösenord)
+  - `XtreamRepositoryTest` 2, `XtreamParserTest` 5
+  - `XtreamContentParserTest` 15 (konto aktivt/utgånget/avvisat, filmer, serier, säsonger,
+    avsnitt, base64-kodad EPG, tomma svar)
+  - `XtreamLoginValidatorTest` 9 (protokoll, port, snedstreck, `player_api.php`, obligatoriska fält)
+  - `PlaybackRequestsTest` 7 (formatordning, reserver, MIME-typer, query-URL:er)
+  - `RedactionTest` 4, `SourceStoreTest` 6 (kryptering på disk, migrering, favoritisolering)
+  - `SourcesScreenInteractionTest` 8, `XtreamLoginDialogTest` 8 (dolt lösenord, visa/dölj,
+    valideringsfel, Anslut mot fejkad server, D-pad, Spara)
+  - `LibraryScreenTest` 10 (sektioner, sökning, kategorier, favoritfilter, TV-guide, inställningar,
+    fel + "Försök igen", D-pad-start av uppspelning, profilredigering)
+  - `NavigationInteractionTest` 3 (Demokanaler → kanalvy, Tillbaka, felvy)
+- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (13 073 537 byte).
+- `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version 1.1.0,
   minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och ikon.
 
-**Interaktionsfix (v1.0.1):** Startknapparna och dialogknapparna använder nu `TvButton`
-(foundation `clickable` + TV-fokusvisualisering) i stället för `androidx.tv.material3.Button`.
-Compose for TV 1.0.0 kopplar nämligen `onClick` enbart till D-pad/Enter-tangenter och
-tillgänglighetsåtgärden – komponenten har ingen pekinmatning alls, så tryck på skärmen
-ignorerades. Dessutom sätts startfokus först efter att layouten är klar (tidigare svaldes
-undantaget), och formulärens Spara/Avbryt ligger nu i en fast sidfot så att de alltid syns.
-En tillfällig diagnostikpanel högst upp visar varje registrerat tryck och resultatet.
-
-**Inte verifierat automatiskt:** faktisk uppspelning och interaktion på en fysisk
-Android TV/Google TV-enhet eller emulator – molnmiljön saknar enhetsemulering. Interaktionerna
-är verifierade i JVM-tester som injicerar riktiga pek- och tangenthändelser, men en manuell
-kontroll på enheten (både pekskärm och fjärrkontroll) återstår. Testa genom att installera
-APK:n, trycka på de tre startknapparna och öppna **Demokanaler**.
+**Inte verifierat automatiskt:** faktisk uppspelning, Keystore-kryptering och interaktion på en
+fysisk Android TV/Google TV-enhet eller emulator – molnmiljön saknar enhetsemulering och
+Android Keystore finns bara på en riktig enhet. Allt ovan är verifierat i JVM-/Robolectric-tester
+som injicerar riktiga pek- och tangenthändelser, men en manuell kontroll återstår. Testa:
+installera APK:n, lägg till din Xtream-profil med **Anslut** (kontrollera statusraden), öppna
+Live-TV/Filmer/Serier/TV-guide, spela en kanal, och starta om appen för att se att profilen
+finns kvar med krypterat lösenord.
 
 ## Begränsningar och manuella steg
 
-- Endast **livekanaler** visas i UI:t i dag; filmer, serier, EPG, favoriter och historik är
-  förberedda i arkitekturen men inte byggda.
-- Inloggningsuppgifter sparas **okrypterat** i appens SharedPreferences (endast på enheten).
-  Byt till `EncryptedSharedPreferences`/DataStore om källor ska synkas.
+- **Ingen enhetsverifiering i molnet.** Se ovan; det är det enda som inte är automatiskt testat.
+- Textinmatning på TV använder systemets skärmtangentbord. På en del TV-fjärrkontroller är det
+  omständligt att skriva långa lösenord; använd en touchfjärr eller telefon-app om möjligt.
+- Favoriter lagras per profil och kan rensas i Inställningar. Det finns ingen historik ännu.
+- M3U-import är kvar men prioriteras efter Xtream; M3U-vyn visar livekanaler, inte film/serie.
 - Klartext-HTTP är tillåtet eftersom många lagliga IPTV-leverantörer fortfarande använder HTTP
   (se `res/xml/network_security_config.xml`). Stäng av om din leverantör bara använder HTTPS.
 - **Release-signering** för Play Store är ett manuellt steg: skapa en keystore, lägg in
