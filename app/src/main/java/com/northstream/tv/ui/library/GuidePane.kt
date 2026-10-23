@@ -128,7 +128,7 @@ fun GuidePane(
                     style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
                 )
                 Text(
-                    text = when (val current = readyGuide) {
+                    text = when (val current = guideResult) {
                         is GuideResult.Ready ->
                             "${formatDate(current.windowStartMillis)} · " +
                                 "${formatTime(current.windowStartMillis)}–${formatTime(current.windowEndMillis)}" +

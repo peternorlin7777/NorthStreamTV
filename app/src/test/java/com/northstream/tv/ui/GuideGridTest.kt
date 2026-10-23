@@ -341,5 +341,8 @@ class GuideGridTest {
         waitForText("Kunde inte hämta TV-guiden", substring = true)
         compose.onNodeWithText("Kunde inte hämta TV-guiden från leverantören.").assertExists()
         compose.onNodeWithTag("btn_guide_retry").assertExists()
+        // The header must report the failure too, not keep saying that it is still loading.
+        compose.onNodeWithText("Programtablån kunde inte hämtas").assertExists()
+        assertTrue(compose.onAllNodesWithText("Hämtar programtablå…").fetchSemanticsNodes().isEmpty())
     }
 }

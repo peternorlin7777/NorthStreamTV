@@ -130,36 +130,43 @@ fun HomePane(
 
     Column(modifier = modifier.fillMaxSize().testTag("home_pane")) {
         // Launcher header over the artwork: profile name, what the account holds and the two
-        // shortcuts a viewer wants from a receiver's start screen.
-        Column(modifier = Modifier.padding(bottom = 4.dp)) {
-            Text(
-                text = source.name,
-                style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = summary(channels.size, movieItems.size, seriesItems.size),
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
-                maxLines = 1,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvButton(
-                    label = "▶  Live-TV",
-                    onClick = { onOpenSection(LibrarySection.LIVE) },
-                    modifier = Modifier.testTag("home_open_live"),
+        // shortcuts a viewer wants from a receiver's start screen. It is part of the content it
+        // describes, so a profile with nothing to show gets the empty state only.
+        if (rows.isNotEmpty()) {
+            Column(modifier = Modifier.padding(bottom = 4.dp)) {
+                Text(
+                    text = source.name,
+                    style = TextStyle(
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                TvButton(
-                    label = "TV-guide",
-                    onClick = { onOpenSection(LibrarySection.GUIDE) },
-                    modifier = Modifier.testTag("home_open_guide"),
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = summary(channels.size, movieItems.size, seriesItems.size),
+                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    maxLines = 1,
                 )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvButton(
+                        label = "▶  Live-TV",
+                        onClick = { onOpenSection(LibrarySection.LIVE) },
+                        modifier = Modifier.testTag("home_open_live"),
+                    )
+                    TvButton(
+                        label = "TV-guide",
+                        onClick = { onOpenSection(LibrarySection.GUIDE) },
+                        modifier = Modifier.testTag("home_open_guide"),
+                    )
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+        }
 
         when {
             loading && rows.isEmpty() -> LoadingPane(

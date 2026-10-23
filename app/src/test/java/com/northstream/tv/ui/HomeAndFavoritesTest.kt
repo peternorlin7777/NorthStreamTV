@@ -370,6 +370,16 @@ class HomeAndFavoritesTest {
     }
 
     @Test
+    fun `home without content shows the empty state instead of the header shortcut`() {
+        setLibrary(FakeRepository())
+
+        waitForText("Inget att visa ännu")
+        // Nothing to play, so the start shortcut must not be offered.
+        compose.onNodeWithTag("home_open_live").assertDoesNotExist()
+        compose.onNodeWithTag("home_open_guide").assertDoesNotExist()
+    }
+
+    @Test
     fun `home row shortcut opens the matching section`() {
         setLibrary()
         waitForText("Nya filmer")
