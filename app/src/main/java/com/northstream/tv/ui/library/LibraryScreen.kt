@@ -1,12 +1,13 @@
 package com.northstream.tv.ui.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,18 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.Text
+import coil.compose.AsyncImage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.ContinueWatchingStore
@@ -42,13 +40,10 @@ import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
 import com.northstream.tv.ui.PlaybackSession
 import com.northstream.tv.ui.components.FocusRestoreRequest
-import com.northstream.tv.ui.components.FocusableTile
-import com.northstream.tv.ui.components.TvButton
-import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.sources.XtreamLoginDialog
-import com.northstream.tv.ui.theme.Accent
-import com.northstream.tv.ui.theme.TextMuted
-import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.ArtworkScrim
+import com.northstream.tv.ui.theme.Background
+import com.northstream.tv.ui.theme.BackgroundDeep
 
 /**
  * Profile workspace: Hem, Live-TV, Filmer, Serier, Favoriter, TV-guide, Sök and Inställningar.
@@ -186,29 +181,53 @@ fun LibraryScreen(
 
     BackHandler(enabled = !detailOpen, onBack = onBack)
 
-    Row(
+    // The home screen sits on a full-bleed artwork backdrop that the home pane picks from the
+    // content it is showing. Everything else is a plain receiver background.
+    var homeArtwork by remember(source.id) { mutableStateOf<String?>(null) }
+    val showArtwork = section == LibrarySection.HOME && !detailOpen
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF0A2234), Background, BackgroundDeep),
+                ),
+            ),
     ) {
-        if (!detailOpen) {
-            Rail(
-                source = source,
-                section = section,
-                favoritesCount = favorites.size,
-                onSelect = {
-                    section = it
-                    restore = FocusRestoreRequest()
-                },
-                onBack = onBack,
-            )
-            Spacer(modifier = Modifier.width(24.dp))
+        if (showArtwork) {
+            HomeArtwork(url = homeArtwork)
         }
 
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            val movie = openMovie
-            val summary = openSeries
-            when {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 22.dp),
+        ) {
+            if (!detailOpen) {
+                SideNav(
+                    source = source,
+                    section = section,
+                    favoritesCount = favorites.size,
+                    onSelect = {
+                        section = it
+                        restore = FocusRestoreRequest()
+                    },
+                    onBack = onBack,
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(Color(0x1FFFFFFF)),
+                )
+                Spacer(modifier = Modifier.width(27.dp))
+            }
+
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val movie = openMovie
+                val summary = openSeries
+                when {
                 summary != null -> SeriesDetailPane(
                     source = source,
                     series = summary,
@@ -252,6 +271,7 @@ fun LibraryScreen(
                 else -> when (section) {
                     LibrarySection.HOME -> HomePane(
                         source = source,
+                        onArtwork = { homeArtwork = it },
                         live = live,
                         movies = movies,
                         series = series,
@@ -400,6 +420,7 @@ fun LibraryScreen(
                         },
                         continueWatchingCount = continueWatching.size,
                     )
+                    }
                 }
             }
         }
@@ -418,75 +439,42 @@ fun LibraryScreen(
     }
 }
 
+/**
+ * Full-bleed artwork behind the home screen, washed out towards the right and the bottom so the
+ * rail, the hero copy and the poster rows stay readable. The tag is always present, even when the
+ * provider sent no artwork and only the gradient remains.
+ */
 @Composable
-private fun Rail(
-    source: PlaylistSource,
-    section: LibrarySection,
-    favoritesCount: Int,
-    onSelect: (LibrarySection) -> Unit,
-    onBack: () -> Unit,
-) {
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { firstFocus.requestFocusWhenReady() }
-
-    Column(modifier = Modifier.width(196.dp).fillMaxHeight()) {
-        Text(
-            text = source.name,
-            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = "Xtream · ${source.username.orEmpty()}",
-            style = TextStyle(fontSize = 11.sp, color = TextMuted),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        LibrarySection.entries.forEachIndexed { index, entry ->
-            FocusableTile(
-                onClick = { onSelect(entry) },
-                selected = section == entry,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
-                    .testTag("rail_${entry.name.lowercase()}"),
-            ) {
-                Row {
-                    Text(
-                        text = entry.label,
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            fontWeight = if (section == entry) FontWeight.Bold else FontWeight.Normal,
-                            color = TextPrimary,
-                        ),
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (entry == LibrarySection.FAVORITES && favoritesCount > 0) {
-                        Text(
-                            text = favoritesCount.toString(),
-                            style = TextStyle(fontSize = 12.sp, color = Accent),
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+private fun HomeArtwork(url: String?) {
+    Box(modifier = Modifier.fillMaxSize().testTag("home_backdrop")) {
+        if (!url.isNullOrBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Text(
-            text = "Krypterad lagring · Media3",
-            style = TextStyle(fontSize = 10.sp, color = Accent),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to ArtworkScrim,
+                        0.42f to ArtworkScrim.copy(alpha = 0.86f),
+                        1f to Color.Transparent,
+                    ),
+                ),
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        TvButton(
-            label = "‹ Byt profil",
-            onClick = onBack,
-            modifier = Modifier.testTag("btn_back"),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.45f to Color.Transparent,
+                        1f to Background.copy(alpha = 0.94f),
+                    ),
+                ),
         )
     }
 }

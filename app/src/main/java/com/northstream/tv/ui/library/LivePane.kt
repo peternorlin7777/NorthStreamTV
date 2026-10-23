@@ -1,7 +1,10 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,9 +27,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -48,12 +54,17 @@ import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.InfoPanel
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MetaChipRow
+import com.northstream.tv.ui.components.NavIconKind
+import com.northstream.tv.ui.components.NavPill
+import com.northstream.tv.ui.components.StatusBadge
 import com.northstream.tv.ui.components.ProgressTrack
 import com.northstream.tv.ui.components.StarButton
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.SurfaceDark
+import com.northstream.tv.ui.theme.SurfaceRaised
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 import kotlinx.coroutines.delay
@@ -187,11 +198,6 @@ fun LivePane(
                     .testTag("live_search"),
             )
             TvButton(
-                label = if (uiState.onlyFavorites) "★ Favoriter" else "☆ Favoriter",
-                onClick = { onUiStateChange(uiState.copy(onlyFavorites = !uiState.onlyFavorites)) },
-                modifier = Modifier.testTag("live_fav_filter"),
-            )
-            TvButton(
                 label = if (showInfo) "Dölj info" else "Visa info",
                 onClick = { showInfo = !showInfo },
                 modifier = Modifier.testTag("live_toggle_info"),
@@ -230,47 +236,68 @@ fun LivePane(
                 else -> Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     LazyColumn(
                         modifier = Modifier
-                            .width(196.dp)
+                            .width(206.dp)
                             .fillMaxHeight()
                             .testTag("live_groups"),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        contentPadding = PaddingValues(end = 10.dp),
                     ) {
                         item {
-                            FocusableTile(
-                                onClick = { onUiStateChange(uiState.copy(category = null)) },
-                                selected = uiState.category == null,
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("live_category_all"),
+                                    .padding(start = 6.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Alla grupper",
-                                    style = TextStyle(fontSize = 14.sp, color = TextPrimary),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
+                                    text = "Kanaler",
+                                    style = TextStyle(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary,
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = channels.size.toString(),
+                                    style = TextStyle(fontSize = 12.sp, color = TextMuted),
                                 )
                             }
                         }
+                        item {
+                            NavPill(
+                                label = "Alla grupper",
+                                selected = uiState.category == null,
+                                onClick = { onUiStateChange(uiState.copy(category = null)) },
+                                trailing = channels.size.takeIf { it > 0 }?.toString(),
+                                modifier = Modifier.testTag("live_category_all"),
+                            )
+                        }
+                        item {
+                            NavPill(
+                                label = "Favoriter",
+                                selected = uiState.onlyFavorites,
+                                onClick = {
+                                    onUiStateChange(uiState.copy(onlyFavorites = !uiState.onlyFavorites))
+                                },
+                                icon = NavIconKind.FAVORITES,
+                                trailing = favorites.count { it.startsWith("live:") }
+                                    .takeIf { it > 0 }
+                                    ?.toString(),
+                                modifier = Modifier.testTag("live_fav_filter"),
+                            )
+                        }
                         items(categories, key = { it }) { category ->
-                            FocusableTile(
-                                onClick = { onUiStateChange(uiState.copy(category = category)) },
+                            NavPill(
+                                label = category,
                                 selected = uiState.category == category,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("live_category_$category"),
-                            ) {
-                                Text(
-                                    text = category,
-                                    style = TextStyle(fontSize = 14.sp, color = TextPrimary),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                                onClick = { onUiStateChange(uiState.copy(category = category)) },
+                                modifier = Modifier.testTag("live_category_$category"),
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(18.dp))
 
                     if (visible.isEmpty()) {
                         EmptyPane(
@@ -321,25 +348,29 @@ fun LivePane(
                                                 style = TextStyle(
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Accent,
+                                                    color = if (isSelected) Accent else TextMuted,
                                                 ),
-                                                modifier = Modifier.width(38.dp),
+                                                modifier = Modifier.width(32.dp),
                                             )
                                             ChannelLogo(
                                                 logoUrl = channel.logoUrl,
                                                 name = channel.name,
                                                 modifier = Modifier
-                                                    .width(58.dp)
-                                                    .height(34.dp),
+                                                    .width(54.dp)
+                                                    .height(32.dp),
                                             )
-                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Spacer(modifier = Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Text(
                                                         text = channel.name,
                                                         style = TextStyle(
                                                             fontSize = 14.sp,
-                                                            fontWeight = FontWeight.Medium,
+                                                            fontWeight = if (isSelected) {
+                                                                FontWeight.SemiBold
+                                                            } else {
+                                                                FontWeight.Normal
+                                                            },
                                                             color = TextPrimary,
                                                         ),
                                                         maxLines = 1,
@@ -347,14 +378,7 @@ fun LivePane(
                                                         modifier = Modifier.weight(1f),
                                                     )
                                                     if (isSelected) {
-                                                        Text(
-                                                            text = "SPELAR",
-                                                            style = TextStyle(
-                                                                fontSize = 9.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = Accent,
-                                                            ),
-                                                        )
+                                                        StatusBadge(text = "SPELAR")
                                                     }
                                                 }
                                                 if (showInfo) {
@@ -478,16 +502,27 @@ private fun LiveInfoPanel(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ChannelLogo(
-                logoUrl = channel.logoUrl,
-                name = channel.name,
+            // Channel artwork block: the provider logo on the panel's own gradient. No programme
+            // still is invented when the panel does not deliver one.
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
-            )
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(SurfaceRaised, SurfaceDark))),
+                contentAlignment = Alignment.Center,
+            ) {
+                ChannelLogo(
+                    logoUrl = channel.logoUrl,
+                    name = channel.name,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(28.dp),
+                )
+            }
             Text(
                 text = channel.name,
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+                style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

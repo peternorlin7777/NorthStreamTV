@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.PanelEdge
+import com.northstream.tv.ui.theme.Pill
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.SurfaceRaised
 
@@ -28,7 +30,8 @@ import com.northstream.tv.ui.theme.SurfaceRaised
  * Focusable container used for channel cards, source rows and category chips.
  *
  * Focus visuals are drawn manually on top of foundation + tv-material so D-pad focus is
- * predictable: focused items scale up, get an accent border and a lighter background.
+ * predictable: the focused item lifts slightly, is tinted with the accent and gets a bright ring,
+ * which stays visible both on a poster and on a dark panel.
  */
 @Composable
 fun FocusableTile(
@@ -36,15 +39,27 @@ fun FocusableTile(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     contentPadding: Int = 12,
+    /** Cards on the artwork use no container, so posters float on the backdrop. */
+    transparent: Boolean = false,
     /** Called when the tile gains focus (the guide uses it to scroll a block into view). */
     onFocused: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.04f else 1f, label = "tileScale")
+    val scale by animateFloatAsState(if (focused) 1.045f else 1f, label = "tileScale")
     val shape = RoundedCornerShape(12.dp)
-    val backgroundColor = if (focused || selected) SurfaceRaised else SurfaceDark
-    val borderColor = if (focused || selected) Accent else Color(0x1FFFFFFF)
+    val backgroundColor = when {
+        focused -> Accent.copy(alpha = 0.16f)
+        transparent -> Color.Transparent
+        selected -> SurfaceRaised
+        else -> SurfaceDark.copy(alpha = 0.75f)
+    }
+    val borderColor = when {
+        focused -> Pill
+        selected -> Accent.copy(alpha = 0.8f)
+        transparent -> Color.Transparent
+        else -> PanelEdge
+    }
 
     Box(
         modifier = modifier
@@ -55,7 +70,7 @@ fun FocusableTile(
             .clip(shape)
             .background(backgroundColor)
             .border(
-                width = if (focused || selected) 2.dp else 1.dp,
+                width = if (focused) 2.dp else 1.dp,
                 color = borderColor,
                 shape = shape,
             )

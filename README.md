@@ -93,9 +93,20 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Leverantörens format provas först (`allowed_output_formats`, `container_extension`) med
   reservformat innan ett tydligt fel visas.
 
-### Fjärrkontroll och prestanda
+### Gränssnitt och fjärrkontroll
 
-- Mörkt tema med accentfärg, tydliga paneler, läsbar typografi och fokusram som syns på håll.
+- Mottagarutseende: djup marinblå bakgrund, tunna linjeikoner i en bred sektionsrail och en
+  **vit pill** med mörk text för aktivt eller fokuserat val – samma markeringsspråk i menyn,
+  kanalgrupperna och kategorilistorna.
+- **Hem** ligger på en helskärmsbakgrund: hemmets första tillgängliga bild (fortsätt titta,
+  favorit eller nytt) tonas ut mot höger och nedåt så att rail, rubrik och kortrader förblir
+  läsbara. Saknas bild återstår bara gradienten – inget påhittat omslag.
+- **Live-TV** är en trepanelsvy som i en mottagare: grupper (med *Alla grupper* och *Favoriter*)
+  till vänster, kanallista med nummer, logotyp och mini-EPG i mitten, samt informationspanel med
+  kanalbild, nu/härnäst, beskrivningar och åtgärder till höger.
+- Korten är genomskinliga med vit fokusring så att affischerna bär layouten; paneler, chips och
+  progresslinjer använder samma accentfärg.
+- Alla ikoner ritas med Canvas (`NavIcons.kt`), så appen slipper ett ikonbibliotek.
 - D-pad, OK och Back fungerar i varje vy. Katalognas filter och fokus bevaras när spelaren eller
   en detaljvy öppnas, eftersom spelaren läggs ovanpå arbetsytan i stället för att ersätta den.
 - Lazy rendering (`LazyColumn`, `LazyRow`, `LazyVerticalGrid`) och memoiserad filtrering: en
@@ -254,7 +265,8 @@ app/src/main/java/com/northstream/tv/
     ├── PlaybackSession.kt           Pågående uppspelning, kanallista och zapp-ordning
     ├── sources/                     Startvy + M3U-dialog + Xtream-inloggning
     ├── library/
-    │   ├── LibraryScreen.kt         Arbetsyta, sektionsrail, fokus- och filterminne
+    │   ├── LibraryScreen.kt         Arbetsyta, bakgrundsbild, fokus- och filterminne
+    │   ├── SideNav.kt               Sektionsrail med ordmärke, ikoner och vit pill
     │   ├── LibraryViewModel.kt      Laddar sektionerna och guiden per profil
     │   ├── LivePane.kt              Live-TV: grupper, nummer, mini-EPG, info, zapping
     │   ├── GuidePane.kt             EPG-rutnät, bläddring, programdetaljer, fallback
@@ -268,7 +280,7 @@ app/src/main/java/com/northstream/tv/
     │   └── MediaMeta.kt             Formatering av speltid/betyg (aldrig påhittat)
     ├── browse/                      Kanalvy för M3U/demo med favoritfilter
     ├── player/                      Media3-spelare med X-knapp, zapping och resume
-    └── components/                  MediaCard, FocusableTile, TvButton, TvSurfaces, lägen
+    └── components/                  MediaCard, FocusableTile, NavPill, NavIcons, TvButton, lägen
 ```
 
 ## Testdata (endast öppna, legitima källor)

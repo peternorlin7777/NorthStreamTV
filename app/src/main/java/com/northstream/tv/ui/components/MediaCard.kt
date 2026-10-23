@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.OnPill
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
@@ -38,8 +39,10 @@ import com.northstream.tv.ui.theme.TextPrimary
  * Shared card for channels, movies, series and guide rows.
  *
  * Posters use a fixed 2:3 area and a single lazy-loaded image, so a catalog with tens of
- * thousands of entries only ever composes (and decodes) what is on screen. The favourite star is
- * its own focus target, which makes it reachable with the D-pad as well as with a tap.
+ * thousands of entries only ever composes (and decodes) what is on screen. The card itself is
+ * transparent: the artwork carries the layout and focus adds a bright ring, which reads like a
+ * receiver poster wall rather than a stack of boxes. The favourite star is its own focus target,
+ * so it is reachable with the D-pad as well as with a tap.
  */
 @Composable
 fun MediaCard(
@@ -58,14 +61,15 @@ fun MediaCard(
 ) {
     FocusableTile(
         onClick = onClick,
+        transparent = true,
+        contentPadding = 6,
         modifier = modifier.then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-        contentPadding = 8,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (poster) POSTER_RATIO else WIDE_RATIO)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(SurfaceDark),
             contentAlignment = Alignment.Center,
         ) {
@@ -90,12 +94,12 @@ fun MediaCard(
                     style = TextStyle(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00131C),
+                        color = OnPill,
                     ),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(5.dp))
                         .background(Accent)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
@@ -106,7 +110,7 @@ fun MediaCard(
                     .align(Alignment.TopEnd)
                     .then(if (favoriteTestTag != null) Modifier.testTag(favoriteTestTag) else Modifier)
                     .clip(CircleShape)
-                    .background(Color(0xB3000000))
+                    .background(Color(0x99000000))
                     .clickable(onClick = onToggleFavorite)
                     .semantics {
                         contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
@@ -115,7 +119,10 @@ fun MediaCard(
             ) {
                 Text(
                     text = if (favorite) "★" else "☆",
-                    style = TextStyle(fontSize = 15.sp, color = if (favorite) Accent else TextMuted),
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = if (favorite) Accent else TextPrimary.copy(alpha = 0.85f),
+                    ),
                 )
             }
 
@@ -137,7 +144,7 @@ fun MediaCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         Text(
             text = title,

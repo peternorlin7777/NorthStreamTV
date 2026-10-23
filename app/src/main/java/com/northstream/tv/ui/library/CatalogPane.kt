@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -36,9 +37,9 @@ import androidx.tv.material3.Text
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusRestoreRequest
-import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MediaCard
+import com.northstream.tv.ui.components.NavPill
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
@@ -253,43 +254,41 @@ private fun CategoryColumn(
 ) {
     LazyColumn(
         modifier = Modifier
-            .width(220.dp)
+            .width(214.dp)
             .fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(end = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        contentPadding = PaddingValues(end = 10.dp, bottom = 16.dp),
     ) {
         item {
-            FocusableTile(
-                onClick = { onSelect(null) },
+            Text(
+                text = "Kategorier",
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                ),
+                maxLines = 1,
+                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+            )
+        }
+        item {
+            NavPill(
+                label = "Alla",
                 selected = selected == null,
+                onClick = { onSelect(null) },
+                trailing = categories.size.takeIf { it > 0 }?.toString(),
                 modifier = Modifier
-                    .fillMaxWidth()
                     .focusRequester(firstFocusRequester)
                     .testTag("category_all"),
-            ) {
-                Text(
-                    text = "Alla",
-                    style = TextStyle(fontSize = 15.sp, color = TextPrimary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            )
         }
         items(categories, key = { it }) { category ->
-            FocusableTile(
-                onClick = { onSelect(category) },
+            NavPill(
+                label = category,
                 selected = selected == category,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("category_$category"),
-            ) {
-                Text(
-                    text = category,
-                    style = TextStyle(fontSize = 15.sp, color = TextPrimary),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                onClick = { onSelect(category) },
+                modifier = Modifier.testTag("category_$category"),
+            )
         }
     }
 }

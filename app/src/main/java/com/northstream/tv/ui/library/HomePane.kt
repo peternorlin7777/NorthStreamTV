@@ -90,6 +90,7 @@ fun HomePane(
     onOpenSeries: (SeriesSummary, String?) -> Unit,
     onOpenSection: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
+    onArtwork: (String?) -> Unit = {},
 ) {
     val channels = live.valueOrNull()?.items.orEmpty()
     val movieItems = movies.valueOrNull()?.items.orEmpty()
@@ -110,6 +111,17 @@ fun HomePane(
     var focusGranted by remember { mutableStateOf(false) }
     val loading = live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
 
+    // The home screen paints the first piece of artwork it can actually show as a full-bleed
+    // backdrop. Nothing is requested separately: it is the same URL a card already displays.
+    LaunchedEffect(rows) {
+        onArtwork(
+            rows.asSequence()
+                .flatMap { it.cards.asSequence() }
+                .mapNotNull { it.imageUrl?.takeIf(String::isNotBlank) }
+                .firstOrNull(),
+        )
+    }
+
     LaunchedEffect(rows, loading) {
         if (rows.isNotEmpty() && !focusGranted) {
             focusGranted = firstFocus.requestFocusWhenReady()
@@ -117,35 +129,37 @@ fun HomePane(
     }
 
     Column(modifier = modifier.fillMaxSize().testTag("home_pane")) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Hem",
-                style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-            )
+        // Launcher header over the artwork: profile name, what the account holds and the two
+        // shortcuts a viewer wants from a receiver's start screen.
+        Column(modifier = Modifier.padding(bottom = 4.dp)) {
             Text(
                 text = source.name,
-                style = TextStyle(fontSize = 13.sp, color = Accent),
+                style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = summary(channels.size, movieItems.size, seriesItems.size),
-                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                maxLines = 1,
             )
-            TvButton(
-                label = "Live-TV",
-                onClick = { onOpenSection(LibrarySection.LIVE) },
-                modifier = Modifier.testTag("home_open_live"),
-            )
-            TvButton(
-                label = "TV-guide",
-                onClick = { onOpenSection(LibrarySection.GUIDE) },
-                modifier = Modifier.testTag("home_open_guide"),
-            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvButton(
+                    label = "▶  Live-TV",
+                    onClick = { onOpenSection(LibrarySection.LIVE) },
+                    modifier = Modifier.testTag("home_open_live"),
+                )
+                TvButton(
+                    label = "TV-guide",
+                    onClick = { onOpenSection(LibrarySection.GUIDE) },
+                    modifier = Modifier.testTag("home_open_guide"),
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         when {
             loading && rows.isEmpty() -> LoadingPane(
