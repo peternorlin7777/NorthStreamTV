@@ -60,6 +60,8 @@ fun BrowseScreen(
     repository: PlaylistRepository,
     onBack: () -> Unit,
     onChannelClick: (Channel) -> Unit,
+    /** Optional: starts playback with the channel list so the player can zap like Live-TV. */
+    onChannelPlay: ((Channel, List<Channel>) -> Unit)? = null,
     favoritesStore: FavoritesStore? = null,
 ) {
     val viewModel: BrowseViewModel = viewModel(
@@ -176,7 +178,9 @@ fun BrowseScreen(
                     ChannelGrid(
                         channels = visible,
                         favorites = favorites,
-                        onChannelClick = onChannelClick,
+                        onChannelClick = { channel ->
+                            onChannelPlay?.invoke(channel, visible) ?: onChannelClick(channel)
+                        },
                         onToggleFavorite = { channel ->
                             val key = "live:${channel.id}"
                             favorites = favoritesStore?.toggle(source.id, key) ?: favorites

@@ -37,6 +37,26 @@ class M3uParserTest {
     }
 
     @Test
+    fun `channel numbers come from tvg-chno and channel-number`() {
+        val playlist = M3uParser.parse(
+            content = """
+                #EXTM3U
+                #EXTINF:-1 tvg-chno="7" group-title="Sport",Ettan
+                https://example.com/1.m3u8
+                #EXTINF:-1 channel-number="12" group-title="Sport",Tvåan
+                https://example.com/2.m3u8
+                #EXTINF:-1 group-title="Sport",Utan nummer
+                https://example.com/3.m3u8
+            """.trimIndent(),
+            sourceId = "src",
+        )
+
+        assertEquals(7, playlist.channels[0].number)
+        assertEquals(12, playlist.channels[1].number)
+        assertNull(playlist.channels[2].number)
+    }
+
+    @Test
     fun `handles crlf, blank lines, comments and headers`() {
         val content = "\uFEFF#EXTM3U\r\n\r\n#EXTINF:-1,First\r\n" +
             "# a comment\r\nhttps://example.com/1.ts\r\n\r\nhttps://example.com/orphan.ts\r\n"

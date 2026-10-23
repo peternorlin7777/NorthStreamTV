@@ -14,8 +14,8 @@ android {
         // Android TV 7.0+. Kept low so cheap TV boxes and phones can install the APK.
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -123,6 +123,52 @@ class ContinueWatchingStoreTest {
     }
 
     @Test
+    fun `episode metadata survives a restart so the right episode can be reopened`() {
+        store.record(
+            "xt",
+            ContinueWatchingEntry(
+                key = "series_ep:ep_7",
+                title = "Testserie",
+                positionMs = 120_000,
+                durationMs = 2_400_000,
+                seriesProviderId = "900",
+                seriesName = "Testserie",
+                seasonNumber = 2,
+                episodeNumber = 3,
+                episodeTitle = "Tredje avsnittet",
+            ),
+        )
+
+        // A new store instance reads the same preferences, as after an app restart.
+        val reopened = ContinueWatchingStore(context) { now }
+        val entry = reopened.resumable("xt").single()
+
+        assertTrue(entry.isEpisode)
+        assertEquals("900", entry.seriesProviderId)
+        assertEquals("Testserie", entry.seriesName)
+        assertEquals(2, entry.seasonNumber)
+        assertEquals(3, entry.episodeNumber)
+        assertEquals("Tredje avsnittet", entry.episodeTitle)
+    }
+
+    @Test
+    fun `entries saved before episode metadata existed still load`() {
+        context.getSharedPreferences("northstream_playback", Context.MODE_PRIVATE)
+            .edit()
+            .putString(
+                "continue_xt",
+                """[{"key":"series_ep:old","title":"Gammal serie","positionMs":60000,"durationMs":3600000,"updatedAtMillis":1000000}]""",
+            )
+            .commit()
+
+        val entry = store.resumable("xt").single()
+
+        assertEquals("series_ep:old", entry.key)
+        // Without the series id the episode cannot be reopened, but the position is kept.
+        assertFalse(entry.isEpisode)
+    }
+
+    @Test
     fun `zero position removes the entry`() {
         store.record("xt", entry())
         store.record("xt", entry(positionMs = 0))

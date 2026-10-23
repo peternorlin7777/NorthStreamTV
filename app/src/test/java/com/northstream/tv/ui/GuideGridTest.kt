@@ -29,6 +29,7 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.data.playback.PlaybackRequest
+import com.northstream.tv.ui.PlaybackSession
 import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import org.junit.Assert.assertEquals
@@ -132,6 +133,7 @@ class GuideGridTest {
         var channels: List<Channel> = emptyList(),
     ) : ContentRepository {
         val guideRequests = mutableListOf<Boolean>()
+        var lastWindow: Pair<Long, Long>? = null
 
         override suspend fun live(source: PlaylistSource) = Playlist(
             sourceId = source.id,
@@ -164,12 +166,14 @@ class GuideGridTest {
             force: Boolean,
         ): GuideResult {
             guideRequests += force
+            lastWindow = windowStartMillis to windowEndMillis
             return guide
         }
     }
 
     private lateinit var favoritesStore: FavoritesStore
     private var lastRequest: PlaybackRequest? = null
+    private var lastSession: PlaybackSession? = null
 
     @Before
     fun setUp() {
@@ -198,8 +202,10 @@ class GuideGridTest {
                         XtreamAccount(username = "testuser", status = "Active", isActive = true)
                     },
                     onBack = {},
-                    onPlay = { lastRequest = it },
-                    onOpenSeries = {},
+                    onPlay = {
+                        lastSession = it
+                        lastRequest = it.request
+                    },
                     onOpenDemo = {},
                     onProfileSaved = {},
                     onProfileDeleted = {},
@@ -288,6 +294,26 @@ class GuideGridTest {
 
         compose.waitUntil(timeoutMillis = 10_000) { repository.guideRequests.contains(true) }
         assertFalse(repository.guideRequests.isEmpty())
+    }
+
+    @Test
+    fun `the guide fetches a full day so panning never needs a reload`() {
+        val repository = FakeRepository(guideResult, gridChannels())
+        setGuide(repository)
+        waitForText("Pågående program")
+
+        compose.waitUntil(timeoutMillis = 10_000) { repository.lastWindow != null }
+        val (start, end) = checkNotNull(repository.lastWindow)
+        assertEquals(24 * 60 * 60 * 1000L, end - start)
+
+        val requestsBefore = repository.guideRequests.size
+        compose.onNodeWithTag("guide_pan_forward").performTouchInput { click() }
+        compose.onNodeWithTag("guide_visible_span").assertExists()
+        compose.onNodeWithTag("guide_pan_back").performTouchInput { click() }
+        compose.onNodeWithTag("guide_pan_now").performTouchInput { click() }
+
+        // Panning is local state, not another XMLTV download.
+        assertEquals(requestsBefore, repository.guideRequests.size)
     }
 
     @Test

@@ -22,6 +22,16 @@ data class ContinueWatchingEntry(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val updatedAtMillis: Long = 0,
+    /**
+     * Episode ownership, when the entry is a series episode. Storing the series id (not a URL)
+     * lets "Fortsätt titta" reopen the right series and episode after a restart, and older
+     * entries without these fields keep loading unchanged.
+     */
+    val seriesProviderId: String? = null,
+    val seriesName: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeTitle: String? = null,
 ) {
     val progress: Float
         get() = if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
@@ -29,6 +39,10 @@ data class ContinueWatchingEntry(
     /** Considered watched when less than a minute is left. */
     val isFinished: Boolean
         get() = durationMs > 0 && positionMs >= durationMs - FINISHED_THRESHOLD_MS
+
+    /** True when this entry points at a series episode (with enough metadata to reopen it). */
+    val isEpisode: Boolean
+        get() = key.startsWith("series_ep:") && !seriesProviderId.isNullOrBlank()
 
     companion object {
         private const val FINISHED_THRESHOLD_MS = 60_000L

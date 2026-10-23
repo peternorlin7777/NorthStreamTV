@@ -47,6 +47,11 @@ data class Channel(
     val sourceId: String = "",
     /** Provider-side stream id (Xtream), needed for EPG lookups. Null for M3U channels. */
     val providerId: String? = null,
+    /**
+     * Channel number the provider sent (`num` on Xtream, `tvg-chno` on M3U). Null when the
+     * panel does not publish one; the UI then falls back to the position in the provider's list.
+     */
+    val number: Int? = null,
 )
 
 data class Playlist(

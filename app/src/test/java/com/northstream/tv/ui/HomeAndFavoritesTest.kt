@@ -34,7 +34,7 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.model.StreamKind
 import com.northstream.tv.data.model.XtreamAccount
-import com.northstream.tv.data.playback.PlaybackRequest
+import com.northstream.tv.ui.PlaybackSession
 import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import org.junit.Assert.assertEquals
@@ -135,7 +135,8 @@ class HomeAndFavoritesTest {
             seriesId: String,
             fallbackName: String,
         ): SeriesDetail = SeriesDetail(
-            id = seriesId,
+            id = "series_$seriesId",
+            providerId = seriesId,
             name = fallbackName,
             seasons = listOf(
                 Season(
@@ -166,8 +167,7 @@ class HomeAndFavoritesTest {
 
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var continueWatchingStore: ContinueWatchingStore
-    private var lastRequest: PlaybackRequest? = null
-    private var openedSeries: SeriesSummary? = null
+    private var lastRequest: PlaybackSession? = null
 
     @Before
     fun setUp() {
@@ -179,7 +179,6 @@ class HomeAndFavoritesTest {
         favoritesStore = FavoritesStore(context)
         continueWatchingStore = ContinueWatchingStore(context)
         lastRequest = null
-        openedSeries = null
     }
 
     private fun setLibrary(repository: ContentRepository = FakeRepository(channels, movies, series)) {
@@ -195,7 +194,6 @@ class HomeAndFavoritesTest {
                     },
                     onBack = {},
                     onPlay = { lastRequest = it },
-                    onOpenSeries = { openedSeries = it },
                     onOpenDemo = {},
                     onProfileSaved = {},
                     onProfileDeleted = {},
@@ -252,10 +250,41 @@ class HomeAndFavoritesTest {
         compose.onNodeWithTag("home_continue_item_vod_vod_501").performTouchInput { click() }
 
         compose.runOnIdle {
-            val request = checkNotNull(lastRequest)
+            val request = checkNotNull(lastRequest?.request)
             assertEquals("Äldre film", request.title)
             assertEquals("vod:vod_501", request.contentKey)
             assertTrue(request.sources.first().url.endsWith("/501.mp4"))
+        }
+    }
+
+    @Test
+    fun `continue watching row reopens a series episode and resumes it`() {
+        continueWatchingStore.record(
+            "xt",
+            ContinueWatchingEntry(
+                key = "series_ep:ep_1",
+                title = "Testserie",
+                subtitle = "S1 · A1 · Första",
+                positionMs = 600_000,
+                durationMs = 3_600_000,
+                seriesProviderId = "900",
+                seriesName = "Testserie",
+                seasonNumber = 1,
+                episodeNumber = 1,
+                episodeTitle = "Första",
+            ),
+        )
+        setLibrary()
+
+        waitForText("Fortsätt titta")
+        compose.onNodeWithTag("home_continue_item_series_ep_ep_1").performTouchInput { click() }
+
+        compose.onNodeWithTag("series_detail").assertExists()
+        compose.waitUntil(timeoutMillis = 10_000) { lastRequest != null }
+        compose.runOnIdle {
+            assertEquals("series_ep:ep_1", lastRequest?.request?.contentKey)
+            assertEquals("900", lastRequest?.request?.seriesProviderId)
+            assertEquals(1, lastRequest?.request?.seasonNumber)
         }
     }
 
@@ -271,7 +300,7 @@ class HomeAndFavoritesTest {
 
         waitForText("Favoritkanaler")
         compose.onNodeWithTag("home_favourite_channels_item_live_xt_101").performTouchInput { click() }
-        compose.runOnIdle { assertEquals("Sportkanalen", lastRequest?.title) }
+        compose.runOnIdle { assertEquals("Sportkanalen", lastRequest?.request?.title) }
     }
 
     @Test
@@ -291,12 +320,13 @@ class HomeAndFavoritesTest {
 
         compose.onNodeWithTag("favorites_item_vod_vod_501").performTouchInput { click() }
         compose.runOnIdle {
-            assertEquals("Äldre film", lastRequest?.title)
-            assertEquals("vod:vod_501", lastRequest?.contentKey)
+            assertEquals("Äldre film", lastRequest?.request?.title)
+            assertEquals("vod:vod_501", lastRequest?.request?.contentKey)
         }
 
         compose.onNodeWithTag("favorites_item_series_series_900").performTouchInput { click() }
-        compose.runOnIdle { assertEquals("Testserie", openedSeries?.name) }
+        compose.onNodeWithTag("series_detail").assertExists()
+        compose.onNodeWithTag("series_title").assertExists()
     }
 
     @Test

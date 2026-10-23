@@ -32,7 +32,7 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.model.StreamKind
 import com.northstream.tv.data.model.XtreamAccount
-import com.northstream.tv.data.playback.PlaybackRequest
+import com.northstream.tv.ui.PlaybackSession
 import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.io.IOException
@@ -192,8 +192,7 @@ class LibraryScreenTest {
 
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var continueWatchingStore: ContinueWatchingStore
-    private var openedSeries: SeriesSummary? = null
-    private var lastRequest: PlaybackRequest? = null
+    private var lastRequest: PlaybackSession? = null
 
     private fun repository(failFirstLiveCall: Boolean = false) = FakeRepository(failFirstLiveCall).apply {
         liveData = channels
@@ -236,7 +235,6 @@ class LibraryScreenTest {
                     connectionTester = XtreamConnectionTester { account },
                     onBack = {},
                     onPlay = { lastRequest = it },
-                    onOpenSeries = { openedSeries = it },
                     onOpenDemo = {},
                     onProfileSaved = {},
                     onProfileDeleted = {},
@@ -264,8 +262,8 @@ class LibraryScreenTest {
         openLive()
 
         waitForText("Testkanal Ett")
-        compose.onNodeWithText("3 av 3").assertExists()
-        compose.onNodeWithTag("live_item_xt_103").assertExists()
+        compose.onNodeWithText("3 av 3 kanaler").assertExists()
+        compose.onNodeWithTag("live_channel_xt_103").assertExists()
     }
 
     @Test
@@ -274,12 +272,12 @@ class LibraryScreenTest {
         openLive()
         waitForText("Testkanal Ett")
 
-        compose.onNodeWithTag("field_search").requestFocus()
-        compose.onNodeWithTag("field_search").performTextInput("Nyhets")
+        compose.onNodeWithTag("live_search").requestFocus()
+        compose.onNodeWithTag("live_search").performTextInput("Nyhets")
 
         waitForText("Nyhetskanal")
-        compose.onNodeWithTag("live_item_xt_101").assertDoesNotExist()
-        compose.onNodeWithText("1 av 3").assertExists()
+        compose.onNodeWithTag("live_channel_xt_101").assertDoesNotExist()
+        compose.onNodeWithText("1 av 3 kanaler").assertExists()
     }
 
     @Test
@@ -288,10 +286,10 @@ class LibraryScreenTest {
         openLive()
         waitForText("Testkanal Ett")
 
-        compose.onNodeWithTag("category_Nyheter").performTouchInput { click() }
+        compose.onNodeWithTag("live_category_Nyheter").performTouchInput { click() }
 
         waitForText("Nyhetskanal")
-        compose.onNodeWithTag("live_item_xt_101").assertDoesNotExist()
+        compose.onNodeWithTag("live_channel_xt_101").assertDoesNotExist()
     }
 
     @Test
@@ -306,7 +304,8 @@ class LibraryScreenTest {
         waitForText("Testserie")
         compose.onNodeWithTag("series_item_series_900").performTouchInput { click() }
 
-        compose.runOnIdle { assertEquals("Testserie", openedSeries?.name) }
+        compose.onNodeWithTag("series_detail").assertExists()
+        compose.onNodeWithTag("series_title").assertExists()
     }
 
     @Test
@@ -316,11 +315,11 @@ class LibraryScreenTest {
         waitForText("Testkanal Ett")
 
         compose.onNodeWithTag("live_fav_xt_101").performTouchInput { click() }
-        compose.onNodeWithTag("btn_fav_filter").performTouchInput { click() }
+        compose.onNodeWithTag("live_fav_filter").performTouchInput { click() }
 
-        waitForText("1 av 3")
-        compose.onNodeWithTag("live_item_xt_101").assertExists()
-        compose.onNodeWithTag("live_item_xt_102").assertDoesNotExist()
+        waitForText("1 av 3 kanaler")
+        compose.onNodeWithTag("live_channel_xt_101").assertExists()
+        compose.onNodeWithTag("live_channel_xt_102").assertDoesNotExist()
         assertTrue(favoritesStore.load("xt").contains("live:xt_101"))
     }
 
@@ -372,11 +371,11 @@ class LibraryScreenTest {
         openLive()
         waitForText("Testkanal Ett")
 
-        compose.onNodeWithTag("live_item_xt_101").requestFocus()
-        compose.onNodeWithTag("live_item_xt_101").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNodeWithTag("live_channel_xt_101").requestFocus()
+        compose.onNodeWithTag("live_channel_xt_101").performKeyInput { pressKey(Key.DirectionCenter) }
 
         compose.runOnIdle {
-            val request = checkNotNull(lastRequest)
+            val request = checkNotNull(lastRequest?.request)
             assertEquals("Testkanal Ett", request.title)
             assertTrue(request.sources.first().url.endsWith("/101.m3u8"))
             assertEquals("application/x-mpegURL", request.sources.first().mimeType)

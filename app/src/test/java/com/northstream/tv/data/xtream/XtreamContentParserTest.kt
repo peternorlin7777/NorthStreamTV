@@ -125,6 +125,32 @@ class XtreamContentParserTest {
     }
 
     @Test
+    fun `movie metadata is parsed and missing values stay empty`() {
+        val body = """[
+            {"stream_id":7,"name":"Metafilm","category_id":"10","container_extension":"mp4",
+             "year":"2021","genre":"Drama","plot":"Handling","duration":"01:32:00","rating":"7.5"},
+            {"stream_id":8,"name":"Utan metadata","category_id":"10"}
+        ]"""
+
+        val movies = XtreamParser.parseMovies(body, source, vodCategories)
+
+        val withMetadata = movies.first { it.name == "Metafilm" }
+        assertEquals("2021", withMetadata.year)
+        assertEquals("Drama", withMetadata.genre)
+        assertEquals("Handling", withMetadata.plot)
+        assertEquals("01:32:00", withMetadata.duration)
+        assertEquals("7.5", withMetadata.rating)
+
+        // Nothing is invented when the panel sends no metadata.
+        val bare = movies.first { it.name == "Utan metadata" }
+        assertNull(bare.year)
+        assertNull(bare.genre)
+        assertNull(bare.plot)
+        assertNull(bare.duration)
+        assertNull(bare.rating)
+    }
+
+    @Test
     fun `movie without container extension falls back to mp4`() {
         val body = """[{"stream_id":7,"name":"Testfilm","category_id":"999"}]"""
         val movie = XtreamParser.parseMovies(body, source, vodCategories).single()
@@ -164,6 +190,7 @@ class XtreamContentParserTest {
         )
 
         assertEquals("series_900", detail.id)
+        assertEquals("900", detail.providerId)
         assertEquals("Testserie", detail.name)
         assertEquals("En påhittad serie för tester.", detail.plot)
         assertEquals(2, detail.seasons.size)
@@ -273,5 +300,8 @@ class XtreamContentParserTest {
 
         assertEquals("101", channels.first { it.name == "Sport One" }.providerId)
         assertNull(channels.first { it.name == "Nyheter 24" }.epgChannelId)
+        // The provider's `num` becomes the displayed channel number.
+        assertEquals(1, channels.first { it.name == "Sport One" }.number)
+        assertEquals(2, channels.first { it.name == "Nyheter 24" }.number)
     }
 }

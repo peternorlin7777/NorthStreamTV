@@ -17,6 +17,9 @@ data class Movie(
     val rating: String? = null,
     val plot: String? = null,
     val duration: String? = null,
+    /** Release year, when the panel publishes one. Never guessed from the title. */
+    val year: String? = null,
+    val genre: String? = null,
     val sourceId: String = "",
     /** Provider's `added` timestamp in epoch seconds, when the panel sends one. */
     val addedAtSeconds: Long? = null,
@@ -40,9 +43,14 @@ data class SeriesSummary(
 
 data class SeriesDetail(
     val id: String,
+    /** The provider's own `series_id`; needed to reopen the series (resume, "Fortsätt titta"). */
+    val providerId: String = "",
     val name: String,
     val coverUrl: String? = null,
     val plot: String? = null,
+    val rating: String? = null,
+    val year: String? = null,
+    val genre: String? = null,
     val seasons: List<Season> = emptyList(),
 ) {
     val episodeCount: Int get() = seasons.sumOf { it.episodes.size }

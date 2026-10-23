@@ -2,6 +2,9 @@ package com.northstream.tv.ui
 
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
@@ -224,6 +227,111 @@ class PlayerScreenTest {
             assertEquals(1, backCount)
             assertTrue(player.releaseCalled)
         }
+    }
+
+    @Test
+    fun `channel keys zap on the same player instance`() {
+        var factoryCalls = 0
+        var request by mutableStateOf(PlaybackRequests.live(source, channel))
+        val zaps = mutableListOf<Int>()
+        val player = RecordingPlayer(Looper.getMainLooper())
+
+        compose.setContent {
+            NorthStreamTheme {
+                PlayerScreen(
+                    request = request,
+                    onBack = {},
+                    onZap = { zaps += it },
+                    playerFactory = {
+                        factoryCalls++
+                        player
+                    },
+                    videoSurface = { },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("btn_close_player").performKeyInput { pressKey(Key.ChannelUp) }
+        compose.onNodeWithTag("btn_close_player").performKeyInput { pressKey(Key.ChannelDown) }
+        compose.runOnIdle { assertEquals(listOf(-1, 1), zaps) }
+
+        // The parent swaps the channel; the existing player is reused for the new stream.
+        compose.runOnIdle {
+            request = PlaybackRequests.live(source, channel.copy(id = "xt_102", name = "Nyhetskanalen"))
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Nyhetskanalen").assertExists()
+        assertEquals("a channel change must not create a second player", 1, factoryCalls)
+        assertTrue(player.prepared)
+    }
+
+    @Test
+    fun `rapid channel changes keep the last one on one player`() {
+        var factoryCalls = 0
+        var request by mutableStateOf(PlaybackRequests.live(source, channel))
+        val player = RecordingPlayer(Looper.getMainLooper())
+
+        compose.setContent {
+            NorthStreamTheme {
+                PlayerScreen(
+                    request = request,
+                    onBack = {},
+                    onZap = { },
+                    playerFactory = {
+                        factoryCalls++
+                        player
+                    },
+                    videoSurface = { },
+                )
+            }
+        }
+
+        compose.runOnIdle {
+            request = PlaybackRequests.live(
+                source,
+                channel.copy(id = "xt_102", name = "Mellan"),
+            )
+        }
+        compose.runOnIdle {
+            request = PlaybackRequests.live(
+                source,
+                channel.copy(id = "xt_103", name = "Sist valda"),
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Sist valda").assertExists()
+        assertEquals("only the last selection may win", 1, factoryCalls)
+    }
+
+    @Test
+    fun `on screen zap buttons are offered for live playback`() {
+        val zaps = mutableListOf<Int>()
+        compose.setContent {
+            NorthStreamTheme {
+                PlayerScreen(
+                    request = PlaybackRequests.live(source, channel),
+                    onBack = {},
+                    onZap = { zaps += it },
+                    playerFactory = { RecordingPlayer(Looper.getMainLooper()) },
+                    videoSurface = { },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("btn_channel_next").performClick()
+        compose.onNodeWithTag("btn_channel_prev").performClick()
+
+        compose.runOnIdle { assertEquals(listOf(1, -1), zaps) }
+    }
+
+    @Test
+    fun `zap controls are hidden for movies`() {
+        render(PlaybackRequests.movie(movie))
+
+        compose.onNodeWithTag("btn_channel_next").assertDoesNotExist()
+        compose.onNodeWithTag("btn_channel_prev").assertDoesNotExist()
     }
 
     @Test

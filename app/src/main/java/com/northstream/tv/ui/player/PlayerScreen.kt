@@ -42,7 +42,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -89,33 +91,41 @@ fun PlayerScreen(
     modifier: Modifier = Modifier,
     resumePositionMs: Long = 0L,
     onProgress: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
+    onZap: ((direction: Int) -> Unit)? = null,
     playerFactory: (Context) -> Player = { context -> ExoPlayer.Builder(context).build() },
     videoSurface: @Composable BoxScope.(Player) -> Unit = { player -> DefaultVideoSurface(player) },
 ) {
     val context = LocalContext.current
-    var candidateIndex by remember(request) { mutableIntStateOf(0) }
-    var retryToken by remember(request) { mutableIntStateOf(0) }
-    var errorMessage by remember(request) { mutableStateOf<String?>(null) }
-    var statusMessage by remember(request) { mutableStateOf<String?>(null) }
-    var buffering by remember(request) { mutableStateOf(true) }
-    var controlsVisible by remember(request) { mutableStateOf(true) }
-    var interactionToken by remember(request) { mutableIntStateOf(0) }
-    var playing by remember(request) { mutableStateOf(true) }
-    var positionMs by remember(request) { mutableLongStateOf(0L) }
-    var durationMs by remember(request) { mutableLongStateOf(0L) }
-    var released by remember(request) { mutableStateOf(false) }
-    var resumeApplied by remember(request) { mutableStateOf(false) }
+    // One player for the whole screen: switching channels replaces the media item instead of
+    // building a second ExoPlayer, so zapping never leaks a stream or an audio track.
+    val currentRequest by rememberUpdatedState(request)
+    val currentResumePosition by rememberUpdatedState(resumePositionMs)
+    val currentZap by rememberUpdatedState(onZap)
+
+    var candidateIndex by remember { mutableIntStateOf(0) }
+    var retryToken by remember { mutableIntStateOf(0) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var buffering by remember { mutableStateOf(true) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var interactionToken by remember { mutableIntStateOf(0) }
+    var playing by remember { mutableStateOf(true) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var released by remember { mutableStateOf(false) }
+    var resumeApplied by remember { mutableStateOf(false) }
 
     val closeFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
 
     val progressSink by rememberUpdatedState(onProgress)
-    val player = remember(request) { playerFactory(context) }
+    val factory by rememberUpdatedState(playerFactory)
+    val player = remember { factory(context) }
 
     /** Stores the resume position; never sends URLs, only a content key handled by the caller. */
     fun reportProgress() {
-        if (request.isLive || released) return
+        if (currentRequest.isLive || released) return
         val duration = player.duration
         val position = player.currentPosition
         if (duration > 0 && position > 0) progressSink(position, duration)
@@ -132,21 +142,22 @@ fun PlayerScreen(
         onBack()
     }
 
-    DisposableEffect(player, request) {
+    DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                val active = currentRequest
                 val next = candidateIndex + 1
-                if (next < request.sources.size) {
+                if (next < active.sources.size) {
                     candidateIndex = next
                     statusMessage = "Formatet fungerade inte – testar nästa tillgängliga format…"
                 } else {
                     buffering = false
                     errorMessage = buildString {
-                        append("Kunde inte spela upp ”${request.title}”.")
+                        append("Kunde inte spela upp ”${active.title}”.")
                         append("\n")
                         append(
-                            if (request.sources.size > 1) {
-                                "Alla ${request.sources.size} format som leverantören anger nekades."
+                            if (active.sources.size > 1) {
+                                "Alla ${active.sources.size} format som leverantören anger nekades."
                             } else {
                                 "Strömmen kunde inte öppnas."
                             },
@@ -167,12 +178,13 @@ fun PlayerScreen(
                         if (!resumeApplied) {
                             resumeApplied = true
                             val duration = player.duration
+                            val resume = currentResumePosition
                             val target = if (duration > 0) {
-                                min(resumePositionMs, duration - RESUME_GUARD_MS)
+                                min(resume, duration - RESUME_GUARD_MS)
                             } else {
-                                resumePositionMs
+                                resume
                             }
-                            if (!request.isLive && target > RESUME_MIN_MS) {
+                            if (!currentRequest.isLive && target > RESUME_MIN_MS) {
                                 player.seekTo(target)
                                 statusMessage = "Fortsätter från ${formatClock(target)}"
                             }
@@ -203,8 +215,22 @@ fun PlayerScreen(
         }
     }
 
+    // A new request (a channel change) resets this screen's per-stream state before the stream is
+    // loaded, so a previous channel's error or candidate index can never leak into the new one.
+    LaunchedEffect(request) {
+        candidateIndex = 0
+        errorMessage = null
+        statusMessage = null
+        resumeApplied = false
+        buffering = true
+        positionMs = 0L
+        durationMs = 0L
+        interactionToken++
+    }
+
     LaunchedEffect(request, candidateIndex, retryToken) {
-        val candidate = request.sources.getOrNull(candidateIndex) ?: return@LaunchedEffect
+        val active = request
+        val candidate = active.sources.getOrNull(candidateIndex) ?: return@LaunchedEffect
         errorMessage = null
         val mediaItem = MediaItem.Builder()
             .setUri(candidate.url)
@@ -225,6 +251,11 @@ fun PlayerScreen(
     LaunchedEffect(request.title) {
         delay(1_500)
         statusMessage = null
+    }
+
+    // The X button is always reachable with the remote as soon as playback starts.
+    LaunchedEffect(Unit) {
+        closeFocus.requestFocusWhenReady()
     }
 
     LaunchedEffect(player, controlsVisible) {
@@ -258,8 +289,22 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown) interactionToken++
-                false
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                interactionToken++
+                // Remote channel keys change the live channel on the same player instance.
+                val zap = currentZap
+                when {
+                    zap == null -> false
+                    event.key == Key.ChannelUp || event.key == Key.PageUp -> {
+                        zap(-1)
+                        true
+                    }
+                    event.key == Key.ChannelDown || event.key == Key.PageDown -> {
+                        zap(1)
+                        true
+                    }
+                    else -> false
+                }
             },
     ) {
         videoSurface(player)
@@ -323,6 +368,7 @@ fun PlayerScreen(
                     playing = playing,
                     positionMs = positionMs,
                     durationMs = durationMs,
+                    onZap = currentZap,
                     onTogglePlay = {
                         if (player.isPlaying) player.pause() else player.play()
                         interactionToken++
@@ -421,6 +467,7 @@ private fun PlayerControls(
     playing: Boolean,
     positionMs: Long,
     durationMs: Long,
+    onZap: ((Int) -> Unit)?,
     onTogglePlay: () -> Unit,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
@@ -453,6 +500,18 @@ private fun PlayerControls(
                 onClick = onSeekForward,
                 modifier = Modifier.testTag("btn_seek_forward"),
             )
+            if (onZap != null) {
+                TvButton(
+                    label = "Kanal −",
+                    onClick = { onZap(-1) },
+                    modifier = Modifier.testTag("btn_channel_prev"),
+                )
+                TvButton(
+                    label = "Kanal +",
+                    onClick = { onZap(1) },
+                    modifier = Modifier.testTag("btn_channel_next"),
+                )
+            }
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = "${formatClock(positionMs)} / ${if (durationMs > 0) formatClock(durationMs) else "live"}",

@@ -65,6 +65,11 @@ object M3uParser {
                         epgChannelId = pendingAttributes["tvg-id"]?.takeIf { it.isNotBlank() },
                         kind = StreamKind.LIVE,
                         sourceId = sourceId,
+                        // `tvg-chno` / `channel-number` are the playlist's own channel numbers.
+                        number = (pendingAttributes["tvg-chno"] ?: pendingAttributes["channel-number"])
+                            ?.trim()
+                            ?.toIntOrNull()
+                            ?.takeIf { it > 0 },
                     )
                     index++
                     pendingName = null

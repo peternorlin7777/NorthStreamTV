@@ -23,6 +23,16 @@ data class EpgData(
     val entries: List<EpgEntry>,
 )
 
+/**
+ * Filter state of one catalog, owned by [LibraryScreen] so it survives a detail pane or the
+ * player and the user lands back on the same category and search with focus intact.
+ */
+data class CatalogUiState(
+    val query: String = "",
+    val category: String? = null,
+    val onlyFavorites: Boolean = false,
+)
+
 /** Top-level destinations in the profile workspace, in rail order. */
 enum class LibrarySection(val label: String) {
     HOME("Hem"),
@@ -31,5 +41,6 @@ enum class LibrarySection(val label: String) {
     SERIES("Serier"),
     FAVORITES("Favoriter"),
     GUIDE("TV-guide"),
+    SEARCH("Sök"),
     SETTINGS("Inställningar"),
 }

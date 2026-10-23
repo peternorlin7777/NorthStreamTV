@@ -119,6 +119,8 @@ object XtreamParser {
                 kind = StreamKind.LIVE,
                 sourceId = source.id,
                 providerId = streamId,
+                // `num` is the provider's channel number; some panels send it as a string.
+                number = dto.int("num")?.takeIf { it > 0 },
             )
         }
     }
@@ -190,6 +192,10 @@ object XtreamParser {
             logoUrl = dto.text("stream_icon"),
             containerExtension = extension,
             rating = dto.text("rating"),
+            plot = dto.text("plot") ?: dto.text("description"),
+            duration = dto.text("duration") ?: dto.text("episode_run_time"),
+            year = dto.text("year")?.take(4)?.takeIf { value -> value.any { it.isDigit() } },
+            genre = dto.text("genre"),
             sourceId = source.id,
             // `added` is epoch seconds on most panels; absent on some, which the home row respects.
             addedAtSeconds = dto.long("added")?.takeIf { it > 0 },
@@ -289,9 +295,14 @@ object XtreamParser {
 
         return SeriesDetail(
             id = "series_$seriesId",
+            providerId = seriesId,
             name = info?.text("name") ?: fallbackName.ifBlank { "Serie" },
             coverUrl = info?.text("cover"),
             plot = info?.text("plot"),
+            rating = info?.text("rating"),
+            year = info?.text("releaseDate")?.take(4)?.takeIf { value -> value.any { it.isDigit() } }
+                ?: info?.text("release_date")?.take(4)?.takeIf { value -> value.any { it.isDigit() } },
+            genre = info?.text("genre"),
             seasons = seasons,
         )
     }

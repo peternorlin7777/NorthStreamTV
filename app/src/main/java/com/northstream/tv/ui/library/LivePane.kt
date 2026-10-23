@@ -1,0 +1,602 @@
+package com.northstream.tv.ui.library
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.northstream.tv.data.epg.GuideProgramme
+import com.northstream.tv.data.epg.GuideResult
+import com.northstream.tv.data.epg.MiniEpg
+import com.northstream.tv.data.epg.miniEpgByChannel
+import com.northstream.tv.data.model.Channel
+import com.northstream.tv.ui.components.ChannelLogo
+import com.northstream.tv.ui.components.EmptyPane
+import com.northstream.tv.ui.components.ErrorPane
+import com.northstream.tv.ui.components.FocusRestoreRequest
+import com.northstream.tv.ui.components.FocusableTile
+import com.northstream.tv.ui.components.InfoPanel
+import com.northstream.tv.ui.components.LoadingPane
+import com.northstream.tv.ui.components.MetaChipRow
+import com.northstream.tv.ui.components.ProgressTrack
+import com.northstream.tv.ui.components.StarButton
+import com.northstream.tv.ui.components.TvButton
+import com.northstream.tv.ui.components.TvTextField
+import com.northstream.tv.ui.components.requestFocusWhenReady
+import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.TextMuted
+import com.northstream.tv.ui.theme.TextPrimary
+import kotlinx.coroutines.delay
+
+/**
+ * Live-TV as a dedicated receiver screen rather than a generic poster grid.
+ *
+ * Structure: groups on the left, the channel list in the middle (channel number, logo, name and
+ * the mini EPG with what is on now / next), and a channel info panel on the right. Selecting a
+ * channel starts playback; the panel's up/down buttons zap through the provider's channel order.
+ *
+ * Everything is fed by data that is already loaded — no request is made per visible channel. The
+ * mini EPG simply reads the bulk guide that the profile loads for the TV guide, and a channel
+ * without guide data shows only its group name.
+ */
+@Composable
+fun LivePane(
+    state: Loadable<CatalogData<Channel>>,
+    guide: Loadable<GuideResult>?,
+    favorites: Set<String>,
+    uiState: CatalogUiState,
+    onUiStateChange: (CatalogUiState) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onPlay: (Channel) -> Unit,
+    onRetry: () -> Unit,
+    onOpenGuide: () -> Unit,
+    focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
+    modifier: Modifier = Modifier,
+) {
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var showInfo by remember { mutableStateOf(true) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+
+    val channels = state.valueOrNull()?.items.orEmpty()
+    val readyGuide = (guide as? Loadable.Ready)?.value as? GuideResult.Ready
+    val miniEpg = remember(readyGuide, nowMillis / 30_000) {
+        readyGuide?.miniEpgByChannel(nowMillis).orEmpty()
+    }
+    // Provider channel numbers; a channel without `num` is numbered by its provider position.
+    val numbers = remember(channels) {
+        channels.mapIndexed { index, channel -> channel.id to (channel.number ?: (index + 1)) }.toMap()
+    }
+    val categories = state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
+    val visible = remember(channels, uiState.query, uiState.category, uiState.onlyFavorites, favorites) {
+        if (uiState.query.isBlank() && uiState.category == null && !uiState.onlyFavorites) {
+            channels
+        } else {
+            channels.filter { channel ->
+                val matchesCategory = uiState.category == null || channel.groupTitle == uiState.category
+                val matchesQuery = uiState.query.isBlank() ||
+                    channel.name.contains(uiState.query.trim(), ignoreCase = true)
+                val matchesFavorite = !uiState.onlyFavorites || favorites.contains("live:${channel.id}")
+                matchesCategory && matchesQuery && matchesFavorite
+            }
+        }
+    }
+
+    val selected = channels.firstOrNull { it.id == selectedId }
+        ?: visible.firstOrNull()
+        ?: channels.firstOrNull()
+
+    val listState = rememberLazyListState()
+    val firstChannelFocus = remember { FocusRequester() }
+    val restoreFocus = remember { FocusRequester() }
+    var focusGranted by remember { mutableStateOf(false) }
+
+    LaunchedEffect(focusRestore.token, visible) {
+        val key = focusRestore.key ?: return@LaunchedEffect
+        val index = visible.indexOfFirst { it.id == key }
+        if (index >= 0) {
+            listState.scrollToItem(index)
+            restoreFocus.requestFocusWhenReady()
+        }
+    }
+
+    LaunchedEffect(state, visible, focusRestore.key) {
+        if (state is Loadable.Ready && visible.isNotEmpty() && !focusGranted && focusRestore.key == null) {
+            focusGranted = firstChannelFocus.requestFocusWhenReady()
+        }
+    }
+
+    fun selectAndPlay(channel: Channel) {
+        selectedId = channel.id
+        onPlay(channel)
+    }
+
+    /** Next/previous channel in the provider's own order, wrapping at the ends. */
+    fun zap(delta: Int) {
+        if (channels.isEmpty()) return
+        val index = channels.indexOfFirst { it.id == selected?.id }
+        val next = if (index < 0) {
+            channels.first()
+        } else {
+            channels[(index + delta + channels.size) % channels.size]
+        }
+        selectAndPlay(next)
+    }
+
+    Column(modifier = modifier.fillMaxSize().testTag("live_pane")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Live-TV",
+                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+            )
+            Text(
+                text = when (state) {
+                    is Loadable.Ready -> "${visible.size} av ${channels.size} kanaler"
+                    is Loadable.Failed -> "fel"
+                    Loadable.Loading -> "laddar…"
+                },
+                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            TvTextField(
+                value = uiState.query,
+                onValueChange = { onUiStateChange(uiState.copy(query = it)) },
+                label = "Sök kanal…",
+                modifier = Modifier
+                    .width(230.dp)
+                    .testTag("live_search"),
+            )
+            TvButton(
+                label = if (uiState.onlyFavorites) "★ Favoriter" else "☆ Favoriter",
+                onClick = { onUiStateChange(uiState.copy(onlyFavorites = !uiState.onlyFavorites)) },
+                modifier = Modifier.testTag("live_fav_filter"),
+            )
+            TvButton(
+                label = if (showInfo) "Dölj info" else "Visa info",
+                onClick = { showInfo = !showInfo },
+                modifier = Modifier.testTag("live_toggle_info"),
+            )
+            TvButton(
+                label = "TV-guide",
+                onClick = onOpenGuide,
+                modifier = Modifier.testTag("live_open_guide"),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        when (state) {
+            Loadable.Loading -> LoadingPane(
+                message = "Hämtar livekanaler från servern…",
+                modifier = Modifier.weight(1f),
+            )
+
+            is Loadable.Failed -> ErrorPane(
+                title = "Kunde inte hämta Live-TV",
+                message = state.message,
+                hint = "Kontrollera nätverket och att profilen fortfarande är giltig.",
+                onRetry = onRetry,
+                modifier = Modifier.weight(1f),
+                testTag = "btn_retry",
+            )
+
+            is Loadable.Ready -> when {
+                channels.isEmpty() -> EmptyPane(
+                    message = "Profilen har inga livekanaler",
+                    hint = "Kontrollera att abonnemanget är aktivt hos leverantören.",
+                    modifier = Modifier.weight(1f),
+                )
+
+                else -> Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .width(196.dp)
+                            .fillMaxHeight()
+                            .testTag("live_groups"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(end = 8.dp),
+                    ) {
+                        item {
+                            FocusableTile(
+                                onClick = { onUiStateChange(uiState.copy(category = null)) },
+                                selected = uiState.category == null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("live_category_all"),
+                            ) {
+                                Text(
+                                    text = "Alla grupper",
+                                    style = TextStyle(fontSize = 14.sp, color = TextPrimary),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        items(categories, key = { it }) { category ->
+                            FocusableTile(
+                                onClick = { onUiStateChange(uiState.copy(category = category)) },
+                                selected = uiState.category == category,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("live_category_$category"),
+                            ) {
+                                Text(
+                                    text = category,
+                                    style = TextStyle(fontSize = 14.sp, color = TextPrimary),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    if (visible.isEmpty()) {
+                        EmptyPane(
+                            message = "Inga kanaler matchar",
+                            hint = "Prova en annan grupp, en annan sökning eller stäng av favoritfiltret.",
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .weight(if (showInfo) 1.25f else 1f)
+                                .fillMaxHeight()
+                                .testTag("live_channel_list"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(end = 6.dp, bottom = 12.dp),
+                        ) {
+                            itemsIndexed(visible, key = { _, channel -> channel.id }) { index, channel ->
+                                val isSelected = selected?.id == channel.id
+                                val epg = miniEpg[channel.id]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    FocusableTile(
+                                        onClick = {
+                                            selectedId = channel.id
+                                            selectAndPlay(channel)
+                                        },
+                                        selected = isSelected,
+                                        contentPadding = 10,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(
+                                                if (focusRestore.key != null && channel.id == focusRestore.key) {
+                                                    Modifier.focusRequester(restoreFocus)
+                                                } else if (index == 0) {
+                                                    Modifier.focusRequester(firstChannelFocus)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            )
+                                            .testTag("live_channel_${channel.id}"),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = (numbers[channel.id] ?: (index + 1)).toString(),
+                                                style = TextStyle(
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Accent,
+                                                ),
+                                                modifier = Modifier.width(38.dp),
+                                            )
+                                            ChannelLogo(
+                                                logoUrl = channel.logoUrl,
+                                                name = channel.name,
+                                                modifier = Modifier
+                                                    .width(58.dp)
+                                                    .height(34.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        text = channel.name,
+                                                        style = TextStyle(
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = TextPrimary,
+                                                        ),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                    if (isSelected) {
+                                                        Text(
+                                                            text = "SPELAR",
+                                                            style = TextStyle(
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = Accent,
+                                                            ),
+                                                        )
+                                                    }
+                                                }
+                                                if (showInfo) {
+                                                    MiniEpgLines(
+                                                        epg = epg,
+                                                        fallback = channel.groupTitle,
+                                                        nowMillis = nowMillis,
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = channel.groupTitle,
+                                                        style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    StarButton(
+                                        favorite = favorites.contains("live:${channel.id}"),
+                                        onClick = { onToggleFavorite("live:${channel.id}") },
+                                        testTag = "live_fav_${channel.id}",
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showInfo) {
+                            Spacer(modifier = Modifier.width(16.dp))
+                            LiveInfoPanel(
+                                channel = selected,
+                                number = selected?.let { numbers[it.id] },
+                                epg = selected?.let { miniEpg[it.id] },
+                                favorite = selected != null && favorites.contains("live:${selected.id}"),
+                                nowMillis = nowMillis,
+                                onPlay = { selected?.let(::selectAndPlay) },
+                                onPrevious = { zap(-1) },
+                                onNext = { zap(1) },
+                                onToggleFavorite = {
+                                    selected?.let { onToggleFavorite("live:${it.id}") }
+                                },
+                                onOpenGuide = onOpenGuide,
+                                modifier = Modifier
+                                    .width(330.dp)
+                                    .fillMaxHeight()
+                                    .testTag("live_info"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniEpgLines(
+    epg: MiniEpg?,
+    fallback: String,
+    nowMillis: Long,
+) {
+    val current = epg?.current
+    if (current == null) {
+        Text(
+            text = fallback,
+            style = TextStyle(fontSize = 11.sp, color = TextMuted),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        return
+    }
+    Text(
+        text = "${formatTime(current.startMillis)} ${current.title}",
+        style = TextStyle(fontSize = 11.sp, color = TextPrimary),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    epg.next?.let { next ->
+        Text(
+            text = "Nästa ${formatTime(next.startMillis)} ${next.title}",
+            style = TextStyle(fontSize = 10.sp, color = TextMuted),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    val duration = (current.endMillis - current.startMillis).coerceAtLeast(1)
+    val progress = ((nowMillis - current.startMillis).toFloat() / duration).coerceIn(0f, 1f)
+    ProgressTrack(progress = progress, modifier = Modifier.padding(top = 3.dp), height = 2)
+}
+
+@Composable
+private fun LiveInfoPanel(
+    channel: Channel?,
+    number: Int?,
+    epg: MiniEpg?,
+    favorite: Boolean,
+    nowMillis: Long,
+    onPlay: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onOpenGuide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InfoPanel(modifier = modifier) {
+        if (channel == null) {
+            Text(
+                text = "Välj en kanal",
+                style = TextStyle(fontSize = 15.sp, color = TextMuted),
+            )
+            return@InfoPanel
+        }
+
+        // Programme details scroll inside their own block; the buttons below stay pinned, which
+        // keeps every action reachable with the remote even for long descriptions.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChannelLogo(
+                logoUrl = channel.logoUrl,
+                name = channel.name,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp),
+            )
+            Text(
+                text = channel.name,
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            MetaChipRow(
+                values = listOf(
+                    number?.let { "Kanal $it" },
+                    channel.groupTitle,
+                    epg?.current?.let { "PÅGÅR" },
+                ),
+                highlightFirst = true,
+            )
+
+            CurrentProgrammeBlock(epg = epg, nowMillis = nowMillis)
+        }
+
+        TvButton(
+            label = "▶  Spela kanal",
+            onClick = onPlay,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("live_info_play"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TvButton(
+                label = "▲ Kanal upp",
+                onClick = onPrevious,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("live_info_prev"),
+            )
+            TvButton(
+                label = "▼ Kanal ner",
+                onClick = onNext,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("live_info_next"),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TvButton(
+                label = if (favorite) "★ Favorit" else "☆ Favorit",
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("live_info_favorite"),
+            )
+            TvButton(
+                label = "TV-guide",
+                onClick = onOpenGuide,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("live_info_guide"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CurrentProgrammeBlock(epg: MiniEpg?, nowMillis: Long) {
+    val current = epg?.current
+    if (current == null) {
+        Text(
+            text = "Leverantören skickar ingen programinformation för den här kanalen.",
+            style = TextStyle(fontSize = 12.sp, color = TextMuted),
+            modifier = Modifier.testTag("live_info_no_epg"),
+        )
+        return
+    }
+
+    Text(
+        text = "NU · ${formatTime(current.startMillis)}–${formatTime(current.endMillis)}",
+        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Accent),
+    )
+    Text(
+        text = current.title,
+        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (current.description.isNotBlank()) {
+        Text(
+            text = current.description,
+            style = TextStyle(fontSize = 11.sp, color = TextMuted),
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    val duration = (current.endMillis - current.startMillis).coerceAtLeast(1)
+    ProgressTrack(
+        progress = ((nowMillis - current.startMillis).toFloat() / duration).coerceIn(0f, 1f),
+        height = 3,
+    )
+
+    epg?.next?.let { next ->
+        NextProgrammeLine(next = next)
+    }
+}
+
+@Composable
+private fun NextProgrammeLine(next: GuideProgramme) {
+    Text(
+        text = "HÄRNÄST · ${formatTime(next.startMillis)}–${formatTime(next.endMillis)}",
+        style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = TextMuted),
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    Text(
+        text = next.title,
+        style = TextStyle(fontSize = 13.sp, color = TextPrimary),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}

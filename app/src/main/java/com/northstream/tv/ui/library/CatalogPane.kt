@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
+import com.northstream.tv.ui.components.FocusRestoreRequest
 import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MediaCard
@@ -44,11 +46,14 @@ import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 
 /**
- * Category rail + searchable grid used by Live-TV, Filmer and Serier.
+ * Category rail + searchable grid used by Filmer and Serier (and by any future poster catalog).
  *
  * Filtering happens locally so typing and category changes are instant and work the same on a
  * touch screen and with a D-pad. Only visible cards are composed, and the filter result is
  * memoised so a large movie catalog is never re-filtered by focus moves or image loads.
+ *
+ * The filter state is controlled by [LibraryScreen] and [focusRestore] re-selects the card the
+ * user came from, which is what makes a trip to a detail pane or the player lossless.
  */
 @Composable
 fun <T> CatalogPane(
@@ -65,19 +70,25 @@ fun <T> CatalogPane(
     itemImage: (T) -> String?,
     itemGroup: (T) -> String,
     onItemClick: (T) -> Unit,
+    uiState: CatalogUiState,
+    onUiStateChange: (CatalogUiState) -> Unit,
     modifier: Modifier = Modifier,
     poster: Boolean = false,
     emptyHint: String? = null,
     searchHint: String = "Sök…",
     testTagPrefix: String = "catalog",
+    focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
 ) {
-    var query by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var onlyFavorites by remember { mutableStateOf(false) }
     var focusGranted by remember { mutableStateOf(false) }
 
     val firstCategoryFocus = remember { FocusRequester() }
+    val restoreRequester = remember { FocusRequester() }
+    val gridState = rememberLazyGridState()
     val retryFocus = remember { FocusRequester() }
+
+    val query = uiState.query
+    val selectedCategory = uiState.category
+    val onlyFavorites = uiState.onlyFavorites
 
     val allItems = state.valueOrNull()?.items.orEmpty()
     // A movie catalog can hold tens of thousands of entries, so filtering is only repeated when
@@ -98,9 +109,20 @@ fun <T> CatalogPane(
         }
     }
 
-    LaunchedEffect(state, onlyFavorites) {
+    // Restore the exact card the user came back from (detail pane or player) without reloading
+    // anything: the grid scrolls to it and focus lands on it.
+    LaunchedEffect(focusRestore.token, filtered) {
+        val key = focusRestore.key ?: return@LaunchedEffect
+        val index = filtered.indexOfFirst { itemKey(it) == key }
+        if (index >= 0) {
+            gridState.scrollToItem(index)
+            restoreRequester.requestFocusWhenReady()
+        }
+    }
+
+    LaunchedEffect(state, onlyFavorites, focusRestore.key) {
         when {
-            state is Loadable.Ready && !focusGranted ->
+            state is Loadable.Ready && !focusGranted && focusRestore.key == null ->
                 focusGranted = firstCategoryFocus.requestFocusWhenReady()
             state is Loadable.Failed -> retryFocus.requestFocusWhenReady()
         }
@@ -127,7 +149,7 @@ fun <T> CatalogPane(
             Spacer(modifier = Modifier.weight(1f))
             TvTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { onUiStateChange(uiState.copy(query = it)) },
                 label = searchHint,
                 modifier = Modifier
                     .width(280.dp)
@@ -135,7 +157,7 @@ fun <T> CatalogPane(
             )
             TvButton(
                 label = if (onlyFavorites) "★ Favoriter" else "☆ Favoriter",
-                onClick = { onlyFavorites = !onlyFavorites },
+                onClick = { onUiStateChange(uiState.copy(onlyFavorites = !onlyFavorites)) },
                 modifier = Modifier.testTag("btn_fav_filter"),
             )
         }
@@ -170,7 +192,7 @@ fun <T> CatalogPane(
                         CategoryColumn(
                             categories = state.value.categories.map { it.name }.distinct(),
                             selected = selectedCategory,
-                            onSelect = { selectedCategory = it },
+                            onSelect = { onUiStateChange(uiState.copy(category = it)) },
                             firstFocusRequester = firstCategoryFocus,
                         )
                         Spacer(modifier = Modifier.width(20.dp))
@@ -183,6 +205,7 @@ fun <T> CatalogPane(
                         } else {
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = if (poster) 168.dp else 200.dp),
+                                state = gridState,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 contentPadding = PaddingValues(4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -199,7 +222,15 @@ fun <T> CatalogPane(
                                         poster = poster,
                                         onClick = { onItemClick(item) },
                                         onToggleFavorite = { onToggleFavorite(favoriteKey) },
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (focusRestore.key != null && key == focusRestore.key) {
+                                                    Modifier.focusRequester(restoreRequester)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
                                         testTag = "${testTagPrefix}_item_$key",
                                         favoriteTestTag = "${testTagPrefix}_fav_$key",
                                     )

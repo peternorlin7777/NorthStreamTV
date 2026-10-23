@@ -101,6 +101,9 @@ fun GuidePane(
     var onlyFavorites by remember { mutableStateOf(false) }
     var selectedProgramme by remember { mutableStateOf<SelectedProgramme?>(null) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Panning is purely local: the whole day is already cached, so moving the viewport never
+    // triggers another XMLTV request and never reloads the grid.
+    var panMinutes by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -110,7 +113,12 @@ fun GuidePane(
     }
 
     val liveChannels = live.valueOrNull()?.items.orEmpty()
-    val readyGuide = (guide as? Loadable.Ready)?.value
+    val guideResult = (guide as? Loadable.Ready)?.value
+    val readyGuide = guideResult as? GuideResult.Ready
+    val guideWindow = readyGuide?.let { GuideWindow(it.windowStartMillis, it.windowEndMillis) }
+    val maxPanMinutes = guideWindow
+        ?.let { ((it.durationMillis / 60_000L) - VISIBLE_SPAN_MINUTES).coerceAtLeast(0L) }
+        ?: 0L
 
     Column(modifier = modifier.fillMaxSize().testTag("guide_pane")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -133,6 +141,21 @@ fun GuidePane(
                 )
             }
             TvButton(
+                label = "◀ 3 t",
+                onClick = { panMinutes = (panMinutes - PAN_STEP_MINUTES).coerceIn(0L, maxPanMinutes) },
+                modifier = Modifier.testTag("guide_pan_back"),
+            )
+            TvButton(
+                label = "Nu",
+                onClick = { panMinutes = 0L },
+                modifier = Modifier.testTag("guide_pan_now"),
+            )
+            TvButton(
+                label = "3 t ▶",
+                onClick = { panMinutes = (panMinutes + PAN_STEP_MINUTES).coerceIn(0L, maxPanMinutes) },
+                modifier = Modifier.testTag("guide_pan_forward"),
+            )
+            TvButton(
                 label = if (onlyFavorites) "★ Favoritkanaler" else "☆ Favoritkanaler",
                 onClick = { onlyFavorites = !onlyFavorites },
                 modifier = Modifier.testTag("guide_filter_favorites"),
@@ -141,6 +164,16 @@ fun GuidePane(
                 label = "Uppdatera",
                 onClick = onRefreshGuide,
                 modifier = Modifier.testTag("guide_refresh"),
+            )
+        }
+
+        guideWindow?.let { window ->
+            val viewStart = window.startMillis + panMinutes * 60_000L
+            Text(
+                text = "Visar ${formatTime(viewStart)}–${formatTime(viewStart + VISIBLE_SPAN_MINUTES * 60_000L)}" +
+                    " · bläddra med ◀/▶ utan att ladda om",
+                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                modifier = Modifier.testTag("guide_visible_span"),
             )
         }
 
@@ -180,9 +213,9 @@ fun GuidePane(
                     modifier = Modifier.weight(1f),
                 )
 
-                readyGuide is GuideResult.Failed -> ErrorPane(
+                guideResult is GuideResult.Failed -> ErrorPane(
                     title = "Kunde inte hämta TV-guiden",
-                    message = readyGuide.message,
+                    message = guideResult.message,
                     hint = "Guiden hämtas från leverantörens XMLTV-tjänst. Du kan fortfarande välja en " +
                         "kanal och läsa dess program.",
                     onRetry = onRefreshGuide,
@@ -209,6 +242,7 @@ fun GuidePane(
                             window = GuideWindow(readyGuide.windowStartMillis, readyGuide.windowEndMillis),
                             favorites = favorites,
                             nowMillis = nowMillis,
+                            panMinutes = panMinutes,
                             onToggleFavorite = onToggleFavorite,
                             onOpenProgramme = { channel, programme ->
                                 selectedProgramme = SelectedProgramme(channel, programme)
@@ -226,7 +260,7 @@ fun GuidePane(
 
                 else -> PerChannelGuide(
                     liveChannels = liveChannels,
-                    message = (readyGuide as? GuideResult.Empty)?.message,
+                    message = (guideResult as? GuideResult.Empty)?.message,
                     favorites = favorites,
                     onToggleFavorite = onToggleFavorite,
                     selectedChannel = selectedChannel,
@@ -264,6 +298,7 @@ private fun GuideGrid(
     window: GuideWindow,
     favorites: Set<String>,
     nowMillis: Long,
+    panMinutes: Long,
     onToggleFavorite: (String) -> Unit,
     onOpenProgramme: (Channel, GuideProgramme) -> Unit,
     modifier: Modifier = Modifier,
@@ -281,9 +316,12 @@ private fun GuideGrid(
         val totalPx = ((window.durationMillis / 60_000f) * perMinutePx)
         val maxScroll = max(0f, totalPx - viewportPx)
 
-        // Open the guide with "now" visible instead of at the start of the window.
-        LaunchedEffect(window.startMillis, viewportPx) {
-            scrollPx = (nowOffsetPx - viewportPx / 3f).coerceIn(0f, maxScroll)
+        // Open the guide with "now" visible instead of at the start of the window. Panning moves
+        // the viewport inside the already fetched day, so it costs no network and no reload.
+        LaunchedEffect(window.startMillis, viewportPx, panMinutes) {
+            val panPx = (panMinutes * perMinutePx)
+            scrollPx = (if (panMinutes > 0L) panPx else nowOffsetPx - viewportPx / 3f)
+                .coerceIn(0f, maxScroll)
             if (!focusGranted && rows.isNotEmpty()) {
                 focusGranted = firstFocus.requestFocusWhenReady()
             }
@@ -761,3 +799,7 @@ private fun formatDate(millis: Long): String =
 private val MINUTE_WIDTH = 4.dp
 private val ROW_HEIGHT = 62.dp
 private const val RULER_STEP_MILLIS = 30L * 60L * 1000L
+
+/** How much of the day is on screen at once; also the step clamp for panning. */
+private const val VISIBLE_SPAN_MINUTES = 6L * 60L
+private const val PAN_STEP_MINUTES = 3L * 60L

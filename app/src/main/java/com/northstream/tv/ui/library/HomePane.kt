@@ -59,6 +59,8 @@ private data class HomeCard(
     val badge: String? = null,
     val request: PlaybackRequest? = null,
     val series: SeriesSummary? = null,
+    /** When set, opening [series] should resume this episode. */
+    val seriesEpisodeId: String? = null,
 )
 
 private data class HomeRow(
@@ -85,7 +87,7 @@ fun HomePane(
     continueWatching: List<ContinueWatchingEntry>,
     onToggleFavorite: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
-    onOpenSeries: (SeriesSummary) -> Unit,
+    onOpenSeries: (SeriesSummary, String?) -> Unit,
     onOpenSection: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -131,6 +133,16 @@ fun HomePane(
                 text = summary(channels.size, movieItems.size, seriesItems.size),
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
+            TvButton(
+                label = "Live-TV",
+                onClick = { onOpenSection(LibrarySection.LIVE) },
+                modifier = Modifier.testTag("home_open_live"),
+            )
+            TvButton(
+                label = "TV-guide",
+                onClick = { onOpenSection(LibrarySection.GUIDE) },
+                modifier = Modifier.testTag("home_open_guide"),
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -175,7 +187,7 @@ private fun HomeRowContent(
     favorites: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
-    onOpenSeries: (SeriesSummary) -> Unit,
+    onOpenSeries: (SeriesSummary, String?) -> Unit,
     onOpenSection: (LibrarySection) -> Unit,
     firstFocus: FocusRequester?,
 ) {
@@ -218,7 +230,11 @@ private fun HomeRowContent(
                     onClick = {
                         val series = card.series
                         val request = card.request
-                        if (series != null) onOpenSeries(series) else request?.let(onPlay)
+                        if (series != null) {
+                            onOpenSeries(series, card.seriesEpisodeId)
+                        } else {
+                            request?.let(onPlay)
+                        }
                     },
                     onToggleFavorite = { onToggleFavorite(card.favoriteKey) },
                     modifier = Modifier
@@ -258,6 +274,7 @@ private fun buildHomeRows(
 ): List<HomeRow> {
     val channelsById = channels.associateBy { it.id }
     val moviesById = movies.associateBy { it.id }
+    val seriesByProviderId = series.associateBy { it.providerId }
 
     val continueCards = continueWatching.mapNotNull { entry ->
         val prefix = entry.key.substringBefore(':', "")
@@ -288,6 +305,39 @@ private fun buildHomeRows(
                     progress = entry.progress,
                     badge = "FORTSÄTT",
                     request = PlaybackRequests.movie(movie),
+                )
+            }
+
+            // Series episodes resume by reopening the series; the stream URL is rebuilt from the
+            // catalog, never stored. Entries saved before episode metadata existed are skipped
+            // (their position is kept, so nothing is deleted).
+            "series_ep" -> {
+                val providerId = entry.seriesProviderId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val seriesName = entry.seriesName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val summary = seriesByProviderId[providerId] ?: SeriesSummary(
+                    id = "series_$providerId",
+                    providerId = providerId,
+                    name = seriesName,
+                    coverUrl = entry.imageUrl,
+                )
+                val label = listOfNotNull(
+                    entry.seasonNumber?.let { season ->
+                        entry.episodeNumber?.let { number -> "S$season A$number" }
+                    },
+                    entry.episodeTitle?.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                HomeCard(
+                    key = entry.key,
+                    title = seriesName,
+                    subtitle = listOfNotNull(label.takeIf { it.isNotBlank() }, remaining(entry))
+                        .joinToString(" · "),
+                    imageUrl = summary.coverUrl ?: entry.imageUrl,
+                    poster = true,
+                    favoriteKey = "series:${summary.id}",
+                    progress = entry.progress,
+                    badge = "FORTSÄTT",
+                    series = summary,
+                    seriesEpisodeId = entry.key.substringAfter(':', "").takeIf { it.isNotBlank() },
                 )
             }
 

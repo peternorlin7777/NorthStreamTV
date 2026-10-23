@@ -27,7 +27,17 @@ data class PlaybackRequest(
     val posterUrl: String? = null,
     /** Live streams have no meaningful resume position. */
     val isLive: Boolean = false,
+    /**
+     * Episode ownership for series playback. Only ids and labels are carried (never a URL), so
+     * progress can be saved and "Fortsätt titta" can reopen the right episode later.
+     */
+    val seriesProviderId: String? = null,
+    val seriesName: String? = null,    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeTitle: String? = null,
 )
+
+
 
 /**
  * Builds playback URLs the way Xtream panels document them.
@@ -81,6 +91,12 @@ object PlaybackRequests {
         sources = candidatesFrom(episode.streamUrl, fallbacks(episode.containerExtension, MOVIE_EXTENSIONS)),
         contentKey = "series_ep:${episode.id}",
         posterUrl = series.coverUrl,
+        // Only the provider's own series id is stored, never the stream URL.
+        seriesProviderId = series.providerId.takeIf { it.isNotBlank() },
+        seriesName = series.name,
+        seasonNumber = episode.season,
+        episodeNumber = episode.number,
+        episodeTitle = episode.title,
     )
 
     /** Ordered, de-duplicated candidates derived from a single stream URL. */

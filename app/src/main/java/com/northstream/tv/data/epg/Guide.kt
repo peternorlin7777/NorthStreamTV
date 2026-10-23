@@ -22,13 +22,25 @@ data class GuideProgramme(
         endMillis > windowStartMillis && startMillis < windowEndMillis
 }
 
-/** Horizontal window the guide renders: a little history plus the next hours. */
+/**
+ * Horizontal window the guide renders: a day of television around "now".
+ *
+ * Six hours of history covers catch-up browsing and eighteen hours ahead covers prime time, so
+ * the whole visible day is fetched in the single XMLTV request and panning never needs another
+ * network call.
+ */
 data class GuideWindow(val startMillis: Long, val endMillis: Long) {
     val durationMillis: Long get() = endMillis - startMillis
 
+    /** A window shifted by [hours] while keeping the same length (used by panning). */
+    fun shiftedByHours(hours: Int): GuideWindow {
+        val delta = hours * 60L * 60L * 1000L
+        return GuideWindow(startMillis + delta, endMillis + delta)
+    }
+
     companion object {
-        const val PAST_MILLIS = 60L * 60L * 1000L
-        const val FUTURE_MILLIS = 11L * 60L * 60L * 1000L
+        const val PAST_MILLIS = 6L * 60L * 60L * 1000L
+        const val FUTURE_MILLIS = 18L * 60L * 60L * 1000L
         private const val GRID_MILLIS = 30L * 60L * 1000L
 
         /** Rounded down to a half hour so the time header starts on a clean boundary. */
@@ -39,6 +51,12 @@ data class GuideWindow(val startMillis: Long, val endMillis: Long) {
     }
 }
 
+/** What is on now and what is next on one channel (the Live-TV mini EPG). */
+data class MiniEpg(
+    val current: GuideProgramme? = null,
+    val next: GuideProgramme? = null,
+)
+
 /** One guide row: the channel plus its programmes inside the requested window. */
 data class GuideChannel(
     val channel: Channel,
@@ -46,7 +64,21 @@ data class GuideChannel(
 ) {
     fun liveProgramme(nowMillis: Long): GuideProgramme? =
         programmes.firstOrNull { it.isLiveAt(nowMillis) }
+
+    /** Current programme plus the one that starts next. Only provider data, never invented. */
+    fun miniEpg(nowMillis: Long): MiniEpg {
+        val current = liveProgramme(nowMillis)
+        val next = programmes
+            .asSequence()
+            .filter { it.startMillis >= (current?.endMillis ?: nowMillis) }
+            .minByOrNull { it.startMillis }
+        return MiniEpg(current = current, next = next)
+    }
 }
+
+/** Mini EPG per channel id, for the Live-TV list. Channels without data simply have no entry. */
+fun GuideResult.Ready.miniEpgByChannel(nowMillis: Long): Map<String, MiniEpg> =
+    channels.associate { row -> row.channel.id to row.miniEpg(nowMillis) }
 
 /** Everything the guide needs to render one screen. */
 sealed interface GuideResult {

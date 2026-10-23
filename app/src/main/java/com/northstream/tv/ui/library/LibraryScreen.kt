@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +40,8 @@ import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
+import com.northstream.tv.ui.PlaybackSession
+import com.northstream.tv.ui.components.FocusRestoreRequest
 import com.northstream.tv.ui.components.FocusableTile
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
@@ -48,10 +51,12 @@ import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 
 /**
- * Xtream profile workspace: Hem, Live-TV, Filmer, Serier, Favoriter, TV-guide and Inställningar.
+ * Profile workspace: Hem, Live-TV, Filmer, Serier, Favoriter, TV-guide, Sök and Inställningar.
  *
- * Built for both input models: the rail and every list auto-focus for the D-pad, and all controls
- * are ordinary tap targets on a touch screen.
+ * The workspace owns the state that must survive a trip to a detail pane or the player: the active
+ * section, each catalog's filter, and the item to focus when the user comes back. The player is
+ * rendered above this workspace by [com.northstream.tv.ui.NorthStreamApp], so playback never
+ * destroys the list underneath it and returning is lossless.
  */
 @Composable
 fun LibraryScreen(
@@ -61,11 +66,12 @@ fun LibraryScreen(
     continueWatchingStore: ContinueWatchingStore,
     connectionTester: XtreamConnectionTester,
     onBack: () -> Unit,
-    onPlay: (PlaybackRequest) -> Unit,
-    onOpenSeries: (SeriesSummary) -> Unit,
+    onPlay: (PlaybackSession) -> Unit,
     onOpenDemo: () -> Unit,
     onProfileSaved: (PlaylistSource) -> Unit,
     onProfileDeleted: () -> Unit,
+    playbackClosedToken: Int = 0,
+    modifier: Modifier = Modifier,
 ) {
     val viewModel: LibraryViewModel = viewModel(
         key = "library_${source.id}",
@@ -87,6 +93,20 @@ fun LibraryScreen(
     }
     var editingProfile by remember(source.id) { mutableStateOf(false) }
 
+    // Catalog filters live here so opening a detail pane or a player does not reset them.
+    var liveFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
+    var movieFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
+    var seriesFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
+
+    var openMovie by remember(source.id) { mutableStateOf<Movie?>(null) }
+    var openSeries by remember(source.id) { mutableStateOf<SeriesSummary?>(null) }
+    var seriesAutoplayEpisodeId by remember(source.id) { mutableStateOf<String?>(null) }
+
+    // Focus restoration after the player or a detail pane closes.
+    var restore by remember(source.id) { mutableStateOf(FocusRestoreRequest()) }
+    var lastPlaybackKey by remember(source.id) { mutableStateOf<String?>(null) }
+    var closedTokenSeen by remember(source.id) { mutableIntStateOf(playbackClosedToken) }
+
     val context = LocalContext.current
     val versionName = remember(context) {
         runCatching {
@@ -94,153 +114,293 @@ fun LibraryScreen(
         }.getOrNull().orEmpty()
     }
 
-    // The guide needs the channel list and one bulk request; load it when the section is opened.
+    val detailOpen = openMovie != null || openSeries != null
+
+    fun startPlayback(
+        request: PlaybackRequest,
+        focusKey: String?,
+        liveChannels: List<Channel> = emptyList(),
+        liveIndex: Int = -1,
+    ) {
+        lastPlaybackKey = focusKey
+        onPlay(
+            PlaybackSession(
+                request = request,
+                sourceId = source.id,
+                liveSource = if (liveChannels.isNotEmpty()) source else null,
+                liveChannels = liveChannels,
+                liveIndex = liveIndex,
+            ),
+        )
+    }
+
+    /** Starts a channel and lets the player zap through the provider's channel order. */
+    fun playChannel(channel: Channel) {
+        val channels = live.valueOrNull()?.items.orEmpty()
+        startPlayback(
+            request = PlaybackRequests.live(source, channel),
+            focusKey = channel.id,
+            liveChannels = channels,
+            liveIndex = channels.indexOfFirst { it.id == channel.id },
+        )
+    }
+
+    fun closeDetail(focusKey: String?) {
+        openMovie = null
+        openSeries = null
+        seriesAutoplayEpisodeId = null
+        restore = FocusRestoreRequest(focusKey, restore.token + 1)
+    }
+
+    fun openSeriesDetail(summary: SeriesSummary, episodeId: String?) {
+        seriesAutoplayEpisodeId = episodeId
+        openSeries = summary
+        openMovie = null
+        // A previous detail's focus key must not leak into this pane.
+        restore = FocusRestoreRequest()
+    }
+
+    fun openMovieDetail(movie: Movie) {
+        openMovie = movie
+        openSeries = null
+        restore = FocusRestoreRequest()
+    }
+
+    // The guide feeds both the grid and the Live-TV mini EPG; it is loaded once per profile.
     LaunchedEffect(section, live) {
-        if (section == LibrarySection.GUIDE && live is Loadable.Ready) viewModel.loadGuide()
+        if (section == LibrarySection.GUIDE || section == LibrarySection.LIVE || section == LibrarySection.SEARCH) {
+            viewModel.loadGuide()
+        }
         if (section == LibrarySection.HOME) {
             continueWatching = continueWatchingStore.resumable(source.id)
         }
     }
 
-    BackHandler(onBack = onBack)
+    LaunchedEffect(playbackClosedToken) {
+        if (playbackClosedToken != closedTokenSeen) {
+            closedTokenSeen = playbackClosedToken
+            continueWatching = continueWatchingStore.resumable(source.id)
+            restore = FocusRestoreRequest(lastPlaybackKey, restore.token + 1)
+        }
+    }
+
+    BackHandler(enabled = !detailOpen, onBack = onBack)
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
-        Rail(
-            source = source,
-            section = section,
-            favoritesCount = favorites.size,
-            onSelect = { section = it },
-            onBack = onBack,
-        )
-
-        Spacer(modifier = Modifier.width(24.dp))
+        if (!detailOpen) {
+            Rail(
+                source = source,
+                section = section,
+                favoritesCount = favorites.size,
+                onSelect = {
+                    section = it
+                    restore = FocusRestoreRequest()
+                },
+                onBack = onBack,
+            )
+            Spacer(modifier = Modifier.width(24.dp))
+        }
 
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            when (section) {
-                LibrarySection.HOME -> HomePane(
+            val movie = openMovie
+            val summary = openSeries
+            when {
+                summary != null -> SeriesDetailPane(
                     source = source,
-                    live = live,
-                    movies = movies,
-                    series = series,
-                    favorites = favorites,
+                    series = summary,
+                    repository = repository,
                     continueWatching = continueWatching,
-                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                    onPlay = onPlay,
-                    onOpenSeries = onOpenSeries,
-                    onOpenSection = { section = it },
-                )
-
-                LibrarySection.LIVE -> CatalogPane(
-                    title = "Live-TV",
-                    state = live,
-                    emptyMessage = "Profilen har inga livekanaler",
-                    emptyHint = "Kontrollera att abonnemanget är aktivt hos leverantören.",
-                    favoriteScope = "live",
-                    favorites = favorites,
-                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                    onRetry = viewModel::retryLive,
-                    itemKey = { it.id },
-                    itemTitle = { it.name },
-                    itemSubtitle = { it.groupTitle },
-                    itemImage = { it.logoUrl },
-                    itemGroup = { it.groupTitle },
-                    onItemClick = { channel: Channel -> onPlay(PlaybackRequests.live(source, channel)) },
-                    searchHint = "Sök kanal…",
-                    testTagPrefix = "live",
-                )
-
-                LibrarySection.MOVIES -> CatalogPane(
-                    title = "Filmer",
-                    state = movies,
-                    emptyMessage = "Tjänsten returnerade inga filmer",
-                    emptyHint = "Alla Xtream-leverantörer erbjuder inte filmbibliotek.",
-                    favoriteScope = "vod",
-                    favorites = favorites,
-                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                    onRetry = viewModel::retryMovies,
-                    itemKey = { it.id },
-                    itemTitle = { it.name },
-                    itemSubtitle = { movie: Movie -> movie.rating?.takeIf { it.isNotBlank() }?.let { "★ $it" } },
-                    itemImage = { it.logoUrl },
-                    itemGroup = { it.groupTitle },
-                    onItemClick = { movie: Movie -> onPlay(PlaybackRequests.movie(movie)) },
-                    poster = true,
-                    searchHint = "Sök film…",
-                    testTagPrefix = "movie",
-                )
-
-                LibrarySection.SERIES -> CatalogPane(
-                    title = "Serier",
-                    state = series,
-                    emptyMessage = "Tjänsten returnerade inga serier",
-                    emptyHint = "Alla Xtream-leverantörer erbjuder inte serier.",
-                    favoriteScope = "series",
-                    favorites = favorites,
-                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                    onRetry = viewModel::retrySeries,
-                    itemKey = { it.id },
-                    itemTitle = { it.name },
-                    itemSubtitle = { summary: SeriesSummary ->
-                        summary.year?.takeIf { it.isNotBlank() } ?: summary.groupTitle
+                    favorite = favorites.contains("series:${summary.id}"),
+                    onToggleFavorite = {
+                        favorites = favoritesStore.toggle(source.id, "series:${summary.id}")
                     },
-                    itemImage = { it.coverUrl },
-                    itemGroup = { it.groupTitle },
-                    onItemClick = { summary: SeriesSummary -> onOpenSeries(summary) },
-                    poster = true,
-                    searchHint = "Sök serie…",
-                    testTagPrefix = "series",
-                )
-
-                LibrarySection.FAVORITES -> FavoritesPane(
-                    source = source,
-                    live = live,
-                    movies = movies,
-                    series = series,
-                    favorites = favorites,
-                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                    onPlay = onPlay,
-                    onOpenSeries = onOpenSeries,
-                    onOpenSection = { section = it },
-                )
-
-                LibrarySection.GUIDE -> GuidePane(
-                    live = live,
-                    guide = guide,
-                    favorites = favorites,
-                    onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                    onPlayChannel = { channel -> onPlay(PlaybackRequests.live(source, channel)) },
-                    onRefreshGuide = viewModel::refreshGuide,
-                    selectedChannel = guideChannel,
-                    epg = epg,
-                    onSelectChannel = viewModel::selectGuideChannel,
-                    onRetryLive = viewModel::retryLive,
-                    onRetryEpg = viewModel::retryEpg,
-                )
-
-                LibrarySection.SETTINGS -> SettingsPane(
-                    source = source,
-                    account = account,
-                    favoritesCount = favorites.size,
-                    versionName = versionName,
-                    onRetryAccount = viewModel::retryAccount,
-                    onEditProfile = { editingProfile = true },
-                    onDeleteProfile = {
-                        favoritesStore.clear(source.id)
-                        continueWatchingStore.clear(source.id)
-                        onProfileDeleted()
+                    onBack = { closeDetail(summary.id) },
+                    onPlay = { request ->
+                        startPlayback(
+                            request,
+                            request.contentKey?.removePrefix("series_ep:"),
+                        )
                     },
-                    onOpenDemo = onOpenDemo,
-                    onClearFavorites = { favorites = favoritesStore.clear(source.id) },
-                    onClearContinueWatching = {
-                        continueWatchingStore.clear(source.id)
-                        continueWatching = emptyList()
-                    },
-                    continueWatchingCount = continueWatching.size,
+                    autoplayEpisodeId = seriesAutoplayEpisodeId,
+                    onAutoplayConsumed = { seriesAutoplayEpisodeId = null },
+                    focusRestore = restore,
                 )
+
+                movie != null -> {
+                    val entry = continueWatchingStore.load(source.id)
+                        .firstOrNull { it.key == "vod:${movie.id}" }
+                    MovieDetailPane(
+                        movie = movie,
+                        resumePositionMs = entry?.positionMs ?: 0L,
+                        resumeDurationMs = entry?.durationMs ?: 0L,
+                        favorite = favorites.contains("vod:${movie.id}"),
+                        onPlay = {
+                            startPlayback(PlaybackRequests.movie(movie), movie.id)
+                        },
+                        onToggleFavorite = {
+                            favorites = favoritesStore.toggle(source.id, "vod:${movie.id}")
+                        },
+                        onBack = { closeDetail(movie.id) },
+                        focusRestore = restore,
+                    )
+                }
+
+                else -> when (section) {
+                    LibrarySection.HOME -> HomePane(
+                        source = source,
+                        live = live,
+                        movies = movies,
+                        series = series,
+                        favorites = favorites,
+                        continueWatching = continueWatching,
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                        onPlay = { request -> startPlayback(request, null) },
+                        onOpenSeries = { seriesSummary, episodeId ->
+                            openSeriesDetail(seriesSummary, episodeId)
+                        },
+                        onOpenSection = {
+                            section = it
+                            restore = FocusRestoreRequest()
+                        },
+                    )
+
+                    LibrarySection.LIVE -> LivePane(
+                        state = live,
+                        guide = guide,
+                        favorites = favorites,
+                        uiState = liveFilter,
+                        onUiStateChange = { liveFilter = it },
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                        onPlay = { channel: Channel -> playChannel(channel) },
+                        onRetry = viewModel::retryLive,
+                        onOpenGuide = {
+                            section = LibrarySection.GUIDE
+                            restore = FocusRestoreRequest()
+                        },
+                        focusRestore = restore,
+                    )
+
+                    LibrarySection.MOVIES -> CatalogPane(
+                        title = "Filmer",
+                        state = movies,
+                        emptyMessage = "Tjänsten returnerade inga filmer",
+                        emptyHint = "Alla Xtream-leverantörer erbjuder inte filmbibliotek.",
+                        favoriteScope = "vod",
+                        favorites = favorites,
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                        onRetry = viewModel::retryMovies,
+                        itemKey = { it.id },
+                        itemTitle = { it.name },
+                        itemSubtitle = { movie: Movie ->
+                            listOfNotNull(
+                                movie.year,
+                                formatRating(movie.rating)?.let { rating -> "★ $rating" },
+                            ).joinToString(" · ").ifBlank { movie.groupTitle }
+                        },
+                        itemImage = { it.logoUrl },
+                        itemGroup = { it.groupTitle },
+                        onItemClick = { movie: Movie -> openMovieDetail(movie) },
+                        uiState = movieFilter,
+                        onUiStateChange = { movieFilter = it },
+                        poster = true,
+                        searchHint = "Sök film…",
+                        testTagPrefix = "movie",
+                        focusRestore = restore,
+                    )
+
+                    LibrarySection.SERIES -> CatalogPane(
+                        title = "Serier",
+                        state = series,
+                        emptyMessage = "Tjänsten returnerade inga serier",
+                        emptyHint = "Alla Xtream-leverantörer erbjuder inte serier.",
+                        favoriteScope = "series",
+                        favorites = favorites,
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                        onRetry = viewModel::retrySeries,
+                        itemKey = { it.id },
+                        itemTitle = { it.name },
+                        itemSubtitle = { summary: SeriesSummary ->
+                            listOfNotNull(
+                                summary.year?.takeIf { year -> year.isNotBlank() },
+                                summary.groupTitle,
+                            ).joinToString(" · ")
+                        },
+                        itemImage = { it.coverUrl },
+                        itemGroup = { it.groupTitle },
+                        onItemClick = { summary: SeriesSummary -> openSeriesDetail(summary, null) },
+                        uiState = seriesFilter,
+                        onUiStateChange = { seriesFilter = it },
+                        poster = true,
+                        searchHint = "Sök serie…",
+                        testTagPrefix = "series",
+                        focusRestore = restore,
+                    )
+
+                    LibrarySection.FAVORITES -> FavoritesPane(
+                        source = source,
+                        live = live,
+                        movies = movies,
+                        series = series,
+                        favorites = favorites,
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                        onPlay = { request -> startPlayback(request, null) },
+                        onOpenSeries = { summary -> openSeriesDetail(summary, null) },
+                        onOpenSection = {
+                            section = it
+                            restore = FocusRestoreRequest()
+                        },
+                    )
+
+                    LibrarySection.GUIDE -> GuidePane(
+                        live = live,
+                        guide = guide,
+                        favorites = favorites,
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
+                        onPlayChannel = { channel -> playChannel(channel) },
+                        onRefreshGuide = viewModel::refreshGuide,
+                        selectedChannel = guideChannel,
+                        epg = epg,
+                        onSelectChannel = viewModel::selectGuideChannel,
+                        onRetryLive = viewModel::retryLive,
+                        onRetryEpg = viewModel::retryEpg,
+                    )
+
+                    LibrarySection.SEARCH -> SearchPane(
+                        live = live,
+                        movies = movies,
+                        series = series,
+                        guide = guide,
+                        onPlayChannel = { channel -> playChannel(channel) },
+                        onOpenMovie = { movie -> openMovieDetail(movie) },
+                        onOpenSeries = { summary -> openSeriesDetail(summary, null) },
+                        focusRestore = restore,
+                    )
+
+                    LibrarySection.SETTINGS -> SettingsPane(
+                        source = source,
+                        account = account,
+                        favoritesCount = favorites.size,
+                        versionName = versionName,
+                        onRetryAccount = viewModel::retryAccount,
+                        onEditProfile = { editingProfile = true },
+                        onDeleteProfile = {
+                            favoritesStore.clear(source.id)
+                            continueWatchingStore.clear(source.id)
+                            onProfileDeleted()
+                        },
+                        onOpenDemo = onOpenDemo,
+                        onClearFavorites = { favorites = favoritesStore.clear(source.id) },
+                        onClearContinueWatching = {
+                            continueWatchingStore.clear(source.id)
+                            continueWatching = emptyList()
+                        },
+                        continueWatchingCount = continueWatching.size,
+                    )
+                }
             }
         }
     }
