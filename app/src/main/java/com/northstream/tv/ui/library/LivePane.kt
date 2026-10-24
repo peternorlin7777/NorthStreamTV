@@ -45,12 +45,15 @@ import com.northstream.tv.data.epg.GuideProgramme
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.epg.MiniEpg
 import com.northstream.tv.data.epg.miniEpgByChannel
+import com.northstream.tv.data.local.GroupKey
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusRestoreRequest
 import com.northstream.tv.ui.components.FocusableTile
+import com.northstream.tv.ui.components.GroupSavePill
 import com.northstream.tv.ui.components.InfoPanel
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MetaChipRow
@@ -288,12 +291,27 @@ fun LivePane(
                             )
                         }
                         items(categories, key = { it }) { category ->
-                            NavPill(
-                                label = category,
-                                selected = uiState.category == category,
-                                onClick = { onUiStateChange(uiState.copy(category = category)) },
-                                modifier = Modifier.testTag("live_category_$category"),
-                            )
+                            val groupKey = GroupKey.of(GroupScope.LIVE, category)
+                            val selectedGroup = uiState.category == category
+                            Column {
+                                NavPill(
+                                    label = category,
+                                    selected = selectedGroup,
+                                    onClick = { onUiStateChange(uiState.copy(category = category)) },
+                                    starred = groupKey != null && favorites.contains(groupKey.key),
+                                    modifier = Modifier.testTag("live_category_$category"),
+                                )
+                                // The save action sits under the selected group, so it is one press
+                                // away wherever in a long list the viewer picked the group.
+                                if (selectedGroup && groupKey != null) {
+                                    GroupSavePill(
+                                        saved = favorites.contains(groupKey.key),
+                                        onClick = { onToggleFavorite(groupKey.key) },
+                                        testTag = "live_group_save",
+                                        modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                                    )
+                                }
+                            }
                         }
                     }
 

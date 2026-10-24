@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.OnPill
 import com.northstream.tv.ui.theme.Pill
 import com.northstream.tv.ui.theme.TextMuted
@@ -41,6 +42,8 @@ import com.northstream.tv.ui.theme.TextPrimary
  * Used by the section rail and the category/group columns, so the whole app shares one selection
  * language. The pill owns its own colours (the content is text only), which is what makes the
  * inversion readable on both dark backgrounds and on top of a photo backdrop.
+ *
+ * [starred] marks a saved group in the category/group columns.
  */
 @Composable
 fun NavPill(
@@ -54,6 +57,7 @@ fun NavPill(
     labelSize: Int = 14,
     contentPaddingHorizontal: Int = 14,
     contentPaddingVertical: Int = 11,
+    starred: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.02f else 1f, label = "navPillScale")
@@ -92,6 +96,16 @@ fun NavPill(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = icon != null || badge != null || trailing != null),
         )
+        if (starred) {
+            Text(
+                text = "★",
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    color = if (highlighted) OnPill else Accent,
+                ),
+                maxLines = 1,
+            )
+        }
         trailing?.let {
             Text(
                 text = it,

@@ -34,9 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.data.local.GroupKey
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusRestoreRequest
+import com.northstream.tv.ui.components.GroupSavePill
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MediaCard
 import com.northstream.tv.ui.components.NavPill
@@ -62,6 +65,7 @@ fun <T> CatalogPane(
     state: Loadable<CatalogData<T>>,
     emptyMessage: String,
     favoriteScope: String,
+    groupScope: GroupScope,
     favorites: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onRetry: () -> Unit,
@@ -195,6 +199,9 @@ fun <T> CatalogPane(
                             selected = selectedCategory,
                             onSelect = { onUiStateChange(uiState.copy(category = it)) },
                             firstFocusRequester = firstCategoryFocus,
+                            groupScope = groupScope,
+                            favorites = favorites,
+                            onToggleGroupFavorite = onToggleFavorite,
                         )
                         Spacer(modifier = Modifier.width(20.dp))
                         if (filtered.isEmpty()) {
@@ -251,6 +258,9 @@ private fun CategoryColumn(
     selected: String?,
     onSelect: (String?) -> Unit,
     firstFocusRequester: FocusRequester,
+    groupScope: GroupScope,
+    favorites: Set<String>,
+    onToggleGroupFavorite: (String) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -283,12 +293,27 @@ private fun CategoryColumn(
             )
         }
         items(categories, key = { it }) { category ->
-            NavPill(
-                label = category,
-                selected = selected == category,
-                onClick = { onSelect(category) },
-                modifier = Modifier.testTag("category_$category"),
-            )
+            val groupKey = GroupKey.of(groupScope, category)
+            val selectedCategory = selected == category
+            Column {
+                NavPill(
+                    label = category,
+                    selected = selectedCategory,
+                    onClick = { onSelect(category) },
+                    starred = groupKey != null && favorites.contains(groupKey.key),
+                    modifier = Modifier.testTag("category_$category"),
+                )
+                // The save action sits under the selected category, so it is one press away even
+                // in a provider list with hundreds of groups, and the rows keep one focus stop each.
+                if (selectedCategory && groupKey != null) {
+                    GroupSavePill(
+                        saved = favorites.contains(groupKey.key),
+                        onClick = { onToggleGroupFavorite(groupKey.key) },
+                        testTag = "category_group_save",
+                        modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                    )
+                }
+            }
         }
     }
 }

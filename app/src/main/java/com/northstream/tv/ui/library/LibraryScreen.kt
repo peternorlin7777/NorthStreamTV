@@ -32,6 +32,7 @@ import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
@@ -310,6 +311,7 @@ fun LibraryScreen(
                         emptyMessage = "Tjänsten returnerade inga filmer",
                         emptyHint = "Alla Xtream-leverantörer erbjuder inte filmbibliotek.",
                         favoriteScope = "vod",
+                        groupScope = GroupScope.MOVIES,
                         favorites = favorites,
                         onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
                         onRetry = viewModel::retryMovies,
@@ -338,6 +340,7 @@ fun LibraryScreen(
                         emptyMessage = "Tjänsten returnerade inga serier",
                         emptyHint = "Alla Xtream-leverantörer erbjuder inte serier.",
                         favoriteScope = "series",
+                        groupScope = GroupScope.SERIES,
                         favorites = favorites,
                         onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
                         onRetry = viewModel::retrySeries,
@@ -369,6 +372,23 @@ fun LibraryScreen(
                         onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
                         onPlay = { request -> startPlayback(request, null) },
                         onOpenSeries = { summary -> openSeriesDetail(summary, null) },
+                        onOpenGroup = { scope, group ->
+                            when (scope) {
+                                GroupScope.LIVE -> {
+                                    liveFilter = liveFilter.copy(category = group)
+                                    section = LibrarySection.LIVE
+                                }
+                                GroupScope.MOVIES -> {
+                                    movieFilter = movieFilter.copy(category = group)
+                                    section = LibrarySection.MOVIES
+                                }
+                                GroupScope.SERIES -> {
+                                    seriesFilter = seriesFilter.copy(category = group)
+                                    section = LibrarySection.SERIES
+                                }
+                            }
+                            restore = FocusRestoreRequest()
+                        },
                         onOpenSection = {
                             section = it
                             restore = FocusRestoreRequest()

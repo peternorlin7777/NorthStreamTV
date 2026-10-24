@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.data.local.FavoriteKind
+import com.northstream.tv.data.local.GroupKey
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
@@ -56,7 +58,37 @@ private data class FavoriteCard(
 )
 
 /**
- * All favourites in one place, split into channels / movies / series.
+ * One grid slot: a saved group (a shortcut to that category) or a saved item. Groups come first
+ * so a viewer who saves whole categories reaches them without scrolling past every single item.
+ */
+private sealed interface FavoriteEntry {
+    val key: String
+
+    data class Item(val card: FavoriteCard) : FavoriteEntry {
+        override val key: String get() = card.key
+    }
+
+    data class Group(
+        val scope: GroupScope,
+        val name: String,
+        val itemCount: Int,
+    ) : FavoriteEntry {
+        override val key: String get() = GroupKey(scope, name).key
+
+        val subtitle: String
+            get() = when (scope) {
+                GroupScope.LIVE -> "${scope.label} · " + countLabel(itemCount, "kanal", "kanaler")
+                GroupScope.MOVIES -> "${scope.label} · " + countLabel(itemCount, "film", "filmer")
+                GroupScope.SERIES -> "${scope.label} · " + countLabel(itemCount, "serie", "serier")
+            }
+
+        private fun countLabel(count: Int, singular: String, plural: String): String =
+            "$count ${if (count == 1) singular else plural}"
+    }
+}
+
+/**
+ * All favourites in one place, split into saved groups, channels, movies and series.
  *
  * Favourites are resolved by key against the catalogs that are already in memory, so opening this
  * view costs no network request and a temporarily failing catalog never deletes anything: the
@@ -72,10 +104,11 @@ fun FavoritesPane(
     onToggleFavorite: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
     onOpenSeries: (SeriesSummary) -> Unit,
+    onOpenGroup: (GroupScope, String) -> Unit,
     onOpenSection: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var filter by remember { mutableStateOf<FavoriteKind?>(null) }
+    var filter by remember(source.id) { mutableStateOf<FavoriteKind?>(null) }
     val firstFocus = remember { FocusRequester() }
     var focusGranted by remember { mutableStateOf(false) }
 
@@ -92,11 +125,46 @@ fun FavoritesPane(
             favorites = favorites,
         )
     }
-    val visible = remember(cards, filter) {
-        if (filter == null) cards else cards.filter { it.kind == filter }
+    // Saved groups are resolved by name against the catalogs that are already in memory, so the
+    // shortcut can show how much is behind it without a request of its own.
+    // Count each catalog in one pass rather than scanning a large catalogue once per saved group.
+    val groupItemCounts = remember(channels, movieItems, seriesItems) {
+        mapOf(
+            GroupScope.LIVE to channels.groupingBy { it.groupTitle }.eachCount(),
+            GroupScope.MOVIES to movieItems.groupingBy { it.groupTitle }.eachCount(),
+            GroupScope.SERIES to seriesItems.groupingBy { it.groupTitle }.eachCount(),
+        )
     }
-    val missing = favorites.size - cards.size
+    val groups = remember(favorites, groupItemCounts) {
+        favorites.mapNotNull(GroupKey::parse).map { group ->
+            FavoriteEntry.Group(
+                scope = group.scope,
+                name = group.name,
+                itemCount = groupItemCounts[group.scope]?.get(group.name) ?: 0,
+            )
+        }
+    }
+    val entries = remember(groups, cards) {
+        buildList {
+            addAll(groups)
+            addAll(cards.map(FavoriteEntry::Item))
+        }
+    }
+    val visible = remember(entries, cards, groups, filter) {
+        when (filter) {
+            null -> entries
+            FavoriteKind.GROUP -> groups
+            else -> cards.filter { it.kind == filter }.map(FavoriteEntry::Item)
+        }
+    }
+    val savedItems = remember(favorites) {
+        favorites.count { FavoriteKind.fromKey(it) != FavoriteKind.GROUP }
+    }
+    val missing = savedItems - cards.size
     val loading = live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
+
+    fun countOf(kind: FavoriteKind): Int =
+        if (kind == FavoriteKind.GROUP) groups.size else cards.count { it.kind == kind }
 
     LaunchedEffect(visible, filter) {
         if (visible.isNotEmpty() && !focusGranted) {
@@ -111,7 +179,7 @@ fun FavoritesPane(
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
             )
             Text(
-                text = "${cards.size} sparade",
+                text = "${entries.size} sparade",
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
             Spacer(modifier = Modifier.weight(1f))
@@ -126,7 +194,7 @@ fun FavoritesPane(
                 modifier = Modifier.testTag("favorites_filter_all"),
             )
             FavoriteKind.entries.forEach { kind ->
-                val count = cards.count { it.kind == kind }
+                val count = countOf(kind)
                 TvButton(
                     label = "${kind.label} ($count)",
                     onClick = { filter = kind },
@@ -154,23 +222,44 @@ fun FavoritesPane(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    itemsIndexed(visible, key = { _, card -> card.key }) { index, card ->
-                        MediaCard(
-                            title = card.title,
-                            subtitle = card.subtitle,
-                            imageUrl = card.imageUrl,
-                            favorite = true,
-                            poster = card.kind != FavoriteKind.CHANNEL,
-                            onClick = {
-                                card.series?.let(onOpenSeries) ?: card.request?.let(onPlay)
-                            },
-                            onToggleFavorite = { onToggleFavorite(card.key) },
-                            modifier = Modifier
-                                .width(if (card.kind == FavoriteKind.CHANNEL) 200.dp else 160.dp)
-                                .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
-                            testTag = "favorites_item_${card.key.replace(':', '_')}",
-                            favoriteTestTag = "favorites_toggle_${card.key.replace(':', '_')}",
-                        )
+                    itemsIndexed(visible, key = { _, entry -> entry.key }) { index, entry ->
+                        when (entry) {
+                            is FavoriteEntry.Group -> MediaCard(
+                                title = entry.name,
+                                subtitle = entry.subtitle,
+                                imageUrl = null,
+                                favorite = true,
+                                poster = false,
+                                badge = "GRUPP",
+                                onClick = { onOpenGroup(entry.scope, entry.name) },
+                                onToggleFavorite = { onToggleFavorite(entry.key) },
+                                modifier = Modifier
+                                    .width(220.dp)
+                                    .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
+                                testTag = "favorites_group_${entry.scope.id}_${entry.name}",
+                                favoriteTestTag = "favorites_group_toggle_${entry.scope.id}_${entry.name}",
+                            )
+
+                            is FavoriteEntry.Item -> {
+                                val card = entry.card
+                                MediaCard(
+                                    title = card.title,
+                                    subtitle = card.subtitle,
+                                    imageUrl = card.imageUrl,
+                                    favorite = true,
+                                    poster = card.kind != FavoriteKind.CHANNEL,
+                                    onClick = {
+                                        card.series?.let(onOpenSeries) ?: card.request?.let(onPlay)
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(card.key) },
+                                    modifier = Modifier
+                                        .width(if (card.kind == FavoriteKind.CHANNEL) 200.dp else 160.dp)
+                                        .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier),
+                                    testTag = "favorites_item_${card.key.replace(':', '_')}",
+                                    favoriteTestTag = "favorites_toggle_${card.key.replace(':', '_')}",
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -181,14 +270,15 @@ fun FavoritesPane(
 
                 favorites.isEmpty() -> EmptyPane(
                     message = "Inga favoriter ännu",
-                    hint = "Markera stjärnan på en kanal, film eller serie så samlas den här. " +
+                    hint = "Markera stjärnan på en kanal, film eller serie så samlas den här, " +
+                        "eller välj en grupp i listan och spara hela kategorin. " +
                         "Favoriterna sparas per profil och finns kvar efter omstart.",
                     modifier = Modifier.fillMaxSize(),
                 )
 
                 else -> EmptyPane(
                     message = if (filter == null) "Favoriterna kunde inte matchas" else "Inga favoriter i den här kategorin",
-                    hint = "Öppna Live-TV, Filmer eller Serier och markera en stjärna.",
+                    hint = "Öppna Live-TV, Filmer eller Serier och markera en stjärna eller en grupp.",
                     modifier = Modifier.fillMaxSize(),
                 )
             }

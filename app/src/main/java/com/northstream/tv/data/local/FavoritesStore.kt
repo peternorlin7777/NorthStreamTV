@@ -11,6 +11,7 @@ enum class FavoriteKind(val prefix: String, val label: String) {
     CHANNEL("live", "Kanaler"),
     MOVIE("vod", "Filmer"),
     SERIES("series", "Serier"),
+    GROUP("group", "Grupper"),
     ;
 
     /** Stable key for one item: the provider id, never a list position. */
@@ -25,7 +26,48 @@ enum class FavoriteKind(val prefix: String, val label: String) {
 }
 
 /**
- * Favourites per profile, stored as item keys (`live:<id>`, `vod:<id>`, `series:<id>`).
+ * Which catalog a saved group belongs to. Group names are only unique inside one section:
+ * a provider can have "Sport" among both channels and movies, and those are two different groups.
+ */
+enum class GroupScope(val id: String, val label: String) {
+    LIVE("live", "Live-TV"),
+    MOVIES("vod", "Filmer"),
+    SERIES("series", "Serier"),
+    ;
+
+    companion object {
+        fun fromId(id: String): GroupScope? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * A whole category saved as a favourite, stored as `group:<scope>|<name>`.
+ *
+ * The provider's group *name* is the identity, because that is what every item in the catalog
+ * carries (`groupTitle`); a category id would stop matching as soon as the section is filtered.
+ */
+data class GroupKey(val scope: GroupScope, val name: String) {
+
+    val key: String get() = FavoriteKind.GROUP.key("${scope.id}|$name")
+
+    companion object {
+        fun of(scope: GroupScope, name: String): GroupKey? =
+            name.trim().takeIf { it.isNotEmpty() }?.let { GroupKey(scope, it) }
+
+        /** Returns null for keys that are not saved groups, so callers can filter mixed sets. */
+        fun parse(key: String): GroupKey? {
+            if (FavoriteKind.fromKey(key) != FavoriteKind.GROUP) return null
+            val body = FavoriteKind.itemIdOf(key)
+            val scope = GroupScope.fromId(body.substringBefore('|', "")) ?: return null
+            val name = body.substringAfter('|', "")
+            return name.takeIf { it.isNotBlank() }?.let { GroupKey(scope, it) }
+        }
+    }
+}
+
+/**
+ * Favourites per profile, stored as item keys (`live:<id>`, `vod:<id>`, `series:<id>`) and
+ * group keys (`group:live|<name>`, `group:vod|<name>`, `group:series|<name>`).
  *
  * Keys only reference provider ids, so nothing about the account leaves the device. A missing
  * item (provider removed it, or the catalog failed to load) never removes its key: the favourite

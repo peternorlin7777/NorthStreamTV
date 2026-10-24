@@ -99,10 +99,66 @@ class FavoritesStoreTest {
     }
 
     @Test
+    fun `groups are saved per section so identical names stay separate`() {
+        store.toggle("xt", FavoriteKind.GROUP, "${GroupScope.LIVE.id}|Sport")
+        store.toggle("xt", FavoriteKind.GROUP, "${GroupScope.MOVIES.id}|Sport")
+
+        assertEquals(2, store.count("xt"))
+        assertTrue(store.isFavorite("xt", "group:live|Sport"))
+        assertTrue(store.isFavorite("xt", "group:vod|Sport"))
+        val parsed = store.load("xt").mapNotNull(GroupKey::parse)
+        assertEquals(setOf(GroupScope.LIVE, GroupScope.MOVIES), parsed.map { it.scope }.toSet())
+        assertEquals(2, parsed.size)
+        assertTrue("both sections keep the same name", parsed.all { it.name == "Sport" })
+
+        // Removing one section's group leaves the other one alone.
+        store.toggle("xt", FavoriteKind.GROUP, "live|Sport")
+        assertEquals(setOf("group:vod|Sport"), store.load("xt"))
+    }
+
+    @Test
+    fun `group keys round trip and reject malformed values`() {
+        val key = checkNotNull(GroupKey.of(GroupScope.SERIES, " Drama & Kriminal "))
+        assertEquals("group:series|Drama & Kriminal", key.key)
+        assertEquals(GroupKey(GroupScope.SERIES, "Drama & Kriminal"), GroupKey.parse(key.key))
+
+        // An item key is never mistaken for a group.
+        assertEquals(null, GroupKey.parse("live:xt_1"))
+        assertEquals(null, GroupKey.parse("group:live|"))
+        assertEquals(null, GroupKey.parse("group:unknown|Sport"))
+        assertEquals(null, GroupKey.parse("group:"))
+        assertEquals(null, GroupKey.of(GroupScope.LIVE, "   "))
+    }
+
+    @Test
+    fun `group favourites persist after reopening the store and remain profile scoped`() {
+        store.toggle("xt", FavoriteKind.GROUP, "series|Drama & Action")
+        val reopened = FavoritesStore(context)
+        val key = "group:series|Drama & Action"
+
+        assertTrue(reopened.isFavorite("xt", key))
+        assertFalse(reopened.isFavorite("other", key))
+
+        reopened.toggle("other", FavoriteKind.GROUP, "series|Drama & Action")
+        assertEquals(setOf(key), reopened.load("xt"))
+        assertEquals(setOf(key), reopened.load("other"))
+    }
+
+    @Test
+    fun `groups and items of one section are counted independently`() {
+        store.toggle("xt", FavoriteKind.CHANNEL, "xt_101")
+        store.toggle("xt", FavoriteKind.GROUP, "live|Sport")
+
+        assertEquals(setOf("live:xt_101"), store.ofKind("xt", FavoriteKind.CHANNEL))
+        assertEquals(setOf("group:live|Sport"), store.ofKind("xt", FavoriteKind.GROUP))
+    }
+
+    @Test
     fun `kind is derived from the stored key prefix`() {
         assertEquals(FavoriteKind.CHANNEL, FavoriteKind.fromKey("live:xt_1"))
         assertEquals(FavoriteKind.MOVIE, FavoriteKind.fromKey("vod:vod_1"))
         assertEquals(FavoriteKind.SERIES, FavoriteKind.fromKey("series:9"))
+        assertEquals(FavoriteKind.GROUP, FavoriteKind.fromKey("group:live|Sport"))
         assertEquals(null, FavoriteKind.fromKey("unknown:1"))
         assertEquals("xt_1", FavoriteKind.itemIdOf("live:xt_1"))
     }
