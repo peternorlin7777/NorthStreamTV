@@ -215,7 +215,7 @@ fun <T> CatalogPane(
                                 columns = GridCells.Adaptive(minSize = if (poster) 168.dp else 200.dp),
                                 state = gridState,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                                contentPadding = PaddingValues(4.dp),
+                                contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 18.dp, bottom = 20.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {

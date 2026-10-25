@@ -137,8 +137,8 @@ fun HomePane(
                 Text(
                     text = source.name,
                     style = TextStyle(
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                     ),
                     maxLines = 1,
@@ -147,7 +147,7 @@ fun HomePane(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = summary(channels.size, movieItems.size, seriesItems.size),
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    style = TextStyle(fontSize = 11.sp, color = TextMuted),
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -182,9 +182,9 @@ fun HomePane(
             )
 
             else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(bottom = 32.dp),
             ) {
                 items(rows, key = { it.title }) { row ->
                     HomeRowContent(
@@ -221,7 +221,7 @@ private fun HomeRowContent(
         ) {
             Text(
                 text = row.title,
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 modifier = Modifier.weight(1f),
             )
             if (row.section != LibrarySection.HOME) {
@@ -237,7 +237,7 @@ private fun HomeRowContent(
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(end = 8.dp),
+            contentPadding = PaddingValues(start = 4.dp, end = 30.dp),
         ) {
             itemsIndexed(row.cards, key = { _, card -> card.key }) { index, card ->
                 MediaCard(

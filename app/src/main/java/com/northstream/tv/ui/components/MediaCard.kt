@@ -83,7 +83,7 @@ fun MediaCard(
                 AsyncImage(
                     model = imageUrl,
                     contentDescription = null,
-                    contentScale = if (poster) ContentScale.Crop else ContentScale.Fit,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

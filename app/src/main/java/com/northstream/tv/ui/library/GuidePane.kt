@@ -53,6 +53,7 @@ import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.epg.GuideWindow
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.EpgEntry
+import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusableTile
@@ -378,7 +379,10 @@ private fun GuideGrid(
                             programme = row.liveProgramme(nowMillis),
                             favorite = favorites.contains("live:${row.channel.id}"),
                             onToggleFavorite = { onToggleFavorite("live:${row.channel.id}") },
-                            onPlay = { onOpenProgramme(row.channel, row.liveProgramme(nowMillis) ?: row.programmes.first()) },
+                            onPlay = {
+                                val programme = row.liveProgramme(nowMillis) ?: row.programmes.firstOrNull()
+                                if (programme != null) onOpenProgramme(row.channel, programme)
+                            },
                             modifier = Modifier.width(labelWidth),
                         )
                         Box(
@@ -408,7 +412,9 @@ private fun GuideGrid(
                                     val end = min(programme.endMillis, window.endMillis)
                                     if (end <= start) return@forEach
                                     val startPx = ((start - window.startMillis) / 60_000f) * perMinutePx
-                                    val widthPx = (((end - start) / 60_000f) * perMinutePx) - 3f
+                                    val widthPx = (((end - start) / 60_000f) * perMinutePx - 3f)
+                                        .coerceAtLeast(1f)
+                                    val widthDp = with(density) { widthPx.toDp() }
                                     val isNow = programme.isLiveAt(nowMillis)
                                     FocusableTile(
                                         onClick = { onOpenProgramme(row.channel, programme) },
@@ -444,12 +450,14 @@ private fun GuideGrid(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Text(
-                                            text = "${formatTime(programme.startMillis)}–${formatTime(programme.endMillis)}" +
-                                                if (isNow) " · PÅGÅR" else "",
-                                            style = TextStyle(fontSize = 10.sp, color = if (isNow) Accent else TextMuted),
-                                            maxLines = 1,
-                                        )
+                                        if (widthDp >= 110.dp) {
+                                            Text(
+                                                text = "${formatTime(programme.startMillis)}–${formatTime(programme.endMillis)}" +
+                                                    if (isNow) " · PÅGÅR" else "",
+                                                style = TextStyle(fontSize = 10.sp, color = if (isNow) Accent else TextMuted),
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -476,6 +484,22 @@ private fun GuideChannelLabel(
             .padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(34.dp)
+                .background(SurfaceDark, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            ChannelLogo(
+                logoUrl = channel.logoUrl,
+                name = channel.name,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(7.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = channel.name,

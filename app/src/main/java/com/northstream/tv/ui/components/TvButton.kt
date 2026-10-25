@@ -48,6 +48,7 @@ fun TvButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -88,14 +89,17 @@ fun TvButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 24.dp, vertical = 13.dp),
+            .defaultMinSize(minHeight = if (compact) 40.dp else 48.dp)
+            .padding(
+                horizontal = if (compact) 12.dp else 24.dp,
+                vertical = if (compact) 8.dp else 13.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = TextStyle(
-                fontSize = 15.sp,
+                fontSize = if (compact) 13.sp else 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = contentColor,
             ),

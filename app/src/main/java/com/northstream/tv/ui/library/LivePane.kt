@@ -239,7 +239,7 @@ fun LivePane(
                 else -> Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     LazyColumn(
                         modifier = Modifier
-                            .width(206.dp)
+                            .width(184.dp)
                             .fillMaxHeight()
                             .testTag("live_groups"),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -442,7 +442,7 @@ fun LivePane(
                                 },
                                 onOpenGuide = onOpenGuide,
                                 modifier = Modifier
-                                    .width(330.dp)
+                                    .width(300.dp)
                                     .fillMaxHeight()
                                     .testTag("live_info"),
                             )
@@ -562,6 +562,7 @@ private fun LiveInfoPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("live_info_play"),
+            compact = true,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TvButton(
@@ -570,6 +571,7 @@ private fun LiveInfoPanel(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("live_info_prev"),
+                compact = true,
             )
             TvButton(
                 label = "▼ Kanal ner",
@@ -577,6 +579,7 @@ private fun LiveInfoPanel(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("live_info_next"),
+                compact = true,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -586,6 +589,7 @@ private fun LiveInfoPanel(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("live_info_favorite"),
+                compact = true,
             )
             TvButton(
                 label = "TV-guide",
@@ -593,6 +597,7 @@ private fun LiveInfoPanel(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("live_info_guide"),
+                compact = true,
             )
         }
     }

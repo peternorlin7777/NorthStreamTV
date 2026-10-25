@@ -54,7 +54,7 @@ fun SideNav(
 
     Column(
         modifier = modifier
-            .width(236.dp)
+            .width(212.dp)
             .fillMaxHeight()
             .testTag("section_rail"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
