@@ -74,9 +74,11 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
   *Favoritkanaler*, *Favoritfilmer*, *Favoritserier*, *Nya filmer* och *Nya serier*. Nya-raderna
   bygger enbart på leverantörens `added`/`last_modified`, aldrig på påhittade datum.
 - Snabbknappar till **Live-TV** och **TV-guide** direkt i Hem-rubriken.
-- **Favoriter** samlar kanaler, filmer och serier med filter, direktuppspelning och genvägar.
-  Nycklar är stabila provider-id:n (`live:<id>`, `vod:<id>`, `series:<id>`) och lagras per profil.
-  Ett saknat objekt raderar aldrig favoriten.
+- **Favoriter** visar kanaler, filmer och serier i tre kategorier som är *automatiskt* fyllda:
+  allt panelen skickar ligger där, utan stjärnor och utan sparade nycklar. Väljaren heter
+  `Kanaler` / `Filmer` / `Serier` (ingen blandad "Alla") och visar antal per typ. Gruppkorten ligger
+  först i varje kategori som genväg till hela kategorin. Direktuppspelning, serieöppning och
+  genvägarna *Till Live-TV/filmer/serier* finns kvar.
 - **Sök** söker samtidigt i kanaler, filmer, serier och – när leverantören har guide –
   **program i TV-guiden**. Träffarna är grupperade, fokuserbara och öppnas direkt: kanal/program
   startar uppspelning, film/serie öppnar informationsvyn.
@@ -343,7 +345,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **236 tester, 0 fel, 0 överhoppade** i 32 testklasser. Nytt/uppdaterat för 2.0:
+- **249 tester, 0 fel, 0 överhoppade** i 33 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -359,8 +361,8 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
     **24-timmarsfönster och bläddring utan nytt anrop**, fallback, fel)
   - `GuideWindowTest` 6 (dygnsfönster, förskjutning, mini-EPG nu/nästa, tom data)
   - `MediaMetaTest` 6 (speltid i tre format, betyg, avsnittsetiketter, aldrig påhittat)
-  - `HomeAndFavoritesTest` 12 (Hem-rader, fortsätt titta för film **och serieavsnitt**,
-    favoritfilter och direktuppspelning, D-pad)
+  - `HomeAndFavoritesTest` 14 (Hem-rader, fortsätt titta för film **och serieavsnitt**,
+    Favoriter i tre kategorier med direktuppspelning, D-pad)
   - `ContinueWatchingStoreTest` 10 (position, avsnittsmetadata över omstart, äldre poster,
     tak, isolering, ingen URL i lagringen, trasig payload)
   - `XtreamContentParserTest` 16 (filmmetadata år/genre/handling/speltid, kanalnummer,

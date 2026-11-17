@@ -47,8 +47,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Whole categories as favourites: OK saves the selected group, the star marks it in the group list
- * and the Favoriter pane opens that section already filtered to the saved group.
+ * Whole categories: OK can pin a group in the group list, and every category is listed in
+ * Favoriter by itself – opened from there it filters that section to the group.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -256,30 +256,33 @@ class GroupFavoritesTest {
     }
 
     @Test
-    fun `saved groups are listed in favoriter and open their section filtered`() {
-        favoritesStore.toggle("xt", FavoriteKind.GROUP, "live|Sport VIP")
-        favoritesStore.toggle("xt", FavoriteKind.GROUP, "vod|4K STAND-UP")
+    fun `favoriter lists every group of a category without saving anything first`() {
         openLibrary()
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
         waitForText("Sport VIP")
 
-        compose.onNodeWithTag("favorites_filter_group").performTouchInput { click() }
+        // The group cards come from the catalogue itself, so nothing has to be saved.
         compose.onNodeWithTag("favorites_group_live_Sport VIP").assertExists()
-        compose.onNodeWithTag("favorites_group_vod_4K STAND-UP").assertExists()
-        compose.onNodeWithTag("favorites_item_live_xt_101").assertDoesNotExist()
-        // The shortcut says how much is behind it and where it belongs.
-        compose.onAllNodesWithText("Live-TV · 1 kanal").assertCountEquals(1)
+        compose.onNodeWithTag("favorites_group_live_Nyheter").assertExists()
+        compose.onNodeWithTag("favorites_item_live_xt_101").assertExists()
+        assertTrue("no group key should be stored", favoritesStore.load("xt").isEmpty())
+        // Both shortcuts say how much is behind them and where they belong.
+        compose.onAllNodesWithText("Live-TV · 1 kanal").assertCountEquals(2)
 
+        // A group belongs to its own category and does not leak into the other chips.
+        compose.onNodeWithTag("favorites_filter_vod").performTouchInput { click() }
+        compose.onNodeWithTag("favorites_group_vod_4K STAND-UP").assertExists()
+        compose.onNodeWithTag("favorites_group_live_Sport VIP").assertDoesNotExist()
+
+        compose.onNodeWithTag("favorites_filter_live").performTouchInput { click() }
         compose.onNodeWithTag("favorites_group_live_Sport VIP").performTouchInput { click() }
         compose.waitForIdle()
 
-        // Live-TV is open with the saved group selected: nothing outside the group is listed.
+        // Live-TV is open with that group selected: nothing outside the group is listed.
         compose.onNodeWithTag("live_pane").assertExists()
         compose.onNodeWithTag("live_channel_xt_101").assertExists()
         compose.onNodeWithTag("live_channel_xt_102").assertDoesNotExist()
-        assertTrue(favoritesStore.isFavorite("xt", "group:live|Sport VIP"))
-        assertTrue(favoritesStore.isFavorite("xt", "group:vod|4K STAND-UP"))
     }
 
     @Test
@@ -302,18 +305,13 @@ class GroupFavoritesTest {
     }
 
     @Test
-    fun `a series group can be saved and opened from the groups filter`() {
-        favoritesStore.toggle("xt", FavoriteKind.SERIES, "series_900")
+    fun `a series group is listed under series and opens that catalogue`() {
         openLibrary()
-        compose.onNodeWithTag("rail_series").performTouchInput { click() }
-        waitForText("Testserie")
-
-        saveGroup("category_Drama", "category_group_save")
-        assertTrue(favoritesStore.isFavorite("xt", "group:series|Drama"))
-        assertTrue(favoritesStore.isFavorite("xt", "series:series_900"))
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
-        compose.onNodeWithTag("favorites_filter_group").performTouchInput { click() }
+        waitForText("Favoriter")
+
+        compose.onNodeWithTag("favorites_filter_series").performTouchInput { click() }
         compose.onNodeWithTag("favorites_group_series_Drama").performTouchInput { click() }
         compose.waitForIdle()
 

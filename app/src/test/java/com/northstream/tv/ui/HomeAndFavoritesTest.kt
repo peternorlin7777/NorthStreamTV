@@ -218,8 +218,9 @@ class HomeAndFavoritesTest {
     fun `the workspace opens on the favourites section`() {
         setLibrary()
 
-        waitForText("Inga favoriter ännu")
+        waitForText("Favoriter")
         compose.onNodeWithTag("favorites_pane").assertExists()
+        compose.onNodeWithTag("favorites_filter_live").assertExists()
         assertTrue(compose.onAllNodesWithText("Nya filmer").fetchSemanticsNodes().isEmpty())
     }
 
@@ -321,19 +322,24 @@ class HomeAndFavoritesTest {
     }
 
     @Test
-    fun `favourites view groups channels movies and series and plays directly`() {
-        favoritesStore.toggle("xt", FavoriteKind.CHANNEL, "xt_101")
-        favoritesStore.toggle("xt", FavoriteKind.MOVIE, "vod_501")
-        favoritesStore.toggle("xt", FavoriteKind.SERIES, "series_900")
+    fun `favourites view splits the catalogues into channels movies and series`() {
         setLibrary()
         waitForText("Hem")
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
         waitForText("Favoriter")
 
+        // Kanaler is the opening category and lists every channel, group cards first.
+        compose.onNodeWithTag("favorites_group_live_Sport").assertExists()
         compose.onNodeWithTag("favorites_item_live_xt_101").assertExists()
+        compose.onNodeWithTag("favorites_item_vod_vod_501").assertDoesNotExist()
+
+        compose.onNodeWithTag("favorites_item_live_xt_101").performTouchInput { click() }
+        compose.runOnIdle { assertEquals("Sportkanalen", lastRequest?.request?.title) }
+
+        compose.onNodeWithTag("favorites_filter_vod").performTouchInput { click() }
         compose.onNodeWithTag("favorites_item_vod_vod_501").assertExists()
-        compose.onNodeWithTag("favorites_item_series_series_900").assertExists()
+        compose.onNodeWithTag("favorites_item_live_xt_101").assertDoesNotExist()
 
         compose.onNodeWithTag("favorites_item_vod_vod_501").performTouchInput { click() }
         compose.runOnIdle {
@@ -341,14 +347,30 @@ class HomeAndFavoritesTest {
             assertEquals("vod:vod_501", lastRequest?.request?.contentKey)
         }
 
+        compose.onNodeWithTag("favorites_filter_series").performTouchInput { click() }
         compose.onNodeWithTag("favorites_item_series_series_900").performTouchInput { click() }
         compose.onNodeWithTag("series_detail").assertExists()
         compose.onNodeWithTag("series_title").assertExists()
     }
 
     @Test
-    fun `favourite filter narrows the favourites view`() {
-        favoritesStore.toggle("xt", FavoriteKind.CHANNEL, "xt_101")
+    fun `the category chips replace the mixed all filter`() {
+        setLibrary()
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
+        waitForText("Favoriter")
+
+        // The three categories are the only chips: no "Alla" and no separate groups chip.
+        compose.onNodeWithTag("favorites_filter_live").assertExists()
+        compose.onNodeWithTag("favorites_filter_vod").assertExists()
+        compose.onNodeWithTag("favorites_filter_series").assertExists()
+        compose.onNodeWithTag("favorites_filter_all").assertDoesNotExist()
+        compose.onNodeWithTag("favorites_filter_group").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the favourites view offers no star because everything is already listed`() {
         favoritesStore.toggle("xt", FavoriteKind.MOVIE, "vod_501")
         setLibrary()
         waitForText("Hem")
@@ -358,31 +380,21 @@ class HomeAndFavoritesTest {
         compose.onNodeWithTag("favorites_filter_vod").performTouchInput { click() }
 
         compose.onNodeWithTag("favorites_item_vod_vod_501").assertExists()
-        compose.onNodeWithTag("favorites_item_live_xt_101").assertDoesNotExist()
+        compose.onNodeWithTag("favorites_toggle_vod_vod_501").assertDoesNotExist()
+        assertTrue(
+            "the stored favourite must be left untouched",
+            favoritesStore.isFavorite("xt", "vod:vod_501"),
+        )
     }
 
     @Test
-    fun `removing a favourite in the favourites view persists`() {
-        favoritesStore.toggle("xt", FavoriteKind.MOVIE, "vod_501")
-        setLibrary()
-        waitForText("Hem")
-
-        compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
-        waitForText("Favoriter")
-        compose.onNodeWithTag("favorites_toggle_vod_vod_501").performTouchInput { click() }
-
-        waitForText("Inga favoriter ännu")
-        assertTrue(favoritesStore.load("xt").isEmpty())
-    }
-
-    @Test
-    fun `empty favourites view explains how to add one`() {
-        setLibrary()
+    fun `an empty catalogue explains itself in the favourites view`() {
+        setLibrary(FakeRepository())
         waitForText("Hem")
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
 
-        waitForText("Inga favoriter ännu")
+        waitForText("Inga kanaler i panelen")
         compose.onNodeWithTag("favorites_open_live").assertExists()
     }
 

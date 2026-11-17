@@ -51,7 +51,7 @@ fun MediaCard(
     imageUrl: String?,
     favorite: Boolean,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onToggleFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     poster: Boolean = false,
     progress: Float? = null,
@@ -105,25 +105,29 @@ fun MediaCard(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .then(if (favoriteTestTag != null) Modifier.testTag(favoriteTestTag) else Modifier)
-                    .clip(CircleShape)
-                    .background(Color(0x99000000))
-                    .clickable(onClick = onToggleFavorite)
-                    .semantics {
-                        contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
-                    }
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
-            ) {
-                Text(
-                    text = if (favorite) "★" else "☆",
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        color = if (favorite) Accent else TextPrimary.copy(alpha = 0.85f),
-                    ),
-                )
+            // A card without a toggle (the Favoriter categories, which hold everything already)
+            // simply has no star.
+            onToggleFavorite?.let { toggle ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .then(if (favoriteTestTag != null) Modifier.testTag(favoriteTestTag) else Modifier)
+                        .clip(CircleShape)
+                        .background(Color(0x99000000))
+                        .clickable(onClick = toggle)
+                        .semantics {
+                            contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
+                        }
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = if (favorite) "★" else "☆",
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            color = if (favorite) Accent else TextPrimary.copy(alpha = 0.85f),
+                        ),
+                    )
+                }
             }
 
             progress?.let { value ->

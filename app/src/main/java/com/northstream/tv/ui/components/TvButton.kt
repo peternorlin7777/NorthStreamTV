@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.OnPill
+import com.northstream.tv.ui.theme.Pill
 import com.northstream.tv.ui.theme.SurfaceRaised
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
@@ -48,6 +50,7 @@ fun TvButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    selected: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -56,19 +59,24 @@ fun TvButton(
 
     val shape = RoundedCornerShape(10.dp)
     val highlighted = enabled && (focused || pressed)
+    // A selected button keeps the receiver's white pill, so the active category is readable
+    // without moving the focus onto it.
     val containerColor = when {
         !enabled -> DisabledContainer
         highlighted -> Accent
+        selected -> Pill
         else -> SurfaceRaised
     }
     val contentColor = when {
         !enabled -> TextMuted
         highlighted -> FocusedContent
+        selected -> OnPill
         else -> TextPrimary
     }
     val borderColor = when {
         !enabled -> Color(0x1FFFFFFF)
         highlighted -> Accent
+        selected -> Pill
         else -> Color(0x33FFFFFF)
     }
 
