@@ -95,6 +95,7 @@ fun LivePane(
     onRetry: () -> Unit,
     onOpenGuide: () -> Unit,
     focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
+    refresh: CatalogRefresh = CatalogRefresh(),
     modifier: Modifier = Modifier,
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -118,6 +119,8 @@ fun LivePane(
         channels.mapIndexed { index, channel -> channel.id to (channel.number ?: (index + 1)) }.toMap()
     }
     val categories = state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
+    // -1 means "Alla grupper" or a group the provider no longer sends.
+    val categoryIndex = uiState.category?.let { categories.indexOf(it) } ?: -1
     val visible = remember(channels, uiState.query, uiState.category, uiState.onlyFavorites, favorites) {
         if (uiState.query.isBlank() && uiState.category == null && !uiState.onlyFavorites) {
             channels
@@ -137,7 +140,9 @@ fun LivePane(
         ?: channels.firstOrNull()
 
     val listState = rememberLazyListState()
+    val groupListState = rememberLazyListState()
     val firstChannelFocus = remember { FocusRequester() }
+    val selectedGroupFocus = remember { FocusRequester() }
     val restoreFocus = remember { FocusRequester() }
     var focusGranted by remember { mutableStateOf(false) }
 
@@ -150,8 +155,14 @@ fun LivePane(
         }
     }
 
-    LaunchedEffect(state, visible, focusRestore.key) {
-        if (state is Loadable.Ready && visible.isNotEmpty() && !focusGranted && focusRestore.key == null) {
+    // Opening a saved group from Favoriter arrives with the group already selected: scroll the
+    // group column to it and put focus there, so the highlighted group is the one being shown.
+    LaunchedEffect(state, visible, focusRestore.key, categoryIndex) {
+        if (state !is Loadable.Ready || visible.isEmpty() || focusRestore.key != null) return@LaunchedEffect
+        if (categoryIndex >= 0) {
+            groupListState.scrollToItem(categoryIndex + 2)
+            if (!focusGranted) focusGranted = selectedGroupFocus.requestFocusWhenReady()
+        } else if (!focusGranted) {
             focusGranted = firstChannelFocus.requestFocusWhenReady()
         }
     }
@@ -185,7 +196,13 @@ fun LivePane(
             )
             Text(
                 text = when (state) {
-                    is Loadable.Ready -> "${visible.size} av ${channels.size} kanaler"
+                    is Loadable.Ready -> buildString {
+                        append("${visible.size} av ${channels.size} kanaler")
+                        refresh.statusLabel?.let { status ->
+                            append(" · ")
+                            append(status)
+                        }
+                    }
                     is Loadable.Failed -> "fel"
                     Loadable.Loading -> "laddar…"
                 },
@@ -210,6 +227,15 @@ fun LivePane(
                 onClick = onOpenGuide,
                 modifier = Modifier.testTag("live_open_guide"),
             )
+            // The catalogs are downloaded again by themselves only after 72 hours.
+            if (refresh.available) {
+                TvButton(
+                    label = if (refresh.busy) "Hämtar…" else "Hämta nu",
+                    onClick = refresh.onRefresh,
+                    enabled = !refresh.busy,
+                    modifier = Modifier.testTag("live_refresh_catalog"),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -238,6 +264,7 @@ fun LivePane(
 
                 else -> Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     LazyColumn(
+                        state = groupListState,
                         modifier = Modifier
                             .width(206.dp)
                             .fillMaxHeight()
@@ -299,7 +326,15 @@ fun LivePane(
                                     selected = selectedGroup,
                                     onClick = { onUiStateChange(uiState.copy(category = category)) },
                                     starred = groupKey != null && favorites.contains(groupKey.key),
-                                    modifier = Modifier.testTag("live_category_$category"),
+                                    modifier = Modifier
+                                        .then(
+                                            if (selectedGroup) {
+                                                Modifier.focusRequester(selectedGroupFocus)
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .testTag("live_category_$category"),
                                 )
                                 // The save action sits under the selected group, so it is one press
                                 // away wherever in a long list the viewer picked the group.

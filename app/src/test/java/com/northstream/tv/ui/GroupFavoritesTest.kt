@@ -278,10 +278,11 @@ class GroupFavoritesTest {
         compose.onNodeWithTag("favorites_group_live_Sport VIP").performTouchInput { click() }
         compose.waitForIdle()
 
-        // Live-TV is open with that group selected: nothing outside the group is listed.
+        // Live-TV is open with that group selected and focused: nothing outside the group is listed.
         compose.onNodeWithTag("live_pane").assertExists()
         compose.onNodeWithTag("live_channel_xt_101").assertExists()
         compose.onNodeWithTag("live_channel_xt_102").assertDoesNotExist()
+        compose.onNodeWithTag("live_category_Sport VIP").assertIsFocused()
         assertTrue(favoritesStore.isFavorite("xt", "group:live|Sport VIP"))
         assertTrue(favoritesStore.isFavorite("xt", "group:vod|4K STAND-UP"))
     }
@@ -319,7 +320,9 @@ class GroupFavoritesTest {
         compose.onNodeWithTag("favorites_group_series_Drama").performTouchInput { click() }
         compose.waitForIdle()
 
+        // The category rail opens on the saved group itself, highlighted and focused.
         compose.onNodeWithTag("category_Drama").assertExists()
+        compose.onNodeWithTag("category_Drama").assertIsFocused()
         compose.onNodeWithTag("series_item_series_900").assertExists()
     }
 

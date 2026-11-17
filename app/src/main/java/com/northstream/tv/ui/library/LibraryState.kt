@@ -24,6 +24,26 @@ data class EpgData(
 )
 
 /**
+ * Catalog download state shared by Live-TV, Filmer and Serier: when the stored copy was
+ * downloaded and how the viewer can ask for a new one.
+ */
+data class CatalogRefresh(
+    val lastFetchedAtMillis: Long? = null,
+    val busy: Boolean = false,
+    val available: Boolean = false,
+    val onRefresh: () -> Unit = {},
+) {
+    /** `hämtad 12 nov 09:14`, or null when the moment is unknown. */
+    val statusLabel: String?
+        get() = lastFetchedAtMillis?.let { "hämtad ${formatFetchedAt(it)}" }
+}
+
+/** Short local label for the moment a catalog was downloaded. */
+internal fun formatFetchedAt(millis: Long): String =
+    java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(millis))
+
+/**
  * Filter state of one catalog, owned by [LibraryScreen] so it survives a detail pane or the
  * player and the user lands back on the same category and search with focus intact.
  */

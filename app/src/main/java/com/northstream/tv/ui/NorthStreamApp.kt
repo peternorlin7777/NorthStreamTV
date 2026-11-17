@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.northstream.tv.core.AppContainer
@@ -21,6 +22,7 @@ import com.northstream.tv.ui.browse.BrowseScreen
 import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.player.PlayerScreen
 import com.northstream.tv.ui.sources.SourcesScreen
+import kotlinx.coroutines.launch
 
 private sealed interface Screen {
     data object Sources : Screen
@@ -47,6 +49,7 @@ fun NorthStreamApp(container: AppContainer) {
     val contentRepository = remember(container) { container.contentRepository() }
     val connectionTester = remember(container) { container.connectionTester() }
     val continueWatchingStore = container.continueWatchingStore
+    val scope = rememberCoroutineScope()
 
     fun closePlayback() {
         playback = null
@@ -73,6 +76,8 @@ fun NorthStreamApp(container: AppContainer) {
                 onDeleteSource = { source ->
                     container.favoritesStore.clear(source.id)
                     continueWatchingStore.clear(source.id)
+                    // The stored catalogs of a deleted profile are dead weight on a TV box.
+                    scope.launch { container.catalogCache.clear(source) }
                     sources = container.sourceStore.delete(source.id)
                 },
             )
@@ -115,6 +120,7 @@ fun NorthStreamApp(container: AppContainer) {
                 },
                 onProfileDeleted = {
                     container.sourceStore.delete(current.source.id)
+                    scope.launch { container.catalogCache.clear(current.source) }
                     screen = Screen.Sources
                 },
             )

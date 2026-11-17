@@ -77,8 +77,10 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - **Favoriter** visar de stjärnmärkta kanalerna, filmerna och serierna i tre kategorier i stället
   för en blandad lista: `Kanaler` / `Filmer` / `Serier` (ingen "Alla") med antal per typ. Sparade
   grupper ligger först i sin egen kategori som genväg till hela kategorin. Stjärnan finns kvar i
-  vyn så att en favorit kan tas bort. Nycklarna är stabila provider-id:n (`live:<id>`, `vod:<id>`,
-  `series:<id>`), sparas per profil, och ett saknat objekt raderar aldrig favoriten.
+  vyn så att en favorit kan tas bort. Ett sparat gruppkort öppnar katalogen med **gruppen vald och
+  i fokus**: kategorilistan rullar fram till rätt rad även bland hundratals grupper. Nycklarna är
+  stabila provider-id:n (`live:<id>`, `vod:<id>`, `series:<id>`), sparas per profil, och ett
+  saknat objekt raderar aldrig favoriten.
 - **Sök** söker samtidigt i kanaler, filmer, serier och – när leverantören har guide –
   **program i TV-guiden**. Träffarna är grupperade, fokuserbara och öppnas direkt: kanal/program
   startar uppspelning, film/serie öppnar informationsvyn.
@@ -117,6 +119,20 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
   katalog med tiotusentals filmer kopieras eller filtreras inte om vid fokusförflyttning.
 - Coil-cachen är begränsad till `min(heap/8, 24 MB)`. Guiden håller max 20 000 program och ett
   dygn, och cachas i 10 minuter per profil.
+
+### Kataloger sparas i 72 timmar
+
+- Live-TV, filmer och serier hämtas **inte om vid varje start**. Katalogen ligger kvar som
+  tabbseparerade rader (`filesDir/catalogs/<profil>`, `live` / `movies` / `series`) och läses
+  lokalt tills den är äldre än **72 timmar** – då hämtas den automatiskt igen nästa gång appen
+  startar.
+- Rubriken i Live-TV, Filmer och Serier visar `hämtad 12 nov 09:14`, så katalogens ålder syns.
+- **Hämta nu** i samma rubrik hämtar alla tre katalogerna direkt, oavsett ålder. Knappen visar
+  *Hämtar…* medan hämtningen pågår.
+- Misslyckas hämtningen behålls den sparade katalogen, så en leverantör som ligger nere tömmer
+  aldrig en sektion. Ett tomt svar sparas inte, och en katalog som hör till ett annat konto (eller
+  en annan serveradress) används aldrig.
+- När en profil tas bort försvinner även dess katalogfiler.
 
 ### Xtream Codes
 
@@ -296,9 +312,11 @@ app/src/main/java/com/northstream/tv/
 │   ├── xtream/XtreamJson.kt         Tålig JSON-läsning + strömmande VOD-array
 │   ├── xtream/XtreamLogin.kt        Formulärvalidering (ren Kotlin)
 │   ├── xtream/XtreamRepository.kt   Repository för en profil
+│   ├── CachedContentRepository.kt   72-timmarskataloger på disk + manuell hämtning
 │   ├── local/SourceStore.kt         Profiler med krypterat lösenord + migrering
 │   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
 │   ├── local/FavoritesStore.kt      Typade favoriter per profil (live/vod/series)
+│   ├── local/CatalogCache.kt        Kanaler/filmer/serier som rader på disk
 │   ├── local/ContinueWatchingStore.kt  Positioner + avsnittsmetadata, utan URL:er
 │   └── http/HttpFetcher.kt          OkHttp med timeouts; strömmar stora svar
 └── ui/
@@ -345,7 +363,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **249 tester, 0 fel, 0 överhoppade** i 33 testklasser. Nytt/uppdaterat för 2.0:
+- **260 tester, 0 fel, 0 överhoppade** i 34 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -368,7 +386,10 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
   - `XtreamContentParserTest` 16 (filmmetadata år/genre/handling/speltid, kanalnummer,
     `providerId` för serier, oförändrad VOD/serie/EPG-parsning)
   - `M3uParserTest` 9 (inkl. `tvg-chno`/`channel-number`)
-  - `LibraryScreenTest` 10, `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
+  - `CachedContentRepositoryTest` 10 (sparad katalog används i 71 timmar, hämtas om efter 72,
+    *Hämta nu* går förbi cachen, trasig hämtning faller tillbaka på disken, tabbar/radbrytningar
+    i titlar överlever, annat konto används aldrig, tomt svar sparas inte)
+  - `LibraryScreenTest` 11, `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
     `XtreamLoginDialogTest` 8, `FavoritesStoreTest` 7, `SourceStoreTest` 6,
     `PlaybackRequestsTest` 7, `RedactionTest` 4
   - `XtreamApiTest` 13, `XtreamGuideTest` 7, `XmltvParserTest` 11, `XtreamCatalogStreamingTest` 11,

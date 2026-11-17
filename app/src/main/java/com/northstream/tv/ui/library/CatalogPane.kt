@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -83,17 +85,26 @@ fun <T> CatalogPane(
     searchHint: String = "Sök…",
     testTagPrefix: String = "catalog",
     focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
+    refresh: CatalogRefresh = CatalogRefresh(),
 ) {
     var focusGranted by remember { mutableStateOf(false) }
 
     val firstCategoryFocus = remember { FocusRequester() }
     val restoreRequester = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
+    val categoryState = rememberLazyListState()
+    val selectedCategoryFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
 
     val query = uiState.query
     val selectedCategory = uiState.category
     val onlyFavorites = uiState.onlyFavorites
+
+    val categories = remember(state) {
+        state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
+    }
+    // -1 means "Alla" or a group the provider no longer sends.
+    val selectedCategoryIndex = selectedCategory?.let { categories.indexOf(it) } ?: -1
 
     val allItems = state.valueOrNull()?.items.orEmpty()
     // A movie catalog can hold tens of thousands of entries, so filtering is only repeated when
@@ -125,11 +136,18 @@ fun <T> CatalogPane(
         }
     }
 
-    LaunchedEffect(state, onlyFavorites, focusRestore.key) {
+    // A category can already be selected when the pane opens, which is what happens when a saved
+    // group is opened from Favoriter. The rail then scrolls to that group and focus lands on it,
+    // so the viewer sees which group is being shown instead of the top of a very long list.
+    LaunchedEffect(state, onlyFavorites, focusRestore.key, selectedCategoryIndex) {
         when {
+            state is Loadable.Failed -> retryFocus.requestFocusWhenReady()
+            state is Loadable.Ready && focusRestore.key == null && selectedCategoryIndex >= 0 -> {
+                categoryState.scrollToItem(selectedCategoryIndex + 1)
+                if (!focusGranted) focusGranted = selectedCategoryFocus.requestFocusWhenReady()
+            }
             state is Loadable.Ready && !focusGranted && focusRestore.key == null ->
                 focusGranted = firstCategoryFocus.requestFocusWhenReady()
-            state is Loadable.Failed -> retryFocus.requestFocusWhenReady()
         }
     }
 
@@ -145,7 +163,13 @@ fun <T> CatalogPane(
             )
             Text(
                 text = when (state) {
-                    is Loadable.Ready -> "${filtered.size} av ${allItems.size}"
+                    is Loadable.Ready -> buildString {
+                        append("${filtered.size} av ${allItems.size}")
+                        refresh.statusLabel?.let { status ->
+                            append(" · ")
+                            append(status)
+                        }
+                    }
                     is Loadable.Failed -> "fel"
                     Loadable.Loading -> "laddar…"
                 },
@@ -165,6 +189,16 @@ fun <T> CatalogPane(
                 onClick = { onUiStateChange(uiState.copy(onlyFavorites = !onlyFavorites)) },
                 modifier = Modifier.testTag("btn_fav_filter"),
             )
+            // The catalogs are downloaded again by themselves only after 72 hours; this is the
+            // manual shortcut for when the provider has added something in between.
+            if (refresh.available) {
+                TvButton(
+                    label = if (refresh.busy) "Hämtar…" else "Hämta nu",
+                    onClick = refresh.onRefresh,
+                    enabled = !refresh.busy,
+                    modifier = Modifier.testTag("btn_refresh_catalog"),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -195,10 +229,12 @@ fun <T> CatalogPane(
                 } else {
                     Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         CategoryColumn(
-                            categories = state.value.categories.map { it.name }.distinct(),
+                            categories = categories,
                             selected = selectedCategory,
                             onSelect = { onUiStateChange(uiState.copy(category = it)) },
                             firstFocusRequester = firstCategoryFocus,
+                            selectedFocusRequester = selectedCategoryFocus,
+                            listState = categoryState,
                             groupScope = groupScope,
                             favorites = favorites,
                             onToggleGroupFavorite = onToggleFavorite,
@@ -258,11 +294,14 @@ private fun CategoryColumn(
     selected: String?,
     onSelect: (String?) -> Unit,
     firstFocusRequester: FocusRequester,
+    selectedFocusRequester: FocusRequester,
+    listState: LazyListState,
     groupScope: GroupScope,
     favorites: Set<String>,
     onToggleGroupFavorite: (String) -> Unit,
 ) {
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .width(214.dp)
             .fillMaxHeight(),
@@ -301,7 +340,15 @@ private fun CategoryColumn(
                     selected = selectedCategory,
                     onClick = { onSelect(category) },
                     starred = groupKey != null && favorites.contains(groupKey.key),
-                    modifier = Modifier.testTag("category_$category"),
+                    modifier = Modifier
+                        .then(
+                            if (selectedCategory) {
+                                Modifier.focusRequester(selectedFocusRequester)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .testTag("category_$category"),
                 )
                 // The save action sits under the selected category, so it is one press away even
                 // in a provider list with hundreds of groups, and the rows keep one focus stop each.

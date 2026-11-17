@@ -82,6 +82,17 @@ fun LibraryScreen(
     val epg by viewModel.epg.collectAsStateWithLifecycle()
     val guideChannel by viewModel.guideChannel.collectAsStateWithLifecycle()
 
+    // One refresh state for all three catalogs: they share the same stored copy and the same
+    // 72 hour deadline, so one button covers Live-TV, Filmer and Serier.
+    val catalogFetchedAt by viewModel.catalogFetchedAt.collectAsStateWithLifecycle()
+    val catalogsLoading by viewModel.catalogsLoading.collectAsStateWithLifecycle()
+    val catalogRefresh = CatalogRefresh(
+        lastFetchedAtMillis = catalogFetchedAt,
+        busy = catalogsLoading,
+        available = viewModel.canRefreshCatalogs,
+        onRefresh = viewModel::refreshCatalogs,
+    )
+
     // The workspace opens on the favourites: that is where a viewer's saved channels, movies and
     // series are, and it is a single D-pad step from the parts of the catalog they browse onwards
     // from. Switching sections is a rail press, so the rest of the app is unchanged.
@@ -306,6 +317,7 @@ fun LibraryScreen(
                             restore = FocusRestoreRequest()
                         },
                         focusRestore = restore,
+                        refresh = catalogRefresh,
                     )
 
                     LibrarySection.MOVIES -> CatalogPane(
@@ -335,6 +347,7 @@ fun LibraryScreen(
                         searchHint = "Sök film…",
                         testTagPrefix = "movie",
                         focusRestore = restore,
+                        refresh = catalogRefresh,
                     )
 
                     LibrarySection.SERIES -> CatalogPane(
@@ -364,6 +377,7 @@ fun LibraryScreen(
                         searchHint = "Sök serie…",
                         testTagPrefix = "series",
                         focusRestore = restore,
+                        refresh = catalogRefresh,
                     )
 
                     LibrarySection.FAVORITES -> FavoritesPane(

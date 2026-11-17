@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
+import com.northstream.tv.data.CatalogMaintenance
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.ContinueWatchingStore
@@ -139,8 +140,13 @@ class LibraryScreenTest {
         allowedOutputFormats = listOf("m3u8", "ts"),
     )
 
-    private class FakeRepository(private val failFirstLiveCall: Boolean = false) : ContentRepository {
+    private class FakeRepository(private val failFirstLiveCall: Boolean = false) :
+        ContentRepository, CatalogMaintenance {
         var liveCalls = 0
+        var movieCalls = 0
+
+        /** When the fake says its catalogs were downloaded; null means "nothing stored". */
+        var fetchedAt: Long? = null
 
         var liveData: List<Channel> = emptyList()
         var movieData: List<Movie> = emptyList()
@@ -164,10 +170,19 @@ class LibraryScreenTest {
             )
         }
 
-        override suspend fun movies(source: PlaylistSource) = Catalog(
-            listOf(Category("m1", "Action", StreamKind.MOVIE)),
-            movieData,
-        )
+        override suspend fun movies(source: PlaylistSource): Catalog<Movie> {
+            movieCalls++
+            return Catalog(
+                listOf(Category("m1", "Action", StreamKind.MOVIE)),
+                movieData,
+            )
+        }
+
+        override suspend fun lastFetchedAt(source: PlaylistSource): Long? = fetchedAt
+
+        override suspend fun expire(source: PlaylistSource) {
+            fetchedAt = null
+        }
 
         override suspend fun series(source: PlaylistSource) = Catalog(
             listOf(Category("s1", "Drama", StreamKind.SERIES)),
@@ -350,6 +365,21 @@ class LibraryScreenTest {
         assertTrue(
             compose.onAllNodesWithText("synthetic-pass").fetchSemanticsNodes().isEmpty(),
         )
+    }
+
+    @Test
+    fun `hämta nu downloads the catalogs again on demand`() {
+        val repository = repository().apply { fetchedAt = 1_700_000_000_000 }
+        setLibrary(repository)
+
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+        assertEquals(1, repository.movieCalls)
+        compose.onNodeWithTag("btn_refresh_catalog").assertExists()
+
+        compose.onNodeWithTag("btn_refresh_catalog").performTouchInput { click() }
+
+        compose.waitUntil(timeoutMillis = 10_000) { repository.movieCalls == 2 }
     }
 
     @Test
