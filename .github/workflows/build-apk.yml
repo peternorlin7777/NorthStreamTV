@@ -94,7 +94,7 @@ jobs:
           version="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
           code="$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts)"
           url="https://github.com/${REPO}/releases/download/${TAG}/${ASSET}"
-          notes="$(printf 'Senaste debug-APK:n. Filen byts ut vid varje grönt bygge pa main, sa lanken ar alltid aktuell.\n\n- Version: %s (versionCode %s)\n- Commit: %s\n\nFast nedladdningslank:\n%s\n\nLanken fungerar bara utan inloggning om repot ar publikt. Ar repot privat maste APK:n hamtas som artifact fran Actions i stallet.\n' "$version" "$code" "$COMMIT" "$url")"
+          notes="$(printf 'Senaste debug-APK:n, automatiskt uppdaterad av varje grönt bygge på main.\n\n- Version: %s (versionCode %s)\n- Commit: %s\n\nFast nedladdningslänk för Downloader på TV:n:\n%s\n\nLänken kräver ingen inloggning så länge repot är publikt; för ett privat repo måste APK:n hämtas som artifact från Actions i stället.\n' "$version" "$code" "$COMMIT" "$url")"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "release/$ASSET" --clobber
             gh release edit "$TAG" --notes "$notes"
