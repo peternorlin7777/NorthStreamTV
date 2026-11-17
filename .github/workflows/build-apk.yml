@@ -90,6 +90,7 @@ jobs:
           ASSET: northstream-tv.apk
           REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           mkdir -p release
@@ -97,14 +98,18 @@ jobs:
           version="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
           code="$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts)"
           url="https://github.com/${REPO}/releases/download/${TAG}/${ASSET}"
-          notes="$(printf 'Senaste debug-APK:n, automatiskt uppdaterad av varje grönt bygge på main.\n\n- Version: %s (versionCode %s)\n- Commit: %s\n\nFast nedladdningslänk för Downloader på TV:n:\n%s\n\nLänken kräver ingen inloggning så länge repot är publikt; för ett privat repo måste APK:n hämtas som artifact från Actions i stället.\n' "$version" "$code" "$COMMIT" "$url")"
+          # GitHub keeps the original publish date when a release is edited, so a rolling release
+          # would look unchanged from one APK to the next. The title therefore carries the build
+          # number and the commit, and the notes carry the time and the SHA.
+          title="NorthStream TV · bygge #${RUN_NUMBER} · ${COMMIT:0:7}"
+          notes="$(printf 'Senaste debug-APK:n, automatiskt utbytt av varje grönt bygge på main.\n\n- Bygge: #%s, %s\n- Version: %s (versionCode %s)\n- Commit: %s\n\nFast nedladdningslänk för Downloader på TV:n:\n%s\n\nLänken kräver ingen inloggning så länge repot är publikt; för ett privat repo måste APK:n hämtas som artifact från Actions i stället.\n' "$RUN_NUMBER" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$version" "$code" "$COMMIT" "$url")"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "release/$ASSET" --clobber
-            gh release edit "$TAG" --notes "$notes"
+            gh release edit "$TAG" --title "$title" --notes "$notes"
           else
             gh release create "$TAG" "release/$ASSET" \
               --target "$COMMIT" \
-              --title "NorthStream TV - senaste APK" \
+              --title "$title" \
               --notes "$notes"
           fi
           echo "Publicerad: $url"

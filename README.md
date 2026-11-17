@@ -195,6 +195,11 @@ taggen `latest` och byter ut filen på samma plats, så adressen är konstant me
 https://github.com/peternorlin7777/NorthStreamTV/releases/download/latest/northstream-tv.apk
 ```
 
+Releaseposten döps om vid varje bygge till **NorthStream TV · bygge #N · &lt;commit&gt;**, och
+anteckningarna visar byggtid, version och full commit – det är så du ser att filen är ny. Själva
+publiceringsdatumet står kvar, eftersom GitHub behåller det när en release redigeras; titta på
+titeln och commit-raden i stället för datumet.
+
 Om repot någon gång blir publikt (*Settings → General → längst ner → Change visibility*) fungerar
 den direkt i Downloader utan att något mer behöver ändras:
 
