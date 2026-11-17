@@ -47,9 +47,8 @@ import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 
 /**
- * One grid slot: a group shortcut (the whole category) or a single item from the catalogue.
- * Gruppkorten sorteras först i varje kategori, så hela kategorier nås utan att scrolla förbi
- * varje enskild kanal, film eller serie.
+ * One grid slot: a saved group (a shortcut to that category) or a starred item. Groups come first
+ * so a viewer who saves whole categories reaches them without scrolling past every single item.
  */
 private sealed interface FavoritesEntry {
     val key: String
@@ -84,12 +83,13 @@ private sealed interface FavoritesEntry {
 }
 
 /**
- * Channels, movies and series in one place, split into the three categories of the provider
- * instead of a single mixed list.
+ * The starred channels, movies and series, split into one category each instead of a single mixed
+ * list: `Kanaler`, `Filmer` and `Serier` are the only chips, and a saved group shows up first in
+ * its own category.
  *
- * Everything the catalogue returns is filed here automatically: there is no star to press and no
- * stored key that can go missing, so the counts are the catalogues' own totals. The list is built
- * from the data that is already in memory, so opening this view costs no network request.
+ * Favourites are resolved by key against the catalogs that are already in memory, so opening this
+ * view costs no network request and a temporarily failing catalog never deletes anything: the
+ * stored key simply stays until the item is available again.
  */
 @Composable
 fun FavoritesPane(
@@ -97,6 +97,8 @@ fun FavoritesPane(
     live: Loadable<CatalogData<Channel>>,
     movies: Loadable<CatalogData<Movie>>,
     series: Loadable<CatalogData<SeriesSummary>>,
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
     onOpenSeries: (SeriesSummary) -> Unit,
     onOpenGroup: (GroupScope, String) -> Unit,
@@ -111,10 +113,34 @@ fun FavoritesPane(
     val movieItems = movies.valueOrNull()?.items.orEmpty()
     val seriesItems = series.valueOrNull()?.items.orEmpty()
 
-    val entries = remember(source.id, kind, channels, movieItems, seriesItems) {
-        buildEntries(source, kind, channels, movieItems, seriesItems)
+    // Count each catalog once instead of scanning a large catalogue per saved group.
+    val groupCounts: Map<GroupScope, Map<String, Int>> = remember(channels, movieItems, seriesItems) {
+        mapOf(
+            GroupScope.LIVE to channels.groupingBy { it.groupTitle }.eachCount(),
+            GroupScope.MOVIES to movieItems.groupingBy { it.groupTitle }.eachCount(),
+            GroupScope.SERIES to seriesItems.groupingBy { it.groupTitle }.eachCount(),
+        )
     }
-    val total = channels.size + movieItems.size + seriesItems.size
+
+    val entries = remember(source.id, kind, channels, movieItems, seriesItems, favorites, groupCounts) {
+        buildEntries(
+            source = source,
+            kind = kind,
+            channels = channels,
+            movies = movieItems,
+            series = seriesItems,
+            favorites = favorites,
+            groupCounts = groupCounts,
+        )
+    }
+    val counts = remember(favorites, channels, movieItems, seriesItems) {
+        categoryOrder.associateWith { category ->
+            countFor(category, channels, movieItems, seriesItems, favorites)
+        }
+    }
+    val stranded = remember(kind, favorites, entries) {
+        starredKeys(favorites, kind).size - entries.count { it is FavoritesEntry.Item }
+    }
     val loading = live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
 
     // Switching category moves the focus onto the first card of the new list.
@@ -132,7 +158,7 @@ fun FavoritesPane(
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
             )
             Text(
-                text = "$total objekt",
+                text = "${favorites.size} sparade",
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
             Spacer(modifier = Modifier.weight(1f))
@@ -142,18 +168,21 @@ fun FavoritesPane(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             categoryOrder.forEach { category ->
-                val count = when (category) {
-                    FavoriteKind.CHANNEL -> channels.size
-                    FavoriteKind.MOVIE -> movieItems.size
-                    else -> seriesItems.size
-                }
                 TvButton(
-                    label = "${category.label} ($count)",
+                    label = "${category.label} (${counts[category] ?: 0})",
                     onClick = { kind = category },
                     selected = kind == category,
                     modifier = Modifier.testTag("favorites_filter_${category.prefix}"),
                 )
             }
+        }
+
+        if (stranded > 0) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "$stranded favorit(er) finns inte i den inlästa katalogen just nu och visas därför inte.",
+                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -175,27 +204,31 @@ fun FavoritesPane(
                                 title = entry.name,
                                 subtitle = entry.subtitle,
                                 imageUrl = null,
-                                favorite = false,
+                                favorite = true,
                                 poster = false,
                                 badge = "GRUPP",
                                 onClick = { onOpenGroup(entry.scope, entry.name) },
+                                onToggleFavorite = { onToggleFavorite(entry.key) },
                                 modifier = Modifier.width(220.dp).then(focusModifier),
                                 testTag = "favorites_group_${entry.scope.id}_${entry.name}",
+                                favoriteTestTag = "favorites_group_toggle_${entry.scope.id}_${entry.name}",
                             )
 
                             is FavoritesEntry.Item -> MediaCard(
                                 title = entry.title,
                                 subtitle = entry.subtitle,
                                 imageUrl = entry.imageUrl,
-                                favorite = false,
+                                favorite = true,
                                 poster = entry.poster,
                                 onClick = {
                                     entry.series?.let(onOpenSeries) ?: entry.request?.let(onPlay)
                                 },
+                                onToggleFavorite = { onToggleFavorite(entry.key) },
                                 modifier = Modifier
                                     .width(if (entry.poster) 160.dp else 200.dp)
                                     .then(focusModifier),
                                 testTag = "favorites_item_${entry.key.replace(':', '_')}",
+                                favoriteTestTag = "favorites_toggle_${entry.key.replace(':', '_')}",
                             )
                         }
                     }
@@ -207,8 +240,10 @@ fun FavoritesPane(
                 )
 
                 else -> EmptyPane(
-                    message = "Inga ${kind.label.lowercase()} i panelen",
-                    hint = "Favoriter visar allt panelen skickar. Kontrollera kontot eller ladda om.",
+                    message = "Inga favoriter i ${kind.label.lowercase()}",
+                    hint = "Markera stjärnan på en kanal, film eller serie så samlas den här, " +
+                        "eller välj en grupp i listan och spara hela kategorin. " +
+                        "Favoriterna sparas per profil och finns kvar efter omstart.",
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -236,61 +271,104 @@ fun FavoritesPane(
     }
 }
 
-/** The chips, in the order a viewer thinks of the content. Groups live inside each of them. */
+/** The chips, in the order a viewer thinks of the content. Saved groups live inside each of them. */
 private val categoryOrder = listOf(FavoriteKind.CHANNEL, FavoriteKind.MOVIE, FavoriteKind.SERIES)
 
-/** Groups first (one card per category that has items), then every item of that category. */
+/** Starred keys of one type, in the order they were stored. */
+private fun starredKeys(favorites: Set<String>, kind: FavoriteKind): List<String> =
+    favorites.filter { FavoriteKind.fromKey(it) == kind }
+
+private fun scopeOf(kind: FavoriteKind): GroupScope? = when (kind) {
+    FavoriteKind.CHANNEL -> GroupScope.LIVE
+    FavoriteKind.MOVIE -> GroupScope.MOVIES
+    FavoriteKind.SERIES -> GroupScope.SERIES
+    FavoriteKind.GROUP -> null
+}
+
+/** Saved groups of one category first, then the starred items of that category. */
 private fun buildEntries(
     source: PlaylistSource,
     kind: FavoriteKind,
     channels: List<Channel>,
     movies: List<Movie>,
     series: List<SeriesSummary>,
-): List<FavoritesEntry> = when (kind) {
-    FavoriteKind.CHANNEL -> groupEntries(GroupScope.LIVE, channels.map { it.groupTitle }) +
-        channels.map { channel ->
-            FavoritesEntry.Item(
-                key = FavoriteKind.CHANNEL.key(channel.id),
-                title = channel.name,
-                subtitle = channel.groupTitle.takeIf { it.isNotBlank() },
-                imageUrl = channel.logoUrl,
-                poster = false,
-                request = PlaybackRequests.live(source, channel),
+    favorites: Set<String>,
+    groupCounts: Map<GroupScope, Map<String, Int>>,
+): List<FavoritesEntry> {
+    val scope = scopeOf(kind) ?: return emptyList()
+    val groups = favorites.mapNotNull(GroupKey::parse)
+        .filter { it.scope == scope }
+        .sortedBy { it.name }
+        .map { group ->
+            FavoritesEntry.Group(
+                scope = group.scope,
+                name = group.name,
+                itemCount = groupCounts[group.scope]?.get(group.name) ?: 0,
             )
         }
 
-    FavoriteKind.MOVIE -> groupEntries(GroupScope.MOVIES, movies.map { it.groupTitle }) +
-        movies.map { movie ->
-            FavoritesEntry.Item(
-                key = FavoriteKind.MOVIE.key(movie.id),
-                title = movie.name,
-                subtitle = movie.rating?.takeIf { it.isNotBlank() }?.let { "★ $it" }
-                    ?: movie.groupTitle.takeIf { it.isNotBlank() },
-                imageUrl = movie.logoUrl,
-                poster = true,
-                request = PlaybackRequests.movie(movie),
-            )
-        }
+    val items = when (kind) {
+        FavoriteKind.CHANNEL -> channels
+            .filter { favorites.contains(FavoriteKind.CHANNEL.key(it.id)) }
+            .map { channel ->
+                FavoritesEntry.Item(
+                    key = FavoriteKind.CHANNEL.key(channel.id),
+                    title = channel.name,
+                    subtitle = channel.groupTitle.takeIf { it.isNotBlank() },
+                    imageUrl = channel.logoUrl,
+                    poster = false,
+                    request = PlaybackRequests.live(source, channel),
+                )
+            }
 
-    FavoriteKind.SERIES -> groupEntries(GroupScope.SERIES, series.map { it.groupTitle }) +
-        series.map { summary ->
-            FavoritesEntry.Item(
-                key = FavoriteKind.SERIES.key(summary.id),
-                title = summary.name,
-                subtitle = summary.year ?: summary.groupTitle.takeIf { it.isNotBlank() },
-                imageUrl = summary.coverUrl,
-                poster = true,
-                series = summary,
-            )
-        }
+        FavoriteKind.MOVIE -> movies
+            .filter { favorites.contains(FavoriteKind.MOVIE.key(it.id)) }
+            .map { movie ->
+                FavoritesEntry.Item(
+                    key = FavoriteKind.MOVIE.key(movie.id),
+                    title = movie.name,
+                    subtitle = movie.rating?.takeIf { it.isNotBlank() }?.let { "★ $it" }
+                        ?: movie.groupTitle.takeIf { it.isNotBlank() },
+                    imageUrl = movie.logoUrl,
+                    poster = true,
+                    request = PlaybackRequests.movie(movie),
+                )
+            }
 
-    FavoriteKind.GROUP -> emptyList()
+        FavoriteKind.SERIES -> series
+            .filter { favorites.contains(FavoriteKind.SERIES.key(it.id)) }
+            .map { summary ->
+                FavoritesEntry.Item(
+                    key = FavoriteKind.SERIES.key(summary.id),
+                    title = summary.name,
+                    subtitle = summary.year ?: summary.groupTitle.takeIf { it.isNotBlank() },
+                    imageUrl = summary.coverUrl,
+                    poster = true,
+                    series = summary,
+                )
+            }
+
+        FavoriteKind.GROUP -> emptyList()
+    }
+
+    return groups + items
 }
 
-/** One card per group that actually has items, in the order the provider listed them. */
-private fun groupEntries(scope: GroupScope, groupTitles: List<String>): List<FavoritesEntry.Group> {
-    val counts = groupTitles.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
-    val ordered = linkedMapOf<String, Int>()
-    groupTitles.filter { it.isNotBlank() }.forEach { ordered.putIfAbsent(it, counts.getValue(it)) }
-    return ordered.map { (name, count) -> FavoritesEntry.Group(scope, name, count) }
+/** What the chip says: every starred item of that type plus its saved groups. */
+private fun countFor(
+    kind: FavoriteKind,
+    channels: List<Channel>,
+    movies: List<Movie>,
+    series: List<SeriesSummary>,
+    favorites: Set<String>,
+): Int {
+    val scope = scopeOf(kind) ?: return 0
+    val groups = favorites.mapNotNull(GroupKey::parse).count { it.scope == scope }
+    val items = when (kind) {
+        FavoriteKind.CHANNEL -> channels.count { favorites.contains(FavoriteKind.CHANNEL.key(it.id)) }
+        FavoriteKind.MOVIE -> movies.count { favorites.contains(FavoriteKind.MOVIE.key(it.id)) }
+        FavoriteKind.SERIES -> series.count { favorites.contains(FavoriteKind.SERIES.key(it.id)) }
+        FavoriteKind.GROUP -> 0
+    }
+    return items + groups
 }

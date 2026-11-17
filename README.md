@@ -74,11 +74,11 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
   *Favoritkanaler*, *Favoritfilmer*, *Favoritserier*, *Nya filmer* och *Nya serier*. Nya-raderna
   bygger enbart på leverantörens `added`/`last_modified`, aldrig på påhittade datum.
 - Snabbknappar till **Live-TV** och **TV-guide** direkt i Hem-rubriken.
-- **Favoriter** visar kanaler, filmer och serier i tre kategorier som är *automatiskt* fyllda:
-  allt panelen skickar ligger där, utan stjärnor och utan sparade nycklar. Väljaren heter
-  `Kanaler` / `Filmer` / `Serier` (ingen blandad "Alla") och visar antal per typ. Gruppkorten ligger
-  först i varje kategori som genväg till hela kategorin. Direktuppspelning, serieöppning och
-  genvägarna *Till Live-TV/filmer/serier* finns kvar.
+- **Favoriter** visar de stjärnmärkta kanalerna, filmerna och serierna i tre kategorier i stället
+  för en blandad lista: `Kanaler` / `Filmer` / `Serier` (ingen "Alla") med antal per typ. Sparade
+  grupper ligger först i sin egen kategori som genväg till hela kategorin. Stjärnan finns kvar i
+  vyn så att en favorit kan tas bort. Nycklarna är stabila provider-id:n (`live:<id>`, `vod:<id>`,
+  `series:<id>`), sparas per profil, och ett saknat objekt raderar aldrig favoriten.
 - **Sök** söker samtidigt i kanaler, filmer, serier och – när leverantören har guide –
   **program i TV-guiden**. Träffarna är grupperade, fokuserbara och öppnas direkt: kanal/program
   startar uppspelning, film/serie öppnar informationsvyn.

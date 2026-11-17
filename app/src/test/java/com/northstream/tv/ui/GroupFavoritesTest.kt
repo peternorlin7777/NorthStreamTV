@@ -256,21 +256,20 @@ class GroupFavoritesTest {
     }
 
     @Test
-    fun `favoriter lists every group of a category without saving anything first`() {
+    fun `saved groups are listed in their own category and open that section filtered`() {
+        favoritesStore.toggle("xt", FavoriteKind.GROUP, "live|Sport VIP")
+        favoritesStore.toggle("xt", FavoriteKind.GROUP, "vod|4K STAND-UP")
         openLibrary()
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
         waitForText("Sport VIP")
 
-        // The group cards come from the catalogue itself, so nothing has to be saved.
+        // The live group sits first in Kanaler; the movie group does not leak into that category.
         compose.onNodeWithTag("favorites_group_live_Sport VIP").assertExists()
-        compose.onNodeWithTag("favorites_group_live_Nyheter").assertExists()
-        compose.onNodeWithTag("favorites_item_live_xt_101").assertExists()
-        assertTrue("no group key should be stored", favoritesStore.load("xt").isEmpty())
-        // Both shortcuts say how much is behind them and where they belong.
-        compose.onAllNodesWithText("Live-TV · 1 kanal").assertCountEquals(2)
+        compose.onNodeWithTag("favorites_group_vod_4K STAND-UP").assertDoesNotExist()
+        // The shortcut says how much is behind it and where it belongs.
+        compose.onAllNodesWithText("Live-TV · 1 kanal").assertCountEquals(1)
 
-        // A group belongs to its own category and does not leak into the other chips.
         compose.onNodeWithTag("favorites_filter_vod").performTouchInput { click() }
         compose.onNodeWithTag("favorites_group_vod_4K STAND-UP").assertExists()
         compose.onNodeWithTag("favorites_group_live_Sport VIP").assertDoesNotExist()
@@ -283,6 +282,8 @@ class GroupFavoritesTest {
         compose.onNodeWithTag("live_pane").assertExists()
         compose.onNodeWithTag("live_channel_xt_101").assertExists()
         compose.onNodeWithTag("live_channel_xt_102").assertDoesNotExist()
+        assertTrue(favoritesStore.isFavorite("xt", "group:live|Sport VIP"))
+        assertTrue(favoritesStore.isFavorite("xt", "group:vod|4K STAND-UP"))
     }
 
     @Test
@@ -305,13 +306,16 @@ class GroupFavoritesTest {
     }
 
     @Test
-    fun `a series group is listed under series and opens that catalogue`() {
+    fun `a saved series group is listed under series and opens that catalogue`() {
+        favoritesStore.toggle("xt", FavoriteKind.SERIES, "series_900")
+        favoritesStore.toggle("xt", FavoriteKind.GROUP, "series|Drama")
         openLibrary()
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
         waitForText("Favoriter")
 
         compose.onNodeWithTag("favorites_filter_series").performTouchInput { click() }
+        compose.onNodeWithTag("favorites_group_series_Drama").assertExists()
         compose.onNodeWithTag("favorites_group_series_Drama").performTouchInput { click() }
         compose.waitForIdle()
 

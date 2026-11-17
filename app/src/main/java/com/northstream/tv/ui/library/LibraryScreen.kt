@@ -371,6 +371,8 @@ fun LibraryScreen(
                         live = live,
                         movies = movies,
                         series = series,
+                        favorites = favorites,
+                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
                         onPlay = { request -> startPlayback(request, null) },
                         onOpenSeries = { summary -> openSeriesDetail(summary, null) },
                         onOpenGroup = { scope, group ->

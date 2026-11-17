@@ -322,16 +322,19 @@ class HomeAndFavoritesTest {
     }
 
     @Test
-    fun `favourites view splits the catalogues into channels movies and series`() {
+    fun `favourites view splits the starred items into channels movies and series`() {
+        favoritesStore.toggle("xt", FavoriteKind.CHANNEL, "xt_101")
+        favoritesStore.toggle("xt", FavoriteKind.MOVIE, "vod_501")
+        favoritesStore.toggle("xt", FavoriteKind.SERIES, "series_900")
         setLibrary()
         waitForText("Hem")
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
         waitForText("Favoriter")
 
-        // Kanaler is the opening category and lists every channel, group cards first.
-        compose.onNodeWithTag("favorites_group_live_Sport").assertExists()
+        // Kanaler opens first and holds only the starred channel, not the whole catalogue.
         compose.onNodeWithTag("favorites_item_live_xt_101").assertExists()
+        compose.onNodeWithTag("favorites_item_live_xt_102").assertDoesNotExist()
         compose.onNodeWithTag("favorites_item_vod_vod_501").assertDoesNotExist()
 
         compose.onNodeWithTag("favorites_item_live_xt_101").performTouchInput { click() }
@@ -370,7 +373,7 @@ class HomeAndFavoritesTest {
     }
 
     @Test
-    fun `the favourites view offers no star because everything is already listed`() {
+    fun `removing a favourite in its category persists`() {
         favoritesStore.toggle("xt", FavoriteKind.MOVIE, "vod_501")
         setLibrary()
         waitForText("Hem")
@@ -378,13 +381,10 @@ class HomeAndFavoritesTest {
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
         waitForText("Favoriter")
         compose.onNodeWithTag("favorites_filter_vod").performTouchInput { click() }
+        compose.onNodeWithTag("favorites_toggle_vod_vod_501").performTouchInput { click() }
 
-        compose.onNodeWithTag("favorites_item_vod_vod_501").assertExists()
-        compose.onNodeWithTag("favorites_toggle_vod_vod_501").assertDoesNotExist()
-        assertTrue(
-            "the stored favourite must be left untouched",
-            favoritesStore.isFavorite("xt", "vod:vod_501"),
-        )
+        waitForText("Inga favoriter i filmer")
+        assertTrue(favoritesStore.load("xt").isEmpty())
     }
 
     @Test
@@ -394,7 +394,7 @@ class HomeAndFavoritesTest {
 
         compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
 
-        waitForText("Inga kanaler i panelen")
+        waitForText("Inga favoriter i kanaler")
         compose.onNodeWithTag("favorites_open_live").assertExists()
     }
 
