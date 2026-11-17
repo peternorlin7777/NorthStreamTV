@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Write is needed for the rolling "latest" release that holds the fixed APK download URL.
+  contents: write
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -74,3 +75,33 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      # One release whose tag never changes, so Downloader on the TV can always use the same URL:
+      #   https://github.com/peternorlin7777/NorthStreamTV/releases/download/latest/northstream-tv.apk
+      # The asset is replaced in place on every green build on main; the tag itself is kept.
+      - name: Publish the fixed "latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: latest
+          ASSET: northstream-tv.apk
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk "release/$ASSET"
+          version="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
+          code="$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts)"
+          url="https://github.com/${REPO}/releases/download/${TAG}/${ASSET}"
+          notes="$(printf 'Senaste debug-APK:n. Filen byts ut vid varje grönt bygge pa main, sa lanken ar alltid aktuell.\n\n- Version: %s (versionCode %s)\n- Commit: %s\n\nFast nedladdningslank:\n%s\n\nLanken fungerar bara utan inloggning om repot ar publikt. Ar repot privat maste APK:n hamtas som artifact fran Actions i stallet.\n' "$version" "$code" "$COMMIT" "$url")"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "release/$ASSET" --clobber
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" "release/$ASSET" \
+              --target "$COMMIT" \
+              --title "NorthStream TV - senaste APK" \
+              --notes "$notes"
+          fi
+          echo "Publicerad: $url"
