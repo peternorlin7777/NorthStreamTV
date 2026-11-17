@@ -61,18 +61,21 @@ jobs:
 
       - name: Upload test reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: app/build/reports/tests
           if-no-files-found: ignore
           retention-days: 7
 
+      # Uploaded unzipped on purpose: with archive: false the browser gets app-debug.apk as a plain
+      # file instead of a zip that has to be unpacked first, which is what a phone needs.
+      # The file name becomes the artifact name, so there is no name input here.
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: northstream-tv-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          archive: false
           if-no-files-found: error
           retention-days: 30
 

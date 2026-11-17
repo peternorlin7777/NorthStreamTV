@@ -219,10 +219,8 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
 3. **Ladda ner APK:n**
    - Öppna den färdiga körningen (Actions → Build APK → senaste körningen).
    - Scrolla längst ner till **Artifacts**.
-   - Tryck på **northstream-tv-debug-apk** – en zip-fil laddas ner, t.ex.
-     `northstream-tv-debug-apk.zip`.
-   - Packa upp zip-filen i mobilens filhanterare (Files/Google Files, ZArchiver m.fl.).
-     Inuti ligger **`app-debug.apk`**.
+   - Tryck på **app-debug.apk**. Filen laddas ner direkt som en färdig APK – ingen zip och
+     inget att packa upp, varken på mobilen eller på datorn.
 4. **Flytta APK:n till TV:n** (välj en metod)
    - **Send files to TV** (finns både för Android-mobil och Android TV): installera på båda,
      skicka `app-debug.apk` från mobilen till TV:n och öppna den på TV:n.
@@ -253,8 +251,9 @@ du behöver inte skriva in uppgifterna igen. Tryck bara på APK:n på TV:n och v
   och accepterar licenser – fungerar utan Android Studio.
 - Kör **`./gradlew testDebugUnitTest`** (236 JVM-/Robolectric-tester) och
   **`./gradlew assembleDebug`**.
-- Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v4`**
-  som artifacten `northstream-tv-debug-apk`. Vid testfel laddas även testrapporten upp.
+- Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v7`** som
+  den **uppackade** artifacten `app-debug.apk` (`archive: false`), så att webbläsaren – även i
+  mobilen – laddar ner en färdig APK i stället för en zip. Vid testfel laddas testrapporten upp.
 - Publicerar APK:n som en **rullande release** med taggen `latest` (`northstream-tv.apk`). Filen
   ersätts på samma URL vid varje grönt bygge på `main`, så TV:ns Downloader-länk är konstant.
 - Signerar med den incheckade debug-nyckeln och skriver ut certifikatets SHA-256 i loggen, så att
