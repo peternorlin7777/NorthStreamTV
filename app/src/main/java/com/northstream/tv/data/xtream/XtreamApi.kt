@@ -17,8 +17,6 @@ import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 
 /**
  * Dedicated Xtream Codes API client.
@@ -37,13 +35,23 @@ class XtreamApi(
         return XtreamParser.parseAccount(body)
     }
 
-    suspend fun live(source: PlaylistSource): Playlist = coroutineScope {
-        val categoriesDeferred = async { call(source, "get_live_categories") }
-        val streamsDeferred = async { call(source, "get_live_streams") }
-
-        val categories = XtreamParser.parseCategories(categoriesDeferred.await(), StreamKind.LIVE)
-        val channels = XtreamParser.parseLiveStreams(streamsDeferred.await(), source, categories)
-        Playlist(sourceId = source.id, categories = categories, channels = channels)
+    /**
+     * Live channel list.
+     *
+     * The small category answer is fetched first and the channel list is then mapped straight
+     * from the response stream, for the same reason as [movies]: a large account publishes tens
+     * of thousands of channels, and holding the whole body plus a JSON tree at once is what runs
+     * a low-memory TV box out of memory.
+     */
+    suspend fun live(source: PlaylistSource): Playlist {
+        val categories = XtreamParser.parseCategories(
+            call(source, "get_live_categories"),
+            StreamKind.LIVE,
+        )
+        val channels = callStream(source, "get_live_streams") { input ->
+            XtreamParser.parseLiveStreams(input, source, categories)
+        }
+        return Playlist(sourceId = source.id, categories = categories, channels = channels)
     }
 
     /**
@@ -65,13 +73,19 @@ class XtreamApi(
         return Catalog(categories, movies)
     }
 
-    suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> = coroutineScope {
-        val categoriesDeferred = async { call(source, "get_series_categories") }
-        val seriesDeferred = async { call(source, "get_series") }
-
-        val categories = XtreamParser.parseCategories(categoriesDeferred.await(), StreamKind.SERIES)
-        val items = XtreamParser.parseSeries(seriesDeferred.await(), source, categories)
-        Catalog(categories, items)
+    /**
+     * Series catalogue. Parsed from the response stream like [movies] and [live], so only the
+     * finished list is kept in memory.
+     */
+    suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> {
+        val categories = XtreamParser.parseCategories(
+            call(source, "get_series_categories"),
+            StreamKind.SERIES,
+        )
+        val items = callStream(source, "get_series") { input ->
+            XtreamParser.parseSeries(input, source, categories)
+        }
+        return Catalog(categories, items)
     }
 
     suspend fun seriesDetail(

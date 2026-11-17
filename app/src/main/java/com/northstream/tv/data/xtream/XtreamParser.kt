@@ -100,29 +100,61 @@ object XtreamParser {
         val categoryNames = categories.associate { it.id to it.name }
 
         return items.mapIndexedNotNull { index, element ->
-            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
-            val streamId = dto.text("stream_id")?.trim().orEmpty()
-            if (streamId.isEmpty()) return@mapIndexedNotNull null
-
-            Channel(
-                id = "${source.id}_$streamId",
-                name = dto.text("name") ?: "Kanal ${index + 1}",
-                streamUrl = XtreamUrls.liveStreamUrl(
-                    host = source.url,
-                    username = source.username.orEmpty(),
-                    password = source.password.orEmpty(),
-                    streamId = streamId,
-                ),
-                groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
-                logoUrl = dto.text("stream_icon"),
-                epgChannelId = dto.text("epg_channel_id"),
-                kind = StreamKind.LIVE,
-                sourceId = source.id,
-                providerId = streamId,
-                // `num` is the provider's channel number; some panels send it as a string.
-                number = dto.int("num")?.takeIf { it > 0 },
-            )
+            (element as? JsonObject)?.let { dto -> channel(dto, index, source, categoryNames) }
         }
+    }
+
+    /**
+     * Maps `get_live_streams` straight from the HTTP response stream.
+     *
+     * A large account can publish tens of thousands of channels. Reading that answer into a
+     * `String` and then into a full [JsonElement] tree costs several times the payload in heap,
+     * and the peak is what a low-memory TV box cannot survive. Only the finished [Channel] list
+     * is retained here, exactly like [parseMovies].
+     */
+    fun parseLiveStreams(
+        input: InputStream,
+        source: PlaylistSource,
+        categories: List<Category>,
+    ): List<Channel> {
+        val categoryNames = categories.associate { it.id to it.name }
+        val channels = ArrayList<Channel>()
+        var index = 0
+
+        XtreamJson.objectSequence(input, "livekanaler").forEach { dto ->
+            channel(dto, index, source, categoryNames)?.let(channels::add)
+            index++
+        }
+        return channels
+    }
+
+    private fun channel(
+        dto: JsonObject,
+        index: Int,
+        source: PlaylistSource,
+        categoryNames: Map<String, String>,
+    ): Channel? {
+        val streamId = dto.text("stream_id")?.trim().orEmpty()
+        if (streamId.isEmpty()) return null
+
+        return Channel(
+            id = "${source.id}_$streamId",
+            name = dto.text("name") ?: "Kanal ${index + 1}",
+            streamUrl = XtreamUrls.liveStreamUrl(
+                host = source.url,
+                username = source.username.orEmpty(),
+                password = source.password.orEmpty(),
+                streamId = streamId,
+            ),
+            groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+            logoUrl = dto.text("stream_icon"),
+            epgChannelId = dto.text("epg_channel_id"),
+            kind = StreamKind.LIVE,
+            sourceId = source.id,
+            providerId = streamId,
+            // `num` is the provider's channel number; some panels send it as a string.
+            number = dto.int("num")?.takeIf { it > 0 },
+        )
     }
 
     // ----------------------------------------------------------------- movies
@@ -213,24 +245,53 @@ object XtreamParser {
         val categoryNames = categories.associate { it.id to it.name }
 
         return items.mapIndexedNotNull { index, element ->
-            val dto = element as? JsonObject ?: return@mapIndexedNotNull null
-            val seriesId = dto.text("series_id")?.trim().orEmpty()
-            if (seriesId.isEmpty()) return@mapIndexedNotNull null
-
-            SeriesSummary(
-                id = "series_$seriesId",
-                providerId = seriesId,
-                name = dto.text("name") ?: "Serie ${index + 1}",
-                groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
-                coverUrl = dto.text("cover"),
-                plot = dto.text("plot"),
-                rating = dto.text("rating"),
-                year = dto.text("releaseDate")?.take(4) ?: dto.text("release_date")?.take(4),
-                sourceId = source.id,
-                addedAtSeconds = dto.long("last_modified")?.takeIf { it > 0 }
-                    ?: dto.long("added")?.takeIf { it > 0 },
-            )
+            (element as? JsonObject)?.let { dto -> seriesSummary(dto, index, source, categoryNames) }
         }
+    }
+
+    /**
+     * Maps `get_series` straight from the HTTP response stream, for the same reason as
+     * [parseLiveStreams] and [parseMovies]: the series list of a large account is megabytes and
+     * the whole-body path holds both a String and a JSON tree before the first item is mapped.
+     */
+    fun parseSeries(
+        input: InputStream,
+        source: PlaylistSource,
+        categories: List<Category>,
+    ): List<SeriesSummary> {
+        val categoryNames = categories.associate { it.id to it.name }
+        val series = ArrayList<SeriesSummary>()
+        var index = 0
+
+        XtreamJson.objectSequence(input, "serier").forEach { dto ->
+            seriesSummary(dto, index, source, categoryNames)?.let(series::add)
+            index++
+        }
+        return series
+    }
+
+    private fun seriesSummary(
+        dto: JsonObject,
+        index: Int,
+        source: PlaylistSource,
+        categoryNames: Map<String, String>,
+    ): SeriesSummary? {
+        val seriesId = dto.text("series_id")?.trim().orEmpty()
+        if (seriesId.isEmpty()) return null
+
+        return SeriesSummary(
+            id = "series_$seriesId",
+            providerId = seriesId,
+            name = dto.text("name") ?: "Serie ${index + 1}",
+            groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+            coverUrl = dto.text("cover"),
+            plot = dto.text("plot"),
+            rating = dto.text("rating"),
+            year = dto.text("releaseDate")?.take(4) ?: dto.text("release_date")?.take(4),
+            sourceId = source.id,
+            addedAtSeconds = dto.long("last_modified")?.takeIf { it > 0 }
+                ?: dto.long("added")?.takeIf { it > 0 },
+        )
     }
 
     fun parseSeriesDetail(

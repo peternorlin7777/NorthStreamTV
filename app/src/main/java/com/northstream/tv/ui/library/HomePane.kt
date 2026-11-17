@@ -293,9 +293,34 @@ private fun buildHomeRows(
     favorites: Set<String>,
     continueWatching: List<ContinueWatchingEntry>,
 ): List<HomeRow> {
-    val channelsById = channels.associateBy { it.id }
-    val moviesById = movies.associateBy { it.id }
-    val seriesByProviderId = series.associateBy { it.providerId }
+    // Only the items a "Fortsätt titta" entry points at are indexed. Associating the whole
+    // catalog would keep three extra full-size hash maps alive for the whole session, which is
+    // exactly the retained memory a low-heap TV box cannot afford.
+    val resumeKeys = continueWatching.map { it.key }
+    val resumeLiveIds = resumeKeys
+        .filter { it.startsWith("live:") }
+        .mapTo(HashSet()) { it.substringAfter(':') }
+    val resumeMovieIds = resumeKeys
+        .filter { it.startsWith("vod:") }
+        .mapTo(HashSet()) { it.substringAfter(':') }
+    val resumeSeriesIds = continueWatching
+        .mapNotNull { it.seriesProviderId?.takeIf(String::isNotBlank) }
+        .toSet()
+    val channelsById = if (resumeLiveIds.isEmpty()) {
+        emptyMap()
+    } else {
+        channels.filter { it.id in resumeLiveIds }.associateBy { it.id }
+    }
+    val moviesById = if (resumeMovieIds.isEmpty()) {
+        emptyMap()
+    } else {
+        movies.filter { it.id in resumeMovieIds }.associateBy { it.id }
+    }
+    val seriesByProviderId = if (resumeSeriesIds.isEmpty()) {
+        emptyMap()
+    } else {
+        series.filter { it.providerId in resumeSeriesIds }.associateBy { it.providerId }
+    }
 
     val continueCards = continueWatching.mapNotNull { entry ->
         val prefix = entry.key.substringBefore(':', "")
