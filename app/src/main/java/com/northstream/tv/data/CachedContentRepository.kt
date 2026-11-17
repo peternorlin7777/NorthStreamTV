@@ -20,11 +20,14 @@ interface CatalogMaintenance {
 
     /** Makes the next load of every catalog go to the provider instead of the local copy. */
     suspend fun expire(source: PlaylistSource)
+
+    /** True when the stored copy would be downloaded again at the next load. */
+    suspend fun isStale(source: PlaylistSource): Boolean
 }
 
 /**
  * Keeps Live-TV, Filmer and Serier on disk and downloads them only when the stored copy is older
- * than [maxAgeMillis] (72 hours by default) or the viewer asks for a fresh copy.
+ * than the chosen interval (72 hours by default) or the viewer asks for a fresh copy.
  *
  * A failed download falls back to the stored catalog, so a provider that is briefly unreachable
  * never empties a section or loses the profile's favourites.
@@ -32,7 +35,7 @@ interface CatalogMaintenance {
 class CachedContentRepository(
     private val delegate: ContentRepository,
     private val cache: CatalogCache,
-    private val maxAgeMillis: Long = DEFAULT_MAX_AGE_MILLIS,
+    private val maxAgeMillis: () -> Long = { DEFAULT_MAX_AGE_MILLIS },
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ContentRepository, CatalogMaintenance {
 
@@ -93,6 +96,11 @@ class CachedContentRepository(
 
     override suspend fun expire(source: PlaylistSource) = cache.expire(source)
 
+    override suspend fun isStale(source: PlaylistSource): Boolean {
+        val last = cache.lastFetchedAt(source) ?: return true
+        return clock() - last >= maxAgeMillis()
+    }
+
     private suspend fun <T> catalog(
         source: PlaylistSource,
         section: CatalogSection,
@@ -101,7 +109,7 @@ class CachedContentRepository(
         fetch: suspend () -> Catalog<T>,
     ): Catalog<T> {
         val stored = cache.read(source, section, decode)
-        if (stored != null && clock() - stored.fetchedAtMillis < maxAgeMillis) return stored.catalog
+        if (stored != null && clock() - stored.fetchedAtMillis < maxAgeMillis()) return stored.catalog
 
         val fresh = try {
             fetch()
@@ -115,7 +123,7 @@ class CachedContentRepository(
     }
 
     companion object {
-        /** Catalogs older than this are downloaded again the next time the app starts. */
+        /** Fallback when no interval has been chosen: catalogs older than this are downloaded again. */
         const val DEFAULT_MAX_AGE_MILLIS: Long = 72L * 60L * 60L * 1000L
     }
 }

@@ -19,6 +19,7 @@ import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -200,6 +201,31 @@ class CachedContentRepositoryTest {
 
         assertEquals(1, second.movieCalls)
         assertEquals(2, refreshed.items.size)
+    }
+
+    @Test
+    fun `the chosen interval decides when the stored catalog is stale`() = runBlocking {
+        val first = delegate()
+        val everyDay = CachedContentRepository(
+            delegate = first,
+            cache = CatalogCache(root),
+            maxAgeMillis = { 24 * hour },
+            clock = { now },
+        )
+        everyDay.movies(source)
+        assertFalse("a fresh copy must not be stale", everyDay.isStale(source))
+
+        now += 25 * hour
+        assertTrue("older than the chosen 24 hours must be stale", everyDay.isStale(source))
+
+        val second = delegate()
+        CachedContentRepository(
+            delegate = second,
+            cache = CatalogCache(root),
+            maxAgeMillis = { 24 * hour },
+            clock = { now },
+        ).movies(source)
+        assertEquals(1, second.movieCalls)
     }
 
     @Test

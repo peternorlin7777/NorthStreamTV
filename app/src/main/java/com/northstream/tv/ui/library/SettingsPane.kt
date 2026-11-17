@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.ui.components.BannerTone
@@ -52,6 +53,8 @@ fun SettingsPane(
     onClearFavorites: () -> Unit,
     onClearContinueWatching: () -> Unit,
     continueWatchingCount: Int,
+    refreshIntervalHours: Int,
+    onRefreshIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -135,6 +138,29 @@ fun SettingsPane(
                     info.timezone?.let { InfoRow("Serverns tidszon", it) }
                 }
             }
+        }
+
+        Section("Kataloger") {
+            Text(
+                text = "Kanaler, filmer och serier sparas på enheten och hämtas automatiskt igen " +
+                    "först när de är äldre än det intervall du väljer. Knappen Hämta nu i rubriken " +
+                    "för Live-TV, Filmer och Serier hämtar dem direkt.",
+                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CatalogSettings.OPTIONS.forEach { hours ->
+                    TvButton(
+                        label = CatalogSettings.label(hours),
+                        onClick = { onRefreshIntervalChange(hours) },
+                        selected = hours == refreshIntervalHours,
+                        modifier = Modifier.testTag("btn_refresh_interval_$hours"),
+                    )
+                }
+            }
+            InfoRow(
+                "Förnyas automatiskt",
+                "efter ${CatalogSettings.label(refreshIntervalHours).lowercase()}",
+            )
         }
 
         Section("Favoriter") {

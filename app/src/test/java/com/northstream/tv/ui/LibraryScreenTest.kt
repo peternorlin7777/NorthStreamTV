@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -17,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.northstream.tv.data.CatalogMaintenance
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
+import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
@@ -183,6 +185,8 @@ class LibraryScreenTest {
         override suspend fun expire(source: PlaylistSource) {
             fetchedAt = null
         }
+
+        override suspend fun isStale(source: PlaylistSource): Boolean = fetchedAt == null
 
         override suspend fun series(source: PlaylistSource) = Catalog(
             listOf(Category("s1", "Drama", StreamKind.SERIES)),
@@ -365,6 +369,26 @@ class LibraryScreenTest {
         assertTrue(
             compose.onAllNodesWithText("synthetic-pass").fetchSemanticsNodes().isEmpty(),
         )
+    }
+
+    @Test
+    fun `the catalog refresh interval is chosen in settings`() {
+        setLibrary(repository())
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_settings").performTouchInput { click() }
+        waitForText("Kataloger")
+        compose.onNodeWithTag("btn_refresh_interval_168").assertExists()
+
+        compose.onNodeWithTag("btn_refresh_interval_24").performScrollTo()
+        compose.onNodeWithTag("btn_refresh_interval_24").performTouchInput { click() }
+
+        compose.runOnIdle {
+            val settings = CatalogSettings(ApplicationProvider.getApplicationContext())
+            assertEquals(24, settings.refreshIntervalHours)
+            assertEquals(24L * 60 * 60 * 1000, settings.refreshIntervalMillis)
+        }
+        compose.onNodeWithText("efter 24 timmar").assertExists()
     }
 
     @Test

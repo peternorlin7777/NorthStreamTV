@@ -120,12 +120,15 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Coil-cachen är begränsad till `min(heap/8, 24 MB)`. Guiden håller max 20 000 program och ett
   dygn, och cachas i 10 minuter per profil.
 
-### Kataloger sparas i 72 timmar
+### Kataloger sparas på enheten
 
 - Live-TV, filmer och serier hämtas **inte om vid varje start**. Katalogen ligger kvar som
   tabbseparerade rader (`filesDir/catalogs/<profil>`, `live` / `movies` / `series`) och läses
-  lokalt tills den är äldre än **72 timmar** – då hämtas den automatiskt igen nästa gång appen
-  startar.
+  lokalt tills den är äldre än det valda intervallet – då hämtas den automatiskt igen nästa gång
+  appen startar.
+- **Inställningar → Kataloger** väljer intervallet: **24 timmar**, **72 timmar** (standard) eller
+  **1 vecka**. Förkortar du intervallet så att den sparade kopian redan är för gammal hämtas den
+  direkt, utan att appen behöver startas om.
 - Rubriken i Live-TV, Filmer och Serier visar `hämtad 12 nov 09:14`, så katalogens ålder syns.
 - **Hämta nu** i samma rubrik hämtar alla tre katalogerna direkt, oavsett ålder. Knappen visar
   *Hämtar…* medan hämtningen pågår.
@@ -317,6 +320,7 @@ app/src/main/java/com/northstream/tv/
 │   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
 │   ├── local/FavoritesStore.kt      Typade favoriter per profil (live/vod/series)
 │   ├── local/CatalogCache.kt        Kanaler/filmer/serier som rader på disk
+│   ├── local/CatalogSettings.kt     Förnyelseintervall: 24 h / 72 h / 1 vecka
 │   ├── local/ContinueWatchingStore.kt  Positioner + avsnittsmetadata, utan URL:er
 │   └── http/HttpFetcher.kt          OkHttp med timeouts; strömmar stora svar
 └── ui/
@@ -363,7 +367,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **260 tester, 0 fel, 0 överhoppade** i 34 testklasser. Nytt/uppdaterat för 2.0:
+- **262 tester, 0 fel, 0 överhoppade** i 34 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -386,10 +390,12 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
   - `XtreamContentParserTest` 16 (filmmetadata år/genre/handling/speltid, kanalnummer,
     `providerId` för serier, oförändrad VOD/serie/EPG-parsning)
   - `M3uParserTest` 9 (inkl. `tvg-chno`/`channel-number`)
-  - `CachedContentRepositoryTest` 10 (sparad katalog används i 71 timmar, hämtas om efter 72,
-    *Hämta nu* går förbi cachen, trasig hämtning faller tillbaka på disken, tabbar/radbrytningar
-    i titlar överlever, annat konto används aldrig, tomt svar sparas inte)
-  - `LibraryScreenTest` 11, `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
+  - `CachedContentRepositoryTest` 11 (sparad katalog används i 71 timmar, hämtas om efter 72,
+    *Hämta nu* går förbi cachen, valt intervall styr färskheten, trasig hämtning faller tillbaka
+    på disken, tabbar/radbrytningar i titlar överlever, annat konto används aldrig, tomt svar
+    sparas inte)
+  - `LibraryScreenTest` 12 (bl.a. intervallvalet i Inställningar och *Hämta nu*),
+    `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
     `XtreamLoginDialogTest` 8, `FavoritesStoreTest` 7, `SourceStoreTest` 6,
     `PlaybackRequestsTest` 7, `RedactionTest` 4
   - `XtreamApiTest` 13, `XtreamGuideTest` 7, `XmltvParserTest` 11, `XtreamCatalogStreamingTest` 11,

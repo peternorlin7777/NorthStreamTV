@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
+import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.local.GroupScope
@@ -67,8 +68,14 @@ fun LibraryScreen(
     onProfileSaved: (PlaylistSource) -> Unit,
     onProfileDeleted: () -> Unit,
     playbackClosedToken: Int = 0,
+    catalogSettings: CatalogSettings? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    // Owned by AppContainer in the app; screens and tests that do not care get the same stored
+    // preference from the context.
+    val settings = catalogSettings ?: remember(context) { CatalogSettings(context) }
+
     val viewModel: LibraryViewModel = viewModel(
         key = "library_${source.id}",
         factory = remember(source.id, repository) { LibraryViewModelFactory(source, repository) },
@@ -102,6 +109,9 @@ fun LibraryScreen(
         mutableStateOf(continueWatchingStore.resumable(source.id))
     }
     var editingProfile by remember(source.id) { mutableStateOf(false) }
+    var refreshIntervalHours by remember(source.id) {
+        mutableStateOf(settings.refreshIntervalHours)
+    }
 
     // Catalog filters live here so opening a detail pane or a player does not reset them.
     var liveFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
@@ -117,7 +127,6 @@ fun LibraryScreen(
     var lastPlaybackKey by remember(source.id) { mutableStateOf<String?>(null) }
     var closedTokenSeen by remember(source.id) { mutableIntStateOf(playbackClosedToken) }
 
-    val context = LocalContext.current
     val versionName = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -456,6 +465,13 @@ fun LibraryScreen(
                             continueWatching = emptyList()
                         },
                         continueWatchingCount = continueWatching.size,
+                        refreshIntervalHours = refreshIntervalHours,
+                        onRefreshIntervalChange = { hours ->
+                            settings.refreshIntervalHours = hours
+                            refreshIntervalHours = hours
+                            // Shortening the interval can make today's copy stale at once.
+                            viewModel.refreshCatalogsIfStale()
+                        },
                     )
                     }
                 }

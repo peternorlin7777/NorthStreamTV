@@ -114,6 +114,7 @@ fun NorthStreamApp(container: AppContainer) {
                 onPlay = { session -> playback = session },
                 playbackClosedToken = playbackClosedToken,
                 onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
+                catalogSettings = container.catalogSettings,
                 onProfileSaved = { updated ->
                     sources = container.sourceStore.save(updated)
                     screen = Screen.Library(updated)

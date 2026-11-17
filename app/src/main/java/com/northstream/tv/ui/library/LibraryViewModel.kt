@@ -96,6 +96,17 @@ class LibraryViewModel(
         }
     }
 
+    /**
+     * Reloads the catalogs only when the stored copy no longer matches the chosen interval, which
+     * is what happens when the viewer shortens it in Inställningar.
+     */
+    fun refreshCatalogsIfStale() {
+        viewModelScope.launch {
+            _catalogFetchedAt.value = maintenance?.lastFetchedAt(source)
+            if (maintenance?.isStale(source) == true) refreshCatalogs()
+        }
+    }
+
     fun retryLive() = loadLive()
 
     fun retryMovies() = loadMovies()

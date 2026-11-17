@@ -8,6 +8,7 @@ import com.northstream.tv.data.RemotePlaylistRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.local.CatalogCache
+import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.CredentialCipher
 import com.northstream.tv.data.local.FavoritesStore
@@ -45,8 +46,14 @@ class AppContainer(
      */
     val catalogCache = CatalogCache(File(appContext.filesDir, "catalogs"))
 
-    private val cachedContentRepository =
-        CachedContentRepository(xtreamRepository, catalogCache)
+    /** How long a stored catalog may be used, chosen in Inställningar (24 h, 72 h or a week). */
+    val catalogSettings = CatalogSettings(appContext)
+
+    private val cachedContentRepository = CachedContentRepository(
+        delegate = xtreamRepository,
+        cache = catalogCache,
+        maxAgeMillis = { catalogSettings.refreshIntervalMillis },
+    )
 
     private val playlistRepository: PlaylistRepository = RemotePlaylistRepository(
         m3uRepository = M3uPlaylistRepository(
