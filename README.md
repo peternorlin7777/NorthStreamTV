@@ -68,6 +68,8 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 
 ### Hem, favoriter och gemensam sökning
 
+- Appen **öppnar alltid i Favoriter**: sparade kanaler, filmer, serier och hela grupper ligger
+  direkt vid start. **Hem**, Live-TV och katalogerna nås med samma rail som vanligt.
 - **Hem** visar bara rader som har data: *Fortsätt titta* (filmer **och** serieavsnitt),
   *Favoritkanaler*, *Favoritfilmer*, *Favoritserier*, *Nya filmer* och *Nya serier*. Nya-raderna
   bygger enbart på leverantörens `added`/`last_modified`, aldrig på påhittade datum.

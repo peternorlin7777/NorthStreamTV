@@ -82,7 +82,10 @@ fun LibraryScreen(
     val epg by viewModel.epg.collectAsStateWithLifecycle()
     val guideChannel by viewModel.guideChannel.collectAsStateWithLifecycle()
 
-    var section by remember(source.id) { mutableStateOf(LibrarySection.HOME) }
+    // The workspace opens on the favourites: that is where a viewer's saved channels, movies and
+    // series are, and it is a single D-pad step from the parts of the catalog they browse onwards
+    // from. Switching sections is a rail press, so the rest of the app is unchanged.
+    var section by remember(source.id) { mutableStateOf(LibrarySection.FAVORITES) }
     var favorites by remember(source.id) { mutableStateOf(favoritesStore.load(source.id)) }
     var continueWatching by remember(source.id) {
         mutableStateOf(continueWatchingStore.resumable(source.id))

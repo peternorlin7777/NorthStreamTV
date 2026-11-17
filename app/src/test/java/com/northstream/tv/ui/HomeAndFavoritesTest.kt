@@ -208,11 +208,26 @@ class HomeAndFavoritesTest {
         }
     }
 
+    /** The workspace opens on Favoriter, so the Home tests step over to Hem first. */
+    private fun openHome() {
+        waitForText("Hem")
+        compose.onNodeWithTag("rail_home").performTouchInput { click() }
+    }
+
     @Test
-    fun `home opens by default and shows a newest movies row only with added dates`() {
+    fun `the workspace opens on the favourites section`() {
         setLibrary()
 
-        waitForText("Hem")
+        waitForText("Inga favoriter ännu")
+        compose.onNodeWithTag("favorites_pane").assertExists()
+        assertTrue(compose.onAllNodesWithText("Nya filmer").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `home shows a newest movies row only with added dates`() {
+        setLibrary()
+        openHome()
+
         waitForText("Nya filmer")
         compose.onNodeWithTag("home_new_movies_item_vod_vod_502").assertExists()
         compose.onNodeWithTag("home_new_movies_item_vod_vod_501").assertExists()
@@ -225,8 +240,8 @@ class HomeAndFavoritesTest {
     fun `home hides the newest row when the provider sends no added dates`() {
         val withoutDates = movies.map { it.copy(addedAtSeconds = null) }
         setLibrary(FakeRepository(channels, withoutDates, emptyList()))
+        openHome()
 
-        waitForText("Hem")
         waitForText("Inget att visa ännu")
         assertTrue(compose.onAllNodesWithText("Nya filmer").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithText("Nya serier").fetchSemanticsNodes().isEmpty())
@@ -245,6 +260,7 @@ class HomeAndFavoritesTest {
             ),
         )
         setLibrary()
+        openHome()
 
         waitForText("Fortsätt titta")
         compose.onNodeWithTag("home_continue_item_vod_vod_501").performTouchInput { click() }
@@ -275,6 +291,7 @@ class HomeAndFavoritesTest {
             ),
         )
         setLibrary()
+        openHome()
 
         waitForText("Fortsätt titta")
         compose.onNodeWithTag("home_continue_item_series_ep_ep_1").performTouchInput { click() }
@@ -372,6 +389,7 @@ class HomeAndFavoritesTest {
     @Test
     fun `home without content shows the empty state instead of the header shortcut`() {
         setLibrary(FakeRepository())
+        openHome()
 
         waitForText("Inget att visa ännu")
         // Nothing to play, so the start shortcut must not be offered.
@@ -382,6 +400,7 @@ class HomeAndFavoritesTest {
     @Test
     fun `home row shortcut opens the matching section`() {
         setLibrary()
+        openHome()
         waitForText("Nya filmer")
 
         compose.onNodeWithTag("home_more_movies").performTouchInput { click() }
