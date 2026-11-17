@@ -180,16 +180,21 @@ båda svaren aldrig ligger i minnet samtidigt. Skyddet testas i `XtreamCatalogMe
 (12 000 filmer i 40 MB heap) och `XtreamCatalogStreamingTest`; de nya vyerna återanvänder samma
 parsning och påverkar den inte.
 
-## Fast nedladdningslänk för Downloader på TV:n
+## Fast nedladdningslänk (förberedd för Downloader)
 
-Varje grönt bygge på `main` lägger APK:n som en release med den fasta taggen `latest`. Filen byts
-ut på samma plats, så **länken ändras aldrig** och behöver bara skrivas in en gång i Downloader:
+**Repot är privat, så den här länken går inte att använda i Downloader i dag.** GitHub kräver
+inloggning för filer i ett privat repo, och Downloader kan inte logga in – länken svarar 404.
+Hämta därför APK:n som artifact från Actions enligt nästa avsnitt.
+
+Länken är ändå förberedd: varje grönt bygge på `main` lägger APK:n i en release med den fasta
+taggen `latest` och byter ut filen på samma plats, så adressen är konstant mellan versioner:
 
 ```
 https://github.com/peternorlin7777/NorthStreamTV/releases/download/latest/northstream-tv.apk
 ```
 
-Så hämtar du den på TV:n:
+Om repot någon gång blir publikt (*Settings → General → längst ner → Change visibility*) fungerar
+den direkt i Downloader utan att något mer behöver ändras:
 
 1. Installera **Downloader** (AFTVnews) på TV:n.
 2. Öppna Downloader → **Browser** (URL-fältet) och skriv in länken ovan – eller använd
@@ -199,12 +204,6 @@ Så hämtar du den på TV:n:
    den installeras ovanpå den tidigare versionen.
 
 Releasesidan i webbläsaren: `github.com/peternorlin7777/NorthStreamTV/releases/tag/latest`.
-
-> **Viktigt: repot är privat.** GitHub kräver inloggning för filer i ett privat repo, och
-> Downloader kan inte logga in – länken svarar då 404. Gör repot publikt (*Settings → General →
-> längst ner → Change visibility → Make public*) om länken ska fungera direkt i Downloader.
-> Alternativet med privat repo är att hämta artifacten från Actions och flytta filen till TV:n
-> (steg 3–4 nedan).
 
 ## Hämta APK-filen med bara en mobil
 
@@ -229,8 +228,8 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
      skicka `app-debug.apk` från mobilen till TV:n och öppna den på TV:n.
    - **USB-minne** om TV:n har USB-port: kopiera APK:n till minnet och öppna den med en
      filhanterare på TV:n.
-   - **Downloader (AFTVnews)** på TV:n kan hämta APK:n direkt via den fasta länken i avsnittet
-     **Fast nedladdningslänk för Downloader** ovan.
+   - **Downloader (AFTVnews)** på TV:n kan hämta APK:n via den fasta länken i avsnittet
+     **Fast nedladdningslänk** ovan – men bara om repot är publikt, vilket det inte är nu.
 5. **Tillåt installation** – första gången måste du godkänna "Installera okända appar" för den
    app du använder (Send files to TV / filhanteraren).
 6. **Starta NorthStream TV** från TV:ns apprad (bannern heter *NorthStream TV*). Öppna
