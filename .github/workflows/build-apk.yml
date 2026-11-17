@@ -53,9 +53,10 @@ jobs:
       # printed here changes and APKs no longer install over the previous version.
       - name: Verify the APK signature
         run: |
-          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -1)"
-          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E 'Signer #1 certificate (DN|SHA-256 digest)'
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          apksigner="$(find "$sdk/build-tools" -name apksigner -type f | sort | tail -n 1)"
+          echo "apksigner: $apksigner"
+          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload test reports on failure
         if: failure()
