@@ -13,4 +13,6 @@
 *.aab
 *.keystore
 *.jks
+# The shared debug signing key must be committed so that every build upgrades the installed app.
+!keystore/northstream-debug.jks
 /tools/__pycache__/

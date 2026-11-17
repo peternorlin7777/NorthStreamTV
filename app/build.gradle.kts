@@ -19,7 +19,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // One signing key for every build, committed on purpose: CI used to sign with a debug key that
+    // each runner generated fresh, so every APK had a different signature. Android then refuses the
+    // APK as an update and the app has to be uninstalled first, which throws away the login and the
+    // saved channel list. The key below is a debug key, not a release secret, and it is the same
+    // one the local machine uses (password "northstream", alias "northstream").
+    val sharedKeystore = rootProject.file("keystore/northstream-debug.jks")
+    signingConfigs {
+        if (sharedKeystore.exists()) {
+            create("shared") {
+                storeFile = sharedKeystore
+                storePassword = "northstream"
+                keyAlias = "northstream"
+                keyPassword = "northstream"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("shared")?.let { signingConfig = it }
+        }
         release {
             // Unsigned debug-only CI build; keep the release config simple for now.
             isMinifyEnabled = false

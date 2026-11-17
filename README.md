@@ -214,6 +214,10 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
 > APK:n är **debug-signerad** och avsedd för sideload/test. För Google Play krävs en egen
 > release-nyckel (manuellt steg, se nedan). Artifacts sparas i 30 dagar.
 
+Alla byggen signeras med samma nyckel (`keystore/northstream-debug.jks`, incheckad i repot), så en
+ny version **installeras ovanpå den gamla** – inloggning, favoriter och inställningar ligger kvar och
+du behöver inte skriva in uppgifterna igen. Tryck bara på APK:n på TV:n och välj **Uppdatera**.
+
 ## Automatiskt bygge (GitHub Actions)
 
 `.github/workflows/build-apk.yml`:
@@ -226,6 +230,8 @@ Bygget körs automatiskt vid varje push till `main` och kan även startas manuel
   **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v4`**
   som artifacten `northstream-tv-debug-apk`. Vid testfel laddas även testrapporten upp.
+- Signerar med den incheckade debug-nyckeln och skriver ut certifikatets SHA-256 i loggen, så att
+  en APK alltid kan installeras ovanpå den tidigare versionen.
 
 Projektet använder **Gradle Wrapper 8.7**, AGP 8.5.2, Kotlin 2.0.21, compileSdk/targetSdk 34,
 minSdk 24.
