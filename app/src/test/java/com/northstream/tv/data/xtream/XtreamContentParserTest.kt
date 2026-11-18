@@ -1,5 +1,6 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
@@ -53,8 +54,12 @@ class XtreamContentParserTest {
         assertEquals(listOf("m3u8", "ts"), account.allowedOutputFormats)
         assertEquals("Europe/Stockholm", account.timezone)
         assertEquals("http", account.serverProtocol)
-        assertTrue(account.summary.contains("Aktivt konto"))
-        assertTrue(account.summary.contains("1/2"))
+        assertTrue(account.summary.any { it.resId == R.string.account_active })
+        assertTrue(
+            account.summary.any {
+                it.resId == R.string.account_connections && it.args == listOf(1, 2)
+            },
+        )
     }
 
     @Test
@@ -64,8 +69,8 @@ class XtreamContentParserTest {
         assertFalse(account.isActive)
         assertTrue(account.isTrial)
         assertEquals(listOf("ts"), account.allowedOutputFormats)
-        assertTrue(account.summary.contains("inte aktivt"))
-        assertTrue(account.summary.contains("provperiod"))
+        assertTrue(account.summary.any { it.resId == R.string.account_inactive_status })
+        assertTrue(account.summary.any { it.resId == R.string.account_trial })
     }
 
     @Test
@@ -74,7 +79,7 @@ class XtreamContentParserTest {
             XtreamParser.parseAccount(fixture("xtream_account_disabled.json"))
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("Inloggningen misslyckades"))
+            assertEquals(R.string.error_login_failed, expected.userMessage.resId)
         }
     }
 
@@ -84,7 +89,7 @@ class XtreamContentParserTest {
             XtreamParser.parseAccount("""{"server_info":{"url":"panel.example"}}""")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("kontoinformation"))
+            assertEquals(R.string.error_no_account_info, expected.userMessage.resId)
         }
     }
 
@@ -215,8 +220,8 @@ class XtreamContentParserTest {
         assertEquals("mkv", secondEpisode.containerExtension)
         assertTrue(secondEpisode.streamUrl.endsWith("/7002.mkv"))
 
-        // Season 2 has no entry in `seasons`, so the name falls back to "Säsong 2".
-        assertEquals("Säsong 2", detail.seasons[1].name)
+        // Season 2 has no entry in `seasons`, so the provider's season number is used.
+        assertEquals("2", detail.seasons[1].name)
         assertEquals(1, detail.seasons[1].episodes.size)
     }
 
@@ -276,7 +281,7 @@ class XtreamContentParserTest {
             XtreamParser.parseAccount("<!DOCTYPE html><html><body>login</body></html>")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("webbsida"))
+            assertEquals(R.string.error_html_response, expected.userMessage.resId)
         }
     }
 
@@ -286,7 +291,7 @@ class XtreamContentParserTest {
             XtreamParser.parseMovies("""{"status":"error"}""", source, vodCategories)
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("oväntat svar"))
+            assertEquals(R.string.error_unexpected_payload, expected.userMessage.resId)
         }
     }
 

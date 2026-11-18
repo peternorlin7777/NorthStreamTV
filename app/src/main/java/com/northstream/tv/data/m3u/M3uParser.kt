@@ -49,7 +49,8 @@ object M3uParser {
                 line.startsWith("#") -> Unit // #EXTM3U, #EXTVLCOPT, #EXT-X-* etc.
 
                 else -> {
-                    val name = pendingName?.takeIf { it.isNotBlank() } ?: "Kanal ${index + 1}"
+                    // With no #EXTINF title, the position is the only neutral label available.
+                    val name = pendingName?.takeIf { it.isNotBlank() } ?: "${index + 1}"
                     val group = pendingGroup
                         ?: pendingAttributes["group-title"]?.takeIf { it.isNotBlank() }
                         ?: PlaylistDefaults.UNCATEGORIZED_GROUP

@@ -1,5 +1,8 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserFacingError
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.epg.GuideChannel
 import com.northstream.tv.data.epg.GuideRepository
 import com.northstream.tv.data.epg.GuideResult
@@ -43,24 +46,21 @@ class XtreamGuide(
         windowEndMillis: Long,
         force: Boolean,
     ): GuideResult {
-        if (channels.isEmpty()) return GuideResult.Empty("Profilen har inga livekanaler att visa i guiden.")
+        if (channels.isEmpty()) {
+            return GuideResult.Empty(UserMessage(R.string.guide_empty_no_channels))
+        }
 
         val channelIds = channels.mapNotNull { channel ->
             channel.epgChannelId?.trim()?.takeIf { it.isNotEmpty() }
         }.toSet()
         if (channelIds.isEmpty()) {
-            return GuideResult.Empty(
-                "Leverantören anger inget EPG-id (epg_channel_id) för kanalerna, så det finns ingen " +
-                    "programtablå att visa. Välj en kanal för att försöka hämta program ändå.",
-            )
+            return GuideResult.Empty(UserMessage(R.string.guide_empty_no_epg_ids))
         }
 
         val username = source.username?.trim().orEmpty()
         val password = source.password.orEmpty()
         if (username.isEmpty() || password.isEmpty()) {
-            return GuideResult.Failed(
-                "Användarnamn eller lösenord saknas i profilen. Redigera profilen och ange det igen.",
-            )
+            return GuideResult.Failed(UserMessage(R.string.guide_error_missing_credentials))
         }
 
         val cached = cache[source.id]
@@ -81,13 +81,13 @@ class XtreamGuide(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (timeout: SocketTimeoutException) {
-            return GuideResult.Failed("TV-guiden svarade inte i tid. Kontrollera nätverket och försök igen.")
+            return GuideResult.Failed(UserMessage(R.string.guide_error_timeout))
         } catch (unknownHost: UnknownHostException) {
-            return GuideResult.Failed("Kunde inte hitta servern för TV-guiden. Kontrollera serveradressen.")
+            return GuideResult.Failed(UserMessage(R.string.guide_error_unknown_host))
         } catch (error: java.io.IOException) {
-            return GuideResult.Failed(
-                "Kunde inte hämta TV-guiden från leverantören (${error.message ?: "nätverksfel"}).",
-            )
+            val reason = (error as? UserFacingError)?.userMessage
+                ?: UserMessage(R.string.error_network)
+            return GuideResult.Failed(UserMessage(R.string.guide_error_network, listOf(reason)))
         }
 
         val rows = channels.mapNotNull { channel ->
@@ -98,10 +98,7 @@ class XtreamGuide(
         }
 
         if (rows.isEmpty()) {
-            return GuideResult.Empty(
-                "Leverantören returnerade ingen programinformation för dina kanaler. " +
-                    "Panelen saknar troligen XMLTV-stöd (xmltv.php).",
-            )
+            return GuideResult.Empty(UserMessage(R.string.guide_empty_no_programmes))
         }
 
         val ready = GuideResult.Ready(

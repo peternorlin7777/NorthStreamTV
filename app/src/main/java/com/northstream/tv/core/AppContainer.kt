@@ -32,7 +32,6 @@ class AppContainer(
     private val appContext = context.applicationContext
 
     init {
-        AppText.init(appContext)
     }
 
     private val http = HttpFetcher()

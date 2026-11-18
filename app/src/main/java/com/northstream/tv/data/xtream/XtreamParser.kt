@@ -1,5 +1,8 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserFacingError
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Episode
@@ -28,8 +31,22 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
-/** Friendly error for anything Xtream-specific (bad credentials, unexpected payload). */
-class XtreamException(message: String, cause: Throwable? = null) : IOException(message, cause)
+/**
+ * Friendly error for anything Xtream-specific (bad credentials, unexpected payload).
+ *
+ * [userMessage] is localised only where it is shown; [message] stays a technical, English detail
+ * for logs and cause chains, so no viewer-facing sentence is baked into the data layer.
+ */
+class XtreamException(
+    override val userMessage: UserMessage,
+    cause: Throwable? = null,
+    detail: String? = null,
+) : IOException(detail ?: "Xtream request failed", cause), UserFacingError
+
+/** A saved profile is missing credentials, so no request can be built. */
+class MissingCredentialsException(
+    override val userMessage: UserMessage,
+) : IllegalArgumentException("Missing credentials"), UserFacingError
 
 /**
  * Pure JSON → domain mapping for every Xtream endpoint the app uses.
@@ -46,15 +63,13 @@ object XtreamParser {
     // ---------------------------------------------------------------- account
 
     fun parseAccount(body: String): XtreamAccount {
-        val root = XtreamJson.objectOf(body, "kontoinformation")
+        val root = XtreamJson.objectOf(body, R.string.data_account_info)
         val user = root.obj("user_info")
-            ?: throw XtreamException(
-                "Xtream-servern returnerade ingen kontoinformation. Kontrollera serveradressen.",
-            )
+            ?: throw XtreamException(UserMessage(R.string.error_no_account_info))
 
         val authenticated = user.bool("auth") ?: true
         if (!authenticated) {
-            throw XtreamException("Inloggningen misslyckades. Kontrollera användarnamn och lösenord.")
+            throw XtreamException(UserMessage(R.string.error_login_failed))
         }
 
         val status = user.text("status").orEmpty()
@@ -80,7 +95,7 @@ object XtreamParser {
     // ------------------------------------------------------------- categories
 
     fun parseCategories(body: String, kind: StreamKind = StreamKind.LIVE): List<Category> {
-        val items = XtreamJson.array(body, "kategorier")
+        val items = XtreamJson.array(body, R.string.data_categories)
         return items.mapIndexedNotNull { index, element ->
             val dto = element as? JsonObject ?: return@mapIndexedNotNull null
             val name = dto.text("category_name") ?: return@mapIndexedNotNull null
@@ -96,7 +111,7 @@ object XtreamParser {
         source: PlaylistSource,
         categories: List<Category>,
     ): List<Channel> {
-        val items = XtreamJson.array(body, "livekanaler")
+        val items = XtreamJson.array(body, R.string.data_live_channels)
         val categoryNames = categories.associate { it.id to it.name }
 
         return items.mapIndexedNotNull { index, element ->
@@ -121,7 +136,7 @@ object XtreamParser {
         val channels = ArrayList<Channel>()
         var index = 0
 
-        XtreamJson.objectSequence(input, "livekanaler").forEach { dto ->
+        XtreamJson.objectSequence(input, R.string.data_live_channels).forEach { dto ->
             channel(dto, index, source, categoryNames)?.let(channels::add)
             index++
         }
@@ -139,7 +154,8 @@ object XtreamParser {
 
         return Channel(
             id = "${source.id}_$streamId",
-            name = dto.text("name") ?: "Kanal ${index + 1}",
+            // A provider without a name still has an id; show that instead of inventing copy.
+            name = dto.text("name") ?: streamId,
             streamUrl = XtreamUrls.liveStreamUrl(
                 host = source.url,
                 username = source.username.orEmpty(),
@@ -164,7 +180,7 @@ object XtreamParser {
         source: PlaylistSource,
         categories: List<Category>,
     ): List<Movie> {
-        val items = XtreamJson.array(body, "filmer")
+        val items = XtreamJson.array(body, R.string.data_movies)
         val categoryNames = categories.associate { it.id to it.name }
         val movies = ArrayList<Movie>(items.size)
 
@@ -193,7 +209,7 @@ object XtreamParser {
         val movies = ArrayList<Movie>()
         var index = 0
 
-        XtreamJson.objectSequence(input, "filmer").forEach { dto ->
+        XtreamJson.objectSequence(input, R.string.data_movies).forEach { dto ->
             movie(dto, index, source, categoryNames)?.let(movies::add)
             index++
         }
@@ -212,7 +228,7 @@ object XtreamParser {
         val extension = normalizeExtension(dto.text("container_extension"), fallback = "mp4")
         return Movie(
             id = "vod_$streamId",
-            name = dto.text("name") ?: "Film ${index + 1}",
+            name = dto.text("name") ?: streamId,
             streamUrl = XtreamUrls.movieStreamUrl(
                 host = source.url,
                 username = source.username.orEmpty(),
@@ -241,7 +257,7 @@ object XtreamParser {
         source: PlaylistSource,
         categories: List<Category>,
     ): List<SeriesSummary> {
-        val items = XtreamJson.array(body, "serier")
+        val items = XtreamJson.array(body, R.string.data_series)
         val categoryNames = categories.associate { it.id to it.name }
 
         return items.mapIndexedNotNull { index, element ->
@@ -263,7 +279,7 @@ object XtreamParser {
         val series = ArrayList<SeriesSummary>()
         var index = 0
 
-        XtreamJson.objectSequence(input, "serier").forEach { dto ->
+        XtreamJson.objectSequence(input, R.string.data_series).forEach { dto ->
             seriesSummary(dto, index, source, categoryNames)?.let(series::add)
             index++
         }
@@ -282,7 +298,7 @@ object XtreamParser {
         return SeriesSummary(
             id = "series_$seriesId",
             providerId = seriesId,
-            name = dto.text("name") ?: "Serie ${index + 1}",
+            name = dto.text("name") ?: seriesId,
             groupTitle = categoryNames[dto.text("category_id")] ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
             coverUrl = dto.text("cover"),
             plot = dto.text("plot"),
@@ -300,7 +316,7 @@ object XtreamParser {
         seriesId: String,
         fallbackName: String = "",
     ): SeriesDetail {
-        val root = XtreamJson.objectOf(body, "serieinformation")
+        val root = XtreamJson.objectOf(body, R.string.data_series_info)
         val info = root.obj("info")
 
         // `episodes` is an object keyed by season number: {"1": [ ...episodes... ]}.
@@ -330,7 +346,7 @@ object XtreamParser {
 
                     Episode(
                         id = "${source.id}_${seasonNumber}_${streamId}",
-                        title = dto.text("title") ?: "Avsnitt $number",
+                        title = dto.text("title") ?: number.toString(),
                         season = seasonNumber,
                         number = number,
                         streamUrl = XtreamUrls.seriesStreamUrl(
@@ -349,7 +365,7 @@ object XtreamParser {
             if (episodes.isEmpty()) return@mapNotNull null
             Season(
                 number = seasonNumber,
-                name = seasonObject?.text("name") ?: "Säsong $seasonNumber",
+                name = seasonObject?.text("name") ?: seasonNumber.toString(),
                 episodes = episodes.sortedBy { it.number },
             )
         }
@@ -357,7 +373,7 @@ object XtreamParser {
         return SeriesDetail(
             id = "series_$seriesId",
             providerId = seriesId,
-            name = info?.text("name") ?: fallbackName.ifBlank { "Serie" },
+            name = info?.text("name") ?: fallbackName.ifBlank { seriesId },
             coverUrl = info?.text("cover"),
             plot = info?.text("plot"),
             rating = info?.text("rating"),
@@ -372,7 +388,7 @@ object XtreamParser {
 
     fun parseEpg(body: String, channelId: String): List<EpgEntry> {
         if (body.isBlank()) return emptyList()
-        val root = XtreamJson.objectOf(body, "programinformation")
+        val root = XtreamJson.objectOf(body, R.string.data_epg)
         val listings = root.array("epg_listings") ?: return emptyList()
 
         return listings.mapIndexedNotNull { index, element ->

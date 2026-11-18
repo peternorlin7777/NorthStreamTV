@@ -19,6 +19,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.northstream.tv.data.CatalogMaintenance
 import com.northstream.tv.data.ContentRepository
+import com.northstream.tv.data.http.HttpStatusException
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.local.ContinueWatchingStore
@@ -163,7 +164,7 @@ class LibraryScreenTest {
         override suspend fun live(source: PlaylistSource): Playlist {
             liveCalls++
             if (failFirstLiveCall && liveCalls == 1) {
-                throw IOException("Servern svarade HTTP 500")
+                throw HttpStatusException(500)
             }
             return Playlist(
                 sourceId = source.id,
@@ -468,7 +469,7 @@ class LibraryScreenTest {
         openLive()
 
         waitForText("Kunde inte hämta Live-TV")
-        compose.onNodeWithText("Servern svarade HTTP 500").assertExists()
+        compose.onNodeWithText("Servern svarade HTTP 500.").assertExists()
 
         compose.onNodeWithTag("btn_retry").performTouchInput { click() }
 

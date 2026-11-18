@@ -1,5 +1,6 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
@@ -55,9 +56,9 @@ class XtreamParserTest {
         assertEquals("http://panel.example:8080/live/user/pass/102.m3u8", news.streamUrl)
         assertNull(news.logoUrl)
 
-        // Blank names get a readable fallback, unknown categories fall back to "Okategoriserat".
+        // A blank name falls back to the provider's own stream id, never to invented copy.
         val unnamed = channels.first { it.id == "xt_103" }
-        assertEquals("Kanal 3", unnamed.name)
+        assertEquals("103", unnamed.name)
         assertEquals(PlaylistDefaults.UNCATEGORIZED_GROUP, unnamed.groupTitle)
         assertEquals(
             PlaylistDefaults.UNCATEGORIZED_GROUP,
@@ -80,7 +81,7 @@ class XtreamParserTest {
             XtreamParser.parseCategories("""{"user_info":{"auth":0,"status":"Disabled"}}""")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("Inloggningen misslyckades"))
+            assertEquals(R.string.error_login_failed, expected.userMessage.resId)
         }
     }
 
@@ -90,7 +91,7 @@ class XtreamParserTest {
             XtreamParser.parseCategories("""{"something":"else"}""")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("oväntat svar"))
+            assertEquals(R.string.error_unexpected_payload, expected.userMessage.resId)
         }
     }
 }

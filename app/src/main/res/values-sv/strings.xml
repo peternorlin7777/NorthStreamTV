@@ -398,6 +398,7 @@
     <string name="settings_about">Om</string>
     <string name="settings_app">App</string>
     <string name="settings_playback">Avspelning</string>
+    <string name="settings_playback_engine">Media3 / ExoPlayer (HLS, DASH, MP4, MKV)</string>
     <string name="settings_delete_title">Ta bort profilen?</string>
     <string name="settings_delete_body">”%1$s” och dess sparade uppgifter tas bort från enheten. Favoriter för profilen tas också bort.</string>
     <string name="settings_keystore_value">Android Keystore</string>
@@ -413,4 +414,65 @@
     <string name="interval_week">1 vecka</string>
     <string name="interval_hours">%1$d timmar</string>
     <string name="interval_renews">Förnyas automatiskt</string>
+
+    <!-- Fel och validering -->
+    <string name="error_fetch_action">Kunde inte hämta %1$s: %2$s</string>
+    <string name="error_http_status">Servern svarade HTTP %1$d.</string>
+    <string name="error_empty_response">Servern svarade utan innehåll.</string>
+    <string name="error_empty_response_for">Servern returnerade ett tomt svar för %1$s.</string>
+    <string name="error_network">nätverksfel</string>
+    <string name="error_timeout">Servern svarade inte i tid. Kontrollera nätverket.</string>
+    <string name="error_unknown_host">Kunde inte hitta servern. Kontrollera serveradressen och internetanslutningen.</string>
+    <string name="error_tls">Säker anslutning (TLS) misslyckades. Prova http:// om servern inte stöder https://.</string>
+    <string name="error_login_failed">Inloggningen misslyckades. Kontrollera användarnamn och lösenord.</string>
+    <string name="error_unexpected_payload">Xtream-servern returnerade ett oväntat svar för %1$s.</string>
+    <string name="error_parse_payload">Kunde inte tolka svaret från Xtream-servern för %1$s. Kontrollera serveradressen och försök igen.</string>
+    <string name="error_html_response">Servern svarade med en webbsida i stället för Xtream-data. Kontrollera att serveradressen pekar på en Xtream-server (player_api.php).</string>
+    <string name="error_no_account_info">Xtream-servern returnerade ingen kontoinformation. Kontrollera serveradressen.</string>
+    <string name="error_missing_username">Användarnamn saknas i profilen. Redigera profilen och ange det igen.</string>
+    <string name="error_missing_password">Lösenord saknas i profilen. Redigera profilen och ange lösenordet igen.</string>
+    <string name="error_missing_channel_id">Kanalen saknar id för programinformation.</string>
+    <string name="error_load_playlist">Kunde inte ladda spellistan.</string>
+    <string name="error_playlist_empty">Spellistan innehöll inga kanaler. Kontrollera URL:en.</string>
+    <string name="error_demo_playlist_unreadable">Den medföljande demolistan ”%1$s” kunde inte läsas. Installera om appen eller öppna en egen M3U-spellista.</string>
+
+    <string name="data_account_info">kontoinformation</string>
+    <string name="data_categories">kategorier</string>
+    <string name="data_live_channels">livekanaler</string>
+    <string name="data_movies">filmer</string>
+    <string name="data_series">serier</string>
+    <string name="data_series_info">serieinformation</string>
+    <string name="data_epg">programinformation</string>
+    <string name="data_tv_guide">TV-guiden</string>
+    <string name="data_xtream">Xtream-data</string>
+
+    <!-- TV-guiden (datalagret) -->
+    <string name="guide_unavailable_for_profile">TV-guiden är inte tillgänglig för den här profilen.</string>
+    <string name="guide_empty_no_channels">Profilen har inga livekanaler att visa i guiden.</string>
+    <string name="guide_empty_no_epg_ids">Leverantören anger inget EPG-id (epg_channel_id) för kanalerna, så det finns ingen programtablå att visa. Välj en kanal för att försöka hämta program ändå.</string>
+    <string name="guide_error_missing_credentials">Användarnamn eller lösenord saknas i profilen. Redigera profilen och ange det igen.</string>
+    <string name="guide_error_timeout">TV-guiden svarade inte i tid. Kontrollera nätverket och försök igen.</string>
+    <string name="guide_error_unknown_host">Kunde inte hitta servern för TV-guiden. Kontrollera serveradressen.</string>
+    <string name="guide_error_network">Kunde inte hämta TV-guiden från leverantören (%1$s).</string>
+    <string name="guide_empty_no_programmes">Leverantören returnerade ingen programinformation för dina kanaler. Panelen saknar troligen XMLTV-stöd (xmltv.php).</string>
+
+    <string name="account_active">Aktivt konto</string>
+    <string name="account_inactive">Kontot är inte aktivt</string>
+    <string name="account_inactive_status">Kontot är inte aktivt (%1$s)</string>
+    <string name="account_trial">provperiod</string>
+    <string name="account_connections">anslutningar %1$d/%2$d</string>
+    <string name="account_valid_until">giltigt till %1$s</string>
+    <string name="account_no_expiry">inget utgångsdatum angivet</string>
+
+    <string name="runtime_hours">%1$d tim</string>
+    <string name="runtime_minutes">%1$d min</string>
+    <string name="runtime_hours_minutes">%1$d tim %2$d min</string>
+    <string name="episode_label">S%1$d A%2$d</string>
+    <string name="playback_episode_subtitle">S%1$d · A%2$d · %3$s</string>
+
+    <!-- Inloggningsvalidering -->
+    <string name="validation_server_required">Ange serveradress, t.ex. http://panel.example:8080.</string>
+    <string name="validation_server_invalid">Ogiltig serveradress. Använd http:// eller https://, valfri port och ingen sökväg (t.ex. http://panel.example:8080).</string>
+    <string name="validation_username_required">Ange användarnamn.</string>
+    <string name="validation_password_required">Ange lösenord.</string>
 </resources>

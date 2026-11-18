@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.epg.GuideChannel
@@ -320,7 +322,7 @@ class GuideGridTest {
     fun `missing guide falls back to per-channel listings`() {
         setGuide(
             FakeRepository(
-                guide = GuideResult.Empty("Leverantören saknar XMLTV."),
+                guide = GuideResult.Empty(UserMessage(R.string.guide_empty_no_programmes)),
                 channels = gridChannels(),
             ),
         )
@@ -333,13 +335,13 @@ class GuideGridTest {
     fun `failed guide shows an error with retry`() {
         setGuide(
             FakeRepository(
-                guide = GuideResult.Failed("Kunde inte hämta TV-guiden från leverantören."),
+                guide = GuideResult.Failed(UserMessage(R.string.guide_error_timeout)),
                 channels = gridChannels(),
             ),
         )
 
         waitForText("Kunde inte hämta TV-guiden", substring = true)
-        compose.onNodeWithText("Kunde inte hämta TV-guiden från leverantören.").assertExists()
+        compose.onNodeWithText("TV-guiden svarade inte i tid. Kontrollera nätverket och försök igen.").assertExists()
         compose.onNodeWithTag("btn_guide_retry").assertExists()
         // The header must report the failure too, not keep saying that it is still loading.
         compose.onNodeWithText("Programtablån kunde inte hämtas").assertExists()

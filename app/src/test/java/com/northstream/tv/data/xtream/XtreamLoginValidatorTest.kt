@@ -1,5 +1,6 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
 import com.northstream.tv.data.model.SourceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,7 +48,10 @@ class XtreamLoginValidatorTest {
 
         assertFalse(validation.isValid)
         assertNull(validation.normalizedServer)
-        assertTrue(validation.errors.getValue(XtreamLoginField.SERVER).contains("serveradress"))
+        assertEquals(
+            R.string.validation_server_required,
+            validation.errors.getValue(XtreamLoginField.SERVER).resId,
+        )
     }
 
     @Test
@@ -55,7 +59,10 @@ class XtreamLoginValidatorTest {
         val validation = XtreamLoginValidator.validate(draft(server = "ftp://panel.example"))
 
         assertFalse(validation.isValid)
-        assertTrue(validation.errors.getValue(XtreamLoginField.SERVER).contains("Ogiltig"))
+        assertEquals(
+            R.string.validation_server_invalid,
+            validation.errors.getValue(XtreamLoginField.SERVER).resId,
+        )
     }
 
     @Test
@@ -65,7 +72,10 @@ class XtreamLoginValidatorTest {
         )
 
         assertFalse(validation.isValid)
-        assertTrue(validation.errors.getValue(XtreamLoginField.SERVER).contains("Ogiltig"))
+        assertEquals(
+            R.string.validation_server_invalid,
+            validation.errors.getValue(XtreamLoginField.SERVER).resId,
+        )
     }
 
     @Test
@@ -85,8 +95,14 @@ class XtreamLoginValidatorTest {
         )
 
         assertFalse(validation.isValid)
-        assertEquals("Ange användarnamn.", validation.errors.getValue(XtreamLoginField.USERNAME))
-        assertEquals("Ange lösenord.", validation.errors.getValue(XtreamLoginField.PASSWORD))
+        assertEquals(
+            R.string.validation_username_required,
+            validation.errors.getValue(XtreamLoginField.USERNAME).resId,
+        )
+        assertEquals(
+            R.string.validation_password_required,
+            validation.errors.getValue(XtreamLoginField.PASSWORD).resId,
+        )
     }
 
     @Test

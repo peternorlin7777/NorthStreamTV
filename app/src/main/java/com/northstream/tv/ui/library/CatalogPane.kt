@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.R
+import com.northstream.tv.core.text
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.ContentSort
@@ -256,7 +257,7 @@ fun <T> CatalogPane(
 
             is Loadable.Failed -> ErrorPane(
                 title = stringResource(R.string.catalog_error, title),
-                message = state.message,
+                message = state.message.text(),
                 hint = stringResource(R.string.catalog_error_hint),
                 onRetry = onRetry,
                 retryFocus = retryFocus,

@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.northstream.tv.core.AppContainer
 import com.northstream.tv.data.DemoPlaylist
 import com.northstream.tv.data.PlaylistRepository
+import com.northstream.tv.data.http.HttpStatusException
 import com.northstream.tv.data.model.Playlist
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.browse.BrowseScreen
@@ -120,7 +121,7 @@ class NavigationInteractionTest {
     fun `browse screen shows a clear error and a retry button when loading fails`() {
         val failingRepository = object : PlaylistRepository {
             override suspend fun loadPlaylist(source: PlaylistSource): Playlist =
-                throw IOException("Servern svarade HTTP 500")
+                throw HttpStatusException(500)
         }
 
         compose.setContent {
@@ -139,7 +140,7 @@ class NavigationInteractionTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        compose.onNodeWithText("Servern svarade HTTP 500").assertExists()
+        compose.onNodeWithText("Servern svarade HTTP 500.").assertExists()
         compose.onNodeWithText("Kontrollera nätverket och källans adress.", substring = true)
             .assertExists()
         compose.onNodeWithTag("btn_retry").assertExists()

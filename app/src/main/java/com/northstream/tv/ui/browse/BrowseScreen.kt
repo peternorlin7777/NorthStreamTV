@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import com.northstream.tv.R
+import com.northstream.tv.core.text
 import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Channel
@@ -161,7 +162,7 @@ fun BrowseScreen(
                 Modifier.weight(1f),
             )
             is BrowseUiState.Error -> ErrorMessage(
-                message = current.message,
+                message = current.message.text(),
                 onRetry = viewModel::retry,
                 onBack = onBack,
                 retryFocus = retryFocus,

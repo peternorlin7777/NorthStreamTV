@@ -1,5 +1,8 @@
 package com.northstream.tv.data.xtream
 
+import androidx.annotation.StringRes
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import java.io.BufferedInputStream
 import java.io.InputStream
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -54,17 +57,17 @@ internal object XtreamJson {
         explicitNulls = false
     }
 
-    fun array(body: String, what: String): JsonArray {
+    fun array(body: String, @StringRes whatRes: Int): JsonArray {
         if (body.isBlank()) return JsonArray(emptyList())
-        return when (val root = parse(body, what)) {
+        return when (val root = parse(body, whatRes)) {
             is JsonArray -> root
             is JsonObject -> {
                 if (root.obj("user_info")?.int("auth") == 0) {
-                    throw XtreamException("Inloggningen misslyckades. Kontrollera användarnamn och lösenord.")
+                    throw XtreamException(UserMessage(R.string.error_login_failed))
                 }
-                throw XtreamException("Xtream-servern returnerade ett oväntat svar för $what.")
+                throw unexpected(whatRes)
             }
-            else -> throw XtreamException("Xtream-servern returnerade ett oväntat svar för $what.")
+            else -> throw unexpected(whatRes)
         }
     }
 
@@ -77,7 +80,7 @@ internal object XtreamJson {
      * the caller and must stay open while the sequence is consumed.
      */
     @OptIn(ExperimentalSerializationApi::class)
-    fun objectSequence(input: InputStream, what: String): Sequence<JsonObject> = sequence {
+    fun objectSequence(input: InputStream, @StringRes whatRes: Int): Sequence<JsonObject> = sequence {
         // Always wrap: the peek below marks and resets, which needs a buffer we control.
         val stream = BufferedInputStream(input, STREAM_BUFFER_BYTES)
         skipByteOrderMark(stream)
@@ -96,58 +99,58 @@ internal object XtreamJson {
                         if (element is JsonObject) yield(element)
                     }
                 } catch (error: SerializationException) {
-                    throw parseFailure(what, error)
+                    throw parseFailure(whatRes, error)
                 } catch (error: IllegalArgumentException) {
-                    throw parseFailure(what, error)
+                    throw parseFailure(whatRes, error)
                 }
             }
             // Xtream reports a rejected login and other problems as a single object.
-            else -> rejectNonArray(stream, what)
+            else -> rejectNonArray(stream, whatRes)
         }
     }
 
-    fun objectOf(body: String, what: String): JsonObject {
+    fun objectOf(body: String, @StringRes whatRes: Int): JsonObject {
         if (body.isBlank()) {
-            throw XtreamException("Servern returnerade ett tomt svar för $what.")
+            throw XtreamException(UserMessage(R.string.error_empty_response_for, listOf(UserMessage(whatRes))))
         }
-        val root = parse(body, what)
-        return root as? JsonObject
-            ?: throw XtreamException("Xtream-servern returnerade ett oväntat svar för $what.")
+        val root = parse(body, whatRes)
+        return root as? JsonObject ?: throw unexpected(whatRes)
     }
 
-    private fun parse(body: String, what: String): JsonElement {
+    private fun parse(body: String, @StringRes whatRes: Int): JsonElement {
         val trimmed = body.trim().removePrefix("\uFEFF")
         if (trimmed.isEmpty()) return JsonObject(emptyMap())
         if (trimmed.startsWith("<")) throw htmlResponse()
         return try {
             json.parseToJsonElement(trimmed)
         } catch (error: SerializationException) {
-            throw parseFailure(what, error)
+            throw parseFailure(whatRes, error)
         } catch (error: IllegalArgumentException) {
-            throw parseFailure(what, error)
+            throw parseFailure(whatRes, error)
         }
     }
 
-    private fun parseFailure(what: String, error: Throwable) = XtreamException(
-        "Kunde inte tolka svaret från Xtream-servern för $what. " +
-            (error.message ?: "Ogiltig JSON."),
+    private fun parseFailure(@StringRes whatRes: Int, error: Throwable) = XtreamException(
+        UserMessage(R.string.error_parse_payload, listOf(UserMessage(whatRes))),
         error,
+        detail = "Xtream parse failure: ${error.message}",
     )
 
-    private fun htmlResponse() = XtreamException(
-        "Servern svarade med en webbsida i stället för Xtream-data. " +
-            "Kontrollera att serveradressen pekar på en Xtream-server (player_api.php).",
+    private fun unexpected(@StringRes whatRes: Int) = XtreamException(
+        UserMessage(R.string.error_unexpected_payload, listOf(UserMessage(whatRes))),
     )
+
+    private fun htmlResponse() = XtreamException(UserMessage(R.string.error_html_response))
 
     /**
      * Reads the beginning of a non-array answer and hands it to [array] so the caller gets the
      * same precise error it would get for a complete body (login rejected, unexpected object,
      * invalid JSON).
      */
-    private fun rejectNonArray(stream: BufferedInputStream, what: String): Nothing {
+    private fun rejectNonArray(stream: BufferedInputStream, @StringRes whatRes: Int): Nothing {
         val body = readLimited(stream, MAX_INLINE_BODY_BYTES)
-        array(body, what) // Always throws for a body that does not start with '['.
-        throw XtreamException("Xtream-servern returnerade ett oväntat svar för $what.")
+        array(body, whatRes) // Always throws for a body that does not start with '['.
+        throw unexpected(whatRes)
     }
 
     private fun readLimited(stream: InputStream, maxBytes: Int): String {

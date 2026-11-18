@@ -1,5 +1,6 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
@@ -195,11 +196,10 @@ class XtreamApiTest {
             api().live(source())
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            val message = expected.message.orEmpty()
-            assertTrue(message.contains("Kunde inte hämta livekanaler"))
-            assertTrue(message.contains("503"))
-            assertFalse(message.contains("synthetic-pass"))
-            assertFalse(message.contains("testuser"))
+            assertEquals(R.string.error_http_status, expected.userMessage.resId)
+            assertEquals(listOf(503), expected.userMessage.args)
+            assertFalse(expected.message.orEmpty().contains("synthetic-pass"))
+            assertFalse(expected.message.orEmpty().contains("testuser"))
         }
     }
 
@@ -215,7 +215,7 @@ class XtreamApiTest {
             api().accountInfo(source())
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("webbsida"))
+            assertEquals(R.string.error_html_response, expected.userMessage.resId)
         }
     }
 
@@ -231,7 +231,7 @@ class XtreamApiTest {
             api().live(source())
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("tolka"))
+            assertEquals(R.string.error_parse_payload, expected.userMessage.resId)
         }
     }
 
@@ -251,8 +251,7 @@ class XtreamApiTest {
             api(client).accountInfo(source())
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            val message = expected.message.orEmpty()
-            assertTrue("unexpected message: $message", message.contains("tid"))
+            assertEquals(R.string.error_timeout, expected.userMessage.resId)
         }
     }
 
@@ -279,8 +278,8 @@ class XtreamApiTest {
         try {
             api().accountInfo(noPassword)
             fail("Expected IllegalArgumentException")
-        } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("Lösenord saknas"))
+        } catch (expected: MissingCredentialsException) {
+            assertEquals(R.string.error_missing_password, expected.userMessage.resId)
         }
         assertEquals(0, server.requestCount)
     }

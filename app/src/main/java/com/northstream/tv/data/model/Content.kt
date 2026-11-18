@@ -1,5 +1,8 @@
 package com.northstream.tv.data.model
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
+
 /** A category list plus the items that belong to it. Used by every Xtream section. */
 data class Catalog<T>(
     val categories: List<Category>,
@@ -104,16 +107,30 @@ data class XtreamAccount(
     val timezone: String? = null,
     val serverNowMillis: Long? = null,
 ) {
-    /** Short, human readable status line used in Settings and the login form. */
-    val summary: String
+    /**
+     * Short status line used in Settings and the login form, as localisable parts.
+     *
+     * The UI joins the parts with a separator, so an English device reads an English summary and
+     * a Swedish device a Swedish one.
+     */
+    val summary: List<UserMessage>
         get() = buildList {
-            add(if (isActive) "Aktivt konto" else "Kontot är inte aktivt${if (status.isBlank()) "" else " ($status)"}")
-            if (isTrial) add("provperiod")
+            add(
+                when {
+                    isActive -> UserMessage(R.string.account_active)
+                    status.isBlank() -> UserMessage(R.string.account_inactive)
+                    else -> UserMessage(R.string.account_inactive_status, listOf(status))
+                },
+            )
+            if (isTrial) add(UserMessage(R.string.account_trial))
             maxConnections?.let { max ->
-                add("anslutningar ${activeConnections ?: 0}/$max")
+                add(UserMessage(R.string.account_connections, listOf(activeConnections ?: 0, max)))
             }
-            add(if (expiresAtMillis != null) "giltigt till ${formatEpoch(expiresAtMillis)}" else "ingen utgångsdatum angiven")
-        }.joinToString(" · ")
+            add(
+                expiresAtMillis?.let { UserMessage(R.string.account_valid_until, listOf(formatEpoch(it))) }
+                    ?: UserMessage(R.string.account_no_expiry),
+            )
+        }
 }
 
 private fun formatEpoch(millis: Long): String =

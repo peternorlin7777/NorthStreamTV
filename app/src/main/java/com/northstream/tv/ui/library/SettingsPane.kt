@@ -31,6 +31,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.northstream.tv.R
+import com.northstream.tv.core.text
+import com.northstream.tv.ui.components.accountSummary
 import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
@@ -110,7 +112,7 @@ fun SettingsPane(
 
                 is Loadable.Failed -> {
                     StatusBanner(
-                        message = account.message,
+                        message = account.message.text(),
                         tone = BannerTone.ERROR,
                         modifier = Modifier.testTag("account_error"),
                     )
@@ -124,7 +126,7 @@ fun SettingsPane(
                 is Loadable.Ready -> {
                     val info = account.value
                     StatusBanner(
-                        message = info.summary,
+                        message = accountSummary(info),
                         tone = if (info.isActive) BannerTone.SUCCESS else BannerTone.WARNING,
                         modifier = Modifier.testTag("account_status"),
                     )
@@ -243,7 +245,7 @@ fun SettingsPane(
             )
             InfoRow(
                 stringResource(R.string.settings_playback),
-                "Media3 / ExoPlayer (HLS, DASH, MP4, MKV)",
+                stringResource(R.string.settings_playback_engine),
             )
         }
     }

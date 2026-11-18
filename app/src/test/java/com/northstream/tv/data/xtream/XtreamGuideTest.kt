@@ -1,5 +1,6 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.Channel
@@ -134,7 +135,7 @@ class XtreamGuideTest {
 
         val empty = guide(channels = listOf(channel("101", "sport1.se"))) as GuideResult.Empty
 
-        assertTrue(empty.message.contains("XMLTV"))
+        assertEquals(R.string.guide_empty_no_programmes, empty.message.resId)
     }
 
     @Test
@@ -164,6 +165,6 @@ class XtreamGuideTest {
             channels = listOf(channel("101", "sport1.se")),
         ) as GuideResult.Failed
 
-        assertTrue(failed.message.contains("lösenord", ignoreCase = true))
+        assertEquals(R.string.guide_error_missing_credentials, failed.message.resId)
     }
 }

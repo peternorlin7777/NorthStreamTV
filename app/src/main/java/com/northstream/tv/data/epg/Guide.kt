@@ -1,5 +1,6 @@
 package com.northstream.tv.data.epg
 
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.model.Channel
 
 /**
@@ -95,9 +96,9 @@ sealed interface GuideResult {
     ) : GuideResult
 
     /** The provider answered but has no usable programme data. Never filled with made-up rows. */
-    data class Empty(val message: String) : GuideResult
+    data class Empty(val message: UserMessage) : GuideResult
 
-    data class Failed(val message: String) : GuideResult
+    data class Failed(val message: UserMessage) : GuideResult
 }
 
 /**

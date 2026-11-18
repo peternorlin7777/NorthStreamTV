@@ -49,7 +49,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.northstream.tv.R
-import com.northstream.tv.core.AppText
+import com.northstream.tv.core.UserMessage
+import com.northstream.tv.core.text
+import com.northstream.tv.core.userMessageOrNull
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.model.Episode
@@ -210,7 +212,7 @@ fun SeriesDetailPane(
 
             is Loadable.Failed -> ErrorPane(
                 title = stringResource(R.string.series_error),
-                message = current.message,
+                message = current.message.text(),
                 hint = stringResource(R.string.series_error_hint),
                 onRetry = viewModel::retry,
                 modifier = Modifier.weight(1f),
@@ -563,8 +565,7 @@ class SeriesDetailViewModel(
                 throw cancelled
             } catch (error: Exception) {
                 Loadable.Failed(
-                    error.message?.takeIf { it.isNotBlank() }
-                        ?: AppText.get(R.string.error_unexpected),
+                    error.userMessageOrNull() ?: UserMessage(R.string.error_unexpected),
                 )
             }
         }

@@ -186,8 +186,13 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Gränssnittet finns på **engelska** (standard, `app/src/main/res/values/strings.xml`) och
   **svenska** (`app/src/main/res/values-sv/strings.xml`). Alla skärmtexter hämtas med
   `stringResource`, så ett nytt språk är en ny `values-<språk>`-mapp.
-- Enheter med annat språk än svenska får engelska. Nätverks- och valideringsfel som skapas i
-  datalagret är fortfarande svenska och flyttas till resurser i nästa steg.
+- Enheter med annat språk än svenska får engelska. Det gäller även **fel och validering**:
+  datalagret kastar typade fel (`UserMessage` med strängresurs och argument) i stället för
+  färdiga meningar, och texten löses först där den visas – i Compose med `stringResource`.
+  Nätverksfel, HTTP-status, Xtream-svar, TV-guidefel och inloggningsvalidering följer därför
+  enhetens språk. Även speltid, avsnittsetiketter och kontosammanfattningen är resurser.
+- Texter som bara är utvecklardiagnostik (loggrader och tekniska undantagsmeddelanden) är
+  fortfarande engelska och visas aldrig för användaren.
 
 ### Övrigt
 
@@ -317,7 +322,7 @@ du behöver inte skriva in uppgifterna igen. Tryck bara på APK:n på TV:n och v
 - Sätter upp **JDK 17 (Temurin)** med Gradle-cache.
 - Installerar **Android SDK** (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`)
   och accepterar licenser – fungerar utan Android Studio.
-- Kör **`./gradlew testDebugUnitTest`** (278 JVM-/Robolectric-tester) och
+- Kör **`./gradlew testDebugUnitTest`** (283 JVM-/Robolectric-tester) och
   **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v7`** som
   den **uppackade** artifacten `app-debug.apk` (`archive: false`), så att webbläsaren – även i
@@ -410,7 +415,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **278 tester, 0 fel, 0 överhoppade** i 35 testklasser. Nytt/uppdaterat för 2.0:
+- **283 tester, 0 fel, 0 överhoppade** i 36 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -425,7 +430,10 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
   - `GuideGridTest` 8 (rutnät, PÅGÅR, programdetaljer + spela kanal, favoritfilter, uppdatering,
     **24-timmarsfönster och bläddring utan nytt anrop**, fallback, fel)
   - `GuideWindowTest` 6 (dygnsfönster, förskjutning, mini-EPG nu/nästa, tom data)
-  - `MediaMetaTest` 6 (speltid i tre format, betyg, avsnittsetiketter, aldrig påhittat)
+  - `MediaMetaTest` 7 (speltid i tre format, betyg, avsnittsetiketter på svenska och engelska,
+    aldrig påhittat)
+  - `LocalizedErrorsTest` 4 (datalagrets HTTP-fel och inloggningsvalidering blir engelska under
+    standardspråket och svenska under `sv`)
   - `HomeAndFavoritesTest` 14 (Hem-rader, fortsätt titta för film **och serieavsnitt**,
     Favoriter i tre kategorier med direktuppspelning, D-pad)
   - `ContinueWatchingStoreTest` 10 (position, avsnittsmetadata över omstart, äldre poster,

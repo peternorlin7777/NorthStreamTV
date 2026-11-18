@@ -37,6 +37,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
+import com.northstream.tv.core.text
+import com.northstream.tv.core.userMessageOrNull
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
@@ -47,6 +50,7 @@ import com.northstream.tv.ui.components.BannerTone
 import com.northstream.tv.ui.components.StatusBanner
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
+import com.northstream.tv.ui.components.accountSummary
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
@@ -76,14 +80,13 @@ fun XtreamLoginDialog(
     var password by remember(profileKey) { mutableStateOf(existing?.password.orEmpty()) }
     var showPassword by remember { mutableStateOf(false) }
 
-    var errors by remember { mutableStateOf<Map<XtreamLoginField, String>>(emptyMap()) }
+    var errors by remember { mutableStateOf<Map<XtreamLoginField, UserMessage>>(emptyMap()) }
     var connecting by remember { mutableStateOf(false) }
     var account by remember { mutableStateOf<XtreamAccount?>(null) }
-    var connectError by remember { mutableStateOf<String?>(null) }
-    var saveError by remember { mutableStateOf<String?>(null) }
+    var connectError by remember { mutableStateOf<UserMessage?>(null) }
+    var saveError by remember { mutableStateOf<UserMessage?>(null) }
 
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
     val firstFieldFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -217,7 +220,7 @@ fun XtreamLoginDialog(
                             modifier = Modifier.testTag("login_status"),
                         )
                         account != null -> StatusBanner(
-                            message = stringResource(R.string.login_connected, account!!.summary) +
+                            message = stringResource(R.string.login_connected, accountSummary(account!!)) +
                                 if (account!!.allowedOutputFormats.isEmpty()) {
                                     ""
                                 } else {
@@ -230,12 +233,12 @@ fun XtreamLoginDialog(
                             modifier = Modifier.testTag("login_status"),
                         )
                         connectError != null -> StatusBanner(
-                            message = connectError!!,
+                            message = connectError!!.text(),
                             tone = BannerTone.ERROR,
                             modifier = Modifier.testTag("login_status"),
                         )
                         saveError != null -> StatusBanner(
-                            message = saveError!!,
+                            message = saveError!!.text(),
                             tone = BannerTone.ERROR,
                             modifier = Modifier.testTag("login_status"),
                         )
@@ -260,9 +263,12 @@ fun XtreamLoginDialog(
                             saveError = null
                             val source = validatedSource() ?: return@TvButton
                             runCatching { onSave(source) }.onFailure { error ->
-                                saveError = context.getString(
+                                saveError = UserMessage(
                                     R.string.login_save_failed,
-                                    error.message ?: context.getString(R.string.login_unknown_error),
+                                    listOf(
+                                        error.userMessageOrNull()
+                                            ?: UserMessage(R.string.login_unknown_error),
+                                    ),
                                 )
                             }
                         },
@@ -285,8 +291,8 @@ fun XtreamLoginDialog(
                                     throw cancelled
                                 } catch (error: Exception) {
                                     account = null
-                                    connectError = error.message
-                                        ?: context.getString(R.string.login_connect_failed)
+                                    connectError = error.userMessageOrNull()
+                                        ?: UserMessage(R.string.login_connect_failed)
                                 } finally {
                                     connecting = false
                                 }
@@ -301,10 +307,10 @@ fun XtreamLoginDialog(
 }
 
 @Composable
-private fun FieldError(message: String?) {
+private fun FieldError(message: UserMessage?) {
     if (message == null) return
     Text(
-        text = message,
+        text = message.text(),
         style = TextStyle(fontSize = 12.sp, color = androidx.compose.ui.graphics.Color(0xFFFF8A80)),
     )
 }

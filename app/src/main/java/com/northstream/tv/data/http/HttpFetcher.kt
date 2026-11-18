@@ -1,5 +1,8 @@
 package com.northstream.tv.data.http
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserFacingError
+import com.northstream.tv.core.UserMessage
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -28,7 +31,7 @@ class HttpFetcher(
     }
 
     private fun open(url: String): okhttp3.ResponseBody {
-        require(url.isNotBlank()) { "Tom URL" }
+        require(url.isNotBlank()) { "Blank URL" }
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -38,11 +41,11 @@ class HttpFetcher(
         val response = client.newCall(request).execute()
         if (!response.isSuccessful) {
             response.close()
-            throw IOException("Servern svarade HTTP ${response.code}")
+            throw HttpStatusException(response.code)
         }
         return response.body ?: run {
             response.close()
-            throw IOException("Servern svarade utan innehåll")
+            throw EmptyResponseException()
         }
     }
 
@@ -55,4 +58,15 @@ class HttpFetcher(
             .followRedirects(true)
             .build()
     }
+}
+
+/** The server answered with a non-success HTTP status. Carries the localisable explanation. */
+class HttpStatusException(val statusCode: Int) :
+    IOException("HTTP $statusCode"), UserFacingError {
+    override val userMessage = UserMessage(R.string.error_http_status, listOf(statusCode))
+}
+
+/** The server answered without a body. */
+class EmptyResponseException : IOException("Empty HTTP response body"), UserFacingError {
+    override val userMessage = UserMessage(R.string.error_empty_response)
 }

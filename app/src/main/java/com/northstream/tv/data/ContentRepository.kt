@@ -1,5 +1,7 @@
 package com.northstream.tv.data
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Channel
@@ -40,7 +42,7 @@ interface ContentRepository {
         windowStartMillis: Long,
         windowEndMillis: Long,
         force: Boolean = false,
-    ): GuideResult = GuideResult.Empty("TV-guiden är inte tillgänglig för den här profilen.")
+    ): GuideResult = GuideResult.Empty(UserMessage(R.string.guide_unavailable_for_profile))
 }
 
 /** Verifies credentials against `player_api.php` without saving anything. */

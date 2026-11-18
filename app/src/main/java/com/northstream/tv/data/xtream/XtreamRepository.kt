@@ -1,5 +1,7 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.epg.GuideResult
@@ -43,7 +45,7 @@ class XtreamRepository(
         limit: Int,
     ): List<EpgEntry> {
         val providerId = channel.providerId
-            ?: throw XtreamException("Kanalen saknar id för programinformation.")
+            ?: throw XtreamException(UserMessage(R.string.error_missing_channel_id))
         return api.epg(source, providerId, limit)
     }
 

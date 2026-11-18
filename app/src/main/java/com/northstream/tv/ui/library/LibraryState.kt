@@ -2,6 +2,7 @@ package com.northstream.tv.ui.library
 
 import androidx.annotation.StringRes
 import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.ContentSort
@@ -10,7 +11,7 @@ import com.northstream.tv.data.model.EpgEntry
 /** Loading / failed / ready wrapper used by every library section. */
 sealed interface Loadable<out T> {
     data object Loading : Loadable<Nothing>
-    data class Failed(val message: String) : Loadable<Nothing>
+    data class Failed(val message: UserMessage) : Loadable<Nothing>
     data class Ready<T>(val value: T) : Loadable<T>
 }
 

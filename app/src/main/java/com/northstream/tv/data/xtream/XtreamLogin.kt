@@ -1,5 +1,7 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
 
@@ -14,7 +16,7 @@ data class XtreamLoginDraft(
 enum class XtreamLoginField { SERVER, USERNAME, PASSWORD }
 
 data class XtreamLoginValidation(
-    val errors: Map<XtreamLoginField, String>,
+    val errors: Map<XtreamLoginField, UserMessage>,
     val normalizedServer: String?,
 ) {
     val isValid: Boolean get() = normalizedServer != null && errors.isEmpty()
@@ -30,22 +32,19 @@ data class XtreamLoginValidation(
 object XtreamLoginValidator {
 
     fun validate(draft: XtreamLoginDraft): XtreamLoginValidation {
-        val errors = linkedMapOf<XtreamLoginField, String>()
+        val errors = linkedMapOf<XtreamLoginField, UserMessage>()
         val server = XtreamUrls.normalizeServer(draft.server)
 
         if (draft.server.isBlank()) {
-            errors[XtreamLoginField.SERVER] =
-                "Ange serveradress, t.ex. http://panel.example:8080."
+            errors[XtreamLoginField.SERVER] = UserMessage(R.string.validation_server_required)
         } else if (server == null) {
-            errors[XtreamLoginField.SERVER] =
-                "Ogiltig serveradress. Använd http:// eller https://, valfri port och ingen sökväg " +
-                    "(t.ex. http://panel.example:8080)."
+            errors[XtreamLoginField.SERVER] = UserMessage(R.string.validation_server_invalid)
         }
         if (draft.username.isBlank()) {
-            errors[XtreamLoginField.USERNAME] = "Ange användarnamn."
+            errors[XtreamLoginField.USERNAME] = UserMessage(R.string.validation_username_required)
         }
         if (draft.password.isEmpty()) {
-            errors[XtreamLoginField.PASSWORD] = "Ange lösenord."
+            errors[XtreamLoginField.PASSWORD] = UserMessage(R.string.validation_password_required)
         }
 
         return XtreamLoginValidation(errors = errors, normalizedServer = server)
@@ -73,6 +72,6 @@ object XtreamLoginValidator {
 
     fun defaultName(server: String, username: String): String {
         val user = username.trim()
-        return if (user.isEmpty()) "Xtream-konto" else "Xtream · $user"
+        return if (user.isEmpty()) "Xtream" else "Xtream · $user"
     }
 }

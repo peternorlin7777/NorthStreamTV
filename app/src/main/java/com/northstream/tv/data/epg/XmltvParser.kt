@@ -42,7 +42,7 @@ object XmltvParser {
         channelIds: Set<String>,
         maxProgrammes: Int = MAX_PROGRAMMES,
     ): XmltvResult {
-        require(windowEndMillis > windowStartMillis) { "Ogiltigt tidsfönster för TV-guiden." }
+        require(windowEndMillis > windowStartMillis) { "Invalid TV guide window" }
 
         val byChannel = LinkedHashMap<String, MutableList<GuideProgramme>>()
         var kept = 0

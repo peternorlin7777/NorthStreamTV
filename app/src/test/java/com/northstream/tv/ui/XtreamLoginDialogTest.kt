@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
@@ -178,7 +180,7 @@ class XtreamLoginDialogTest {
     @Test
     fun `failed connection shows the server's reason`() {
         host(XtreamConnectionTester {
-            throw XtreamException("Inloggningen misslyckades. Kontrollera användarnamn och lösenord.")
+            throw XtreamException(UserMessage(R.string.error_login_failed))
         })
         openDialog()
         fillForm()

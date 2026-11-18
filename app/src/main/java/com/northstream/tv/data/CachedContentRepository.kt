@@ -6,6 +6,7 @@ import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.Playlist
+import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.StreamKind
@@ -153,7 +154,7 @@ private fun decodeChannel(fields: List<String>): Channel? {
         id = id,
         name = name,
         streamUrl = streamUrl,
-        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: "Okategoriserat",
+        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
         logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
         epgChannelId = fields.getOrNull(5)?.takeIfNotBlank(),
         kind = fields.getOrNull(8)?.let { kind -> StreamKind.entries.firstOrNull { it.name == kind } }
@@ -189,7 +190,7 @@ private fun decodeMovie(fields: List<String>): Movie? {
         id = id,
         name = fields[1],
         streamUrl = streamUrl,
-        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: "Okategoriserat",
+        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
         logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
         containerExtension = fields.getOrNull(5)?.takeIfNotBlank() ?: "mp4",
         rating = fields.getOrNull(6)?.takeIfNotBlank(),
@@ -223,7 +224,7 @@ private fun decodeSeries(fields: List<String>): SeriesSummary? {
         id = id,
         providerId = fields.getOrNull(1)?.takeIfNotBlank() ?: id,
         name = fields[2],
-        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: "Okategoriserat",
+        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
         coverUrl = fields.getOrNull(4)?.takeIfNotBlank(),
         plot = fields.getOrNull(5)?.takeIfNotBlank(),
         rating = fields.getOrNull(6)?.takeIfNotBlank(),

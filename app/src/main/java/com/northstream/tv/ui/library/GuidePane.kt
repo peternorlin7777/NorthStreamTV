@@ -50,6 +50,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.northstream.tv.R
+import com.northstream.tv.core.text
 import com.northstream.tv.data.epg.GuideChannel
 import com.northstream.tv.data.epg.GuideProgramme
 import com.northstream.tv.data.epg.GuideResult
@@ -195,7 +196,7 @@ fun GuidePane(
 
             is Loadable.Failed -> ErrorPane(
                 title = stringResource(R.string.guide_error_channels),
-                message = live.message,
+                message = live.message.text(),
                 onRetry = onRetryLive,
                 modifier = Modifier.weight(1f),
             )
@@ -214,7 +215,7 @@ fun GuidePane(
 
                 guide is Loadable.Failed -> ErrorPane(
                     title = stringResource(R.string.guide_error_title),
-                    message = guide.message,
+                    message = guide.message.text(),
                     hint = stringResource(R.string.guide_error_hint),
                     onRetry = onRefreshGuide,
                     modifier = Modifier.weight(1f),
@@ -222,7 +223,7 @@ fun GuidePane(
 
                 guideResult is GuideResult.Failed -> ErrorPane(
                     title = stringResource(R.string.guide_error_title),
-                    message = guideResult.message,
+                    message = guideResult.message.text(),
                     hint = stringResource(R.string.guide_error_hint_alt),
                     onRetry = onRefreshGuide,
                     modifier = Modifier.weight(1f),
@@ -269,7 +270,7 @@ fun GuidePane(
 
                 else -> PerChannelGuide(
                     liveChannels = liveChannels,
-                    message = (guideResult as? GuideResult.Empty)?.message,
+                    message = (guideResult as? GuideResult.Empty)?.message?.text(),
                     favorites = favorites,
                     onToggleFavorite = onToggleFavorite,
                     selectedChannel = selectedChannel,
@@ -725,7 +726,7 @@ private fun PerChannelGuide(
 
                     epg is Loadable.Failed -> ErrorPane(
                         title = stringResource(R.string.guide_error_programs),
-                        message = epg.message,
+                        message = epg.message.text(),
                         onRetry = onRetryEpg,
                     )
 

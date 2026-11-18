@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.epg.GuideChannel
@@ -340,7 +342,7 @@ class LiveTelevisionTest {
                     source = source,
                     repository = FakeRepository(
                         channels = listOf(channels[1].copy(epgChannelId = null)),
-                        guide = GuideResult.Empty("Leverantören saknar XMLTV."),
+                        guide = GuideResult.Empty(UserMessage(R.string.guide_empty_no_programmes)),
                     ),
                     favoritesStore = favoritesStore,
                     continueWatchingStore = ContinueWatchingStore(

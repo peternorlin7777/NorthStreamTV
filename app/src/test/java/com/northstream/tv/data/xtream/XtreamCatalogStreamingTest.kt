@@ -1,5 +1,6 @@
 package com.northstream.tv.data.xtream
 
+import com.northstream.tv.R
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
@@ -91,7 +92,7 @@ class XtreamCatalogStreamingTest {
         val bytes = payload.toByteArray(Charsets.UTF_8)
         val counting = CountingInputStream(ByteArrayInputStream(bytes))
 
-        val firstThree = XtreamJson.objectSequence(counting, "filmer").take(3).toList()
+        val firstThree = XtreamJson.objectSequence(counting, R.string.data_movies).take(3).toList()
 
         assertEquals(3, firstThree.size)
         assertEquals(listOf("1", "2", "3"), firstThree.map { it.text("stream_id") })
@@ -126,7 +127,7 @@ class XtreamCatalogStreamingTest {
             movies("""[{"stream_id":1,"name":"Film","category_id":"17"},""")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("tolka"))
+            assertEquals(R.string.error_parse_payload, expected.userMessage.resId)
         }
     }
 
@@ -146,7 +147,7 @@ class XtreamCatalogStreamingTest {
 
         assertEquals(2, movies.size)
         assertEquals("Riktig", movies[0].name)
-        assertEquals("Film 3", movies[1].name)
+        assertEquals("3", movies[1].name)
         assertEquals("mp4", movies[1].containerExtension)
         assertEquals(PlaylistDefaults.UNCATEGORIZED_GROUP, movies[1].groupTitle)
         assertNull(movies[1].logoUrl)
@@ -159,7 +160,7 @@ class XtreamCatalogStreamingTest {
             movies("""{"user_info":{"auth":0},"server_info":{}}""")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("Inloggningen misslyckades"))
+            assertEquals(R.string.error_login_failed, expected.userMessage.resId)
         }
     }
 
@@ -169,7 +170,7 @@ class XtreamCatalogStreamingTest {
             movies("""{"status":"error"}""")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("oväntat svar"))
+            assertEquals(R.string.error_unexpected_payload, expected.userMessage.resId)
         }
     }
 
@@ -179,7 +180,7 @@ class XtreamCatalogStreamingTest {
             movies("<!DOCTYPE html><html><body>login</body></html>")
             fail("Expected XtreamException")
         } catch (expected: XtreamException) {
-            assertTrue(expected.message.orEmpty().contains("webbsida"))
+            assertEquals(R.string.error_html_response, expected.userMessage.resId)
         }
     }
 

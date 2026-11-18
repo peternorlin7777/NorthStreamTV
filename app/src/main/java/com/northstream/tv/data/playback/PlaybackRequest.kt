@@ -87,7 +87,8 @@ object PlaybackRequests {
 
     fun episode(series: SeriesDetail, episode: Episode): PlaybackRequest = PlaybackRequest(
         title = series.name,
-        subtitle = "S${episode.season} · A${episode.number} · ${episode.title}",
+        // The player composes the localised "S1 · E2" prefix from seasonNumber/episodeNumber.
+        subtitle = episode.title,
         sources = candidatesFrom(episode.streamUrl, fallbacks(episode.containerExtension, MOVIE_EXTENSIONS)),
         contentKey = "series_ep:${episode.id}",
         posterUrl = series.coverUrl,

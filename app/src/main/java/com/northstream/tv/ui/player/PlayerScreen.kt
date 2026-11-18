@@ -332,7 +332,16 @@ fun PlayerScreen(
                     style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 )
                 Text(
-                    text = request.subtitle,
+                    text = if (request.seasonNumber != null && request.episodeNumber != null) {
+                        stringResource(
+                            R.string.playback_episode_subtitle,
+                            request.seasonNumber!!,
+                            request.episodeNumber!!,
+                            request.subtitle,
+                        )
+                    } else {
+                        request.subtitle
+                    },
                     style = TextStyle(fontSize = 12.sp, color = TextMuted),
                 )
             }

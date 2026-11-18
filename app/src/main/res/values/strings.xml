@@ -399,6 +399,7 @@
     <string name="settings_about">About</string>
     <string name="settings_app">App</string>
     <string name="settings_playback">Playback</string>
+    <string name="settings_playback_engine">Media3 / ExoPlayer (HLS, DASH, MP4, MKV)</string>
     <string name="settings_delete_title">Delete the profile?</string>
     <string name="settings_delete_body">“%1$s” and its saved data will be removed from the device. Favorites for the profile are also removed.</string>
     <string name="settings_keystore_value">Android Keystore</string>
@@ -414,4 +415,65 @@
     <string name="interval_week">1 week</string>
     <string name="interval_hours">%1$d hours</string>
     <string name="interval_renews">Renews automatically</string>
+
+    <!-- Errors and validation -->
+    <string name="error_fetch_action">Could not fetch %1$s: %2$s</string>
+    <string name="error_http_status">The server answered HTTP %1$d.</string>
+    <string name="error_empty_response">The server returned an empty answer.</string>
+    <string name="error_empty_response_for">The server returned an empty answer for %1$s.</string>
+    <string name="error_network">network error</string>
+    <string name="error_timeout">The server did not answer in time. Check the network.</string>
+    <string name="error_unknown_host">Could not find the server. Check the server address and the internet connection.</string>
+    <string name="error_tls">The secure connection (TLS) failed. Try http:// if the server does not support https://.</string>
+    <string name="error_login_failed">Login failed. Check the username and password.</string>
+    <string name="error_unexpected_payload">The Xtream server returned an unexpected answer for %1$s.</string>
+    <string name="error_parse_payload">Could not read the answer from the Xtream server for %1$s. Check the server address and try again.</string>
+    <string name="error_html_response">The server answered with a web page instead of Xtream data. Check that the address points to an Xtream server (player_api.php).</string>
+    <string name="error_no_account_info">The Xtream server returned no account information. Check the server address.</string>
+    <string name="error_missing_username">The username is missing from the profile. Edit the profile and enter it again.</string>
+    <string name="error_missing_password">The password is missing from the profile. Edit the profile and enter it again.</string>
+    <string name="error_missing_channel_id">The channel has no id for programme information.</string>
+    <string name="error_load_playlist">Could not load the playlist.</string>
+    <string name="error_playlist_empty">The playlist contained no channels. Check the URL.</string>
+    <string name="error_demo_playlist_unreadable">The bundled demo playlist “%1$s” could not be read. Reinstall the app or open your own M3U playlist.</string>
+
+    <string name="data_account_info">account information</string>
+    <string name="data_categories">categories</string>
+    <string name="data_live_channels">live channels</string>
+    <string name="data_movies">movies</string>
+    <string name="data_series">series</string>
+    <string name="data_series_info">series information</string>
+    <string name="data_epg">programme information</string>
+    <string name="data_tv_guide">the TV guide</string>
+    <string name="data_xtream">Xtream data</string>
+
+    <!-- TV guide fallbacks (data layer) -->
+    <string name="guide_unavailable_for_profile">The TV guide is not available for this profile.</string>
+    <string name="guide_empty_no_channels">The profile has no live channels to show in the guide.</string>
+    <string name="guide_empty_no_epg_ids">The provider gives no EPG id (epg_channel_id) for the channels, so there is no schedule to show. Select a channel to try fetching programmes anyway.</string>
+    <string name="guide_error_missing_credentials">The username or password is missing from the profile. Edit the profile and enter it again.</string>
+    <string name="guide_error_timeout">The TV guide did not answer in time. Check the network and try again.</string>
+    <string name="guide_error_unknown_host">Could not find the server for the TV guide. Check the server address.</string>
+    <string name="guide_error_network">Could not fetch the TV guide from the provider (%1$s).</string>
+    <string name="guide_empty_no_programmes">The provider returned no programme information for your channels. The panel probably has no XMLTV support (xmltv.php).</string>
+
+    <string name="account_active">Active account</string>
+    <string name="account_inactive">The account is not active</string>
+    <string name="account_inactive_status">The account is not active (%1$s)</string>
+    <string name="account_trial">trial</string>
+    <string name="account_connections">connections %1$d/%2$d</string>
+    <string name="account_valid_until">valid until %1$s</string>
+    <string name="account_no_expiry">no expiry date given</string>
+
+    <string name="runtime_hours">%1$d h</string>
+    <string name="runtime_minutes">%1$d min</string>
+    <string name="runtime_hours_minutes">%1$d h %2$d min</string>
+    <string name="episode_label">S%1$d E%2$d</string>
+    <string name="playback_episode_subtitle">S%1$d · E%2$d · %3$s</string>
+
+    <!-- Login validation -->
+    <string name="validation_server_required">Enter a server address, for example http://panel.example:8080.</string>
+    <string name="validation_server_invalid">Invalid server address. Use http:// or https://, an optional port and no path (for example http://panel.example:8080).</string>
+    <string name="validation_username_required">Enter a username.</string>
+    <string name="validation_password_required">Enter a password.</string>
 </resources>

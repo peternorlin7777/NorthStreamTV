@@ -1,5 +1,8 @@
 package com.northstream.tv.data.m3u
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserFacingError
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.Playlist
@@ -23,9 +26,8 @@ class M3uPlaylistRepository(
             try {
                 assetReader.read(assetName)
             } catch (error: Exception) {
-                throw IOException(
-                    "Den medföljande demolistan ”$assetName” kunde inte läsas. " +
-                        "Installera om appen eller öppna en egen M3U-spellista.",
+                throw PlaylistReadException(
+                    UserMessage(R.string.error_demo_playlist_unreadable, listOf(assetName)),
                     error,
                 )
             }
@@ -33,9 +35,18 @@ class M3uPlaylistRepository(
             http.get(source.url)
         }
         val playlist = M3uParser.parse(content, source.id)
-        check(playlist.channels.isNotEmpty()) {
-            "Spellistan innehöll inga kanaler. Kontrollera URL:en."
-        }
+        if (playlist.channels.isEmpty()) throw EmptyPlaylistException()
         return playlist
     }
+}
+
+/** A playlist could not be read; [userMessage] is localised where it is shown. */
+class PlaylistReadException(
+    override val userMessage: UserMessage,
+    cause: Throwable? = null,
+) : IOException("Playlist could not be read", cause), UserFacingError
+
+/** A parsed playlist contained no channels. */
+class EmptyPlaylistException : IllegalStateException("Empty playlist"), UserFacingError {
+    override val userMessage = UserMessage(R.string.error_playlist_empty)
 }

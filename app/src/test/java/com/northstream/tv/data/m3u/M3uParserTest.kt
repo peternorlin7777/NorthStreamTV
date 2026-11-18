@@ -68,7 +68,8 @@ class M3uParserTest {
         assertEquals(PlaylistDefaults.UNCATEGORIZED_GROUP, playlist.channels[0].groupTitle)
         // A URL without a preceding #EXTINF is still a playable channel.
         assertEquals("https://example.com/orphan.ts", playlist.channels[1].streamUrl)
-        assertTrue(playlist.channels[1].name.startsWith("Kanal"))
+        // No title in the playlist: the channel's position is the only neutral label.
+        assertEquals("2", playlist.channels[1].name)
     }
 
     @Test

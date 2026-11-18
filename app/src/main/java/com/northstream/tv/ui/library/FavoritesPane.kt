@@ -181,7 +181,7 @@ fun FavoritesPane(
     Column(modifier = modifier.fillMaxSize().testTag("favorites_pane")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "Favoriter",
+                text = stringResource(R.string.favorites_title),
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
             )
             Text(

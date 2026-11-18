@@ -3,6 +3,9 @@ package com.northstream.tv.ui.browse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.northstream.tv.R
+import com.northstream.tv.core.UserMessage
+import com.northstream.tv.core.userMessageOrNull
 import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
@@ -16,7 +19,7 @@ import kotlinx.coroutines.launch
 
 sealed interface BrowseUiState {
     data object Loading : BrowseUiState
-    data class Error(val message: String) : BrowseUiState
+    data class Error(val message: UserMessage) : BrowseUiState
     data class Ready(
         val sourceName: String,
         val categories: List<Category>,
@@ -55,7 +58,7 @@ class BrowseViewModel(
                 throw cancelled
             } catch (error: Exception) {
                 _state.value = BrowseUiState.Error(
-                    error.message ?: "Kunde inte ladda spellistan.",
+                    error.userMessageOrNull() ?: UserMessage(R.string.error_load_playlist),
                 )
             }
         }

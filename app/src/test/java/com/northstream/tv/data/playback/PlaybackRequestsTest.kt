@@ -114,7 +114,8 @@ class PlaybackRequestsTest {
         val request = PlaybackRequests.episode(detail, episode)
 
         assertEquals("Testserie", request.title)
-        assertEquals("S2 · A3 · Första avsnittet", request.subtitle)
+        // The screen adds the localised S2 E3 prefix from the carried season/episode numbers.
+        assertEquals("Första avsnittet", request.subtitle)
         assertEquals("video/mp4", request.sources.first().mimeType)
     }
 

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.R
+import com.northstream.tv.core.text
 import com.northstream.tv.data.epg.GuideProgramme
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.epg.MiniEpg
@@ -307,7 +308,7 @@ fun LivePane(
 
             is Loadable.Failed -> ErrorPane(
                 title = stringResource(R.string.live_error),
-                message = state.message,
+                message = state.message.text(),
                 hint = stringResource(R.string.catalog_error_hint),
                 onRetry = onRetry,
                 modifier = Modifier.weight(1f),

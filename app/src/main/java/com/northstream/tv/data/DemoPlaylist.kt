@@ -10,7 +10,7 @@ object DemoPlaylist {
 
     val source = PlaylistSource(
         id = "demo",
-        name = "Demokanaler (öppna testströmmar)",
+        name = "Demo",
         type = SourceType.M3U,
         url = PlaylistDefaults.ASSET_SCHEME + ASSET_NAME,
     )

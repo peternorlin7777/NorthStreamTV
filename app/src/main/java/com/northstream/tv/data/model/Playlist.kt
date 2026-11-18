@@ -61,6 +61,7 @@ data class Playlist(
 )
 
 object PlaylistDefaults {
-    const val UNCATEGORIZED_GROUP = "Okategoriserat"
+    /** Language-neutral label for provider items without a category; the UI shows it as-is. */
+    const val UNCATEGORIZED_GROUP = "—"
     const val ASSET_SCHEME = "asset://"
 }

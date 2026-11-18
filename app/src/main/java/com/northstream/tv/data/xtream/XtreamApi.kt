@@ -1,5 +1,9 @@
 package com.northstream.tv.data.xtream
 
+import androidx.annotation.StringRes
+import com.northstream.tv.R
+import com.northstream.tv.core.UserFacingError
+import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Channel
@@ -175,9 +179,11 @@ class XtreamApi(
     ): String {
         val username = source.username?.trim().orEmpty()
         val password = source.password.orEmpty()
-        require(username.isNotEmpty()) { "Användarnamn saknas i profilen." }
-        require(password.isNotEmpty()) {
-            "Lösenord saknas i profilen. Redigera profilen och ange lösenordet igen."
+        if (username.isEmpty()) {
+            throw MissingCredentialsException(UserMessage(R.string.error_missing_username))
+        }
+        if (password.isEmpty()) {
+            throw MissingCredentialsException(UserMessage(R.string.error_missing_password))
         }
 
         return XtreamUrls.apiUrl(
@@ -192,40 +198,35 @@ class XtreamApi(
     private suspend fun <T> withErrorMapping(action: String?, block: suspend () -> T): T = try {
         block()
     } catch (timeout: SocketTimeoutException) {
-        throw XtreamException(
-            "Servern svarade inte i tid (tidsgränsen överskreds). Kontrollera nätverket.",
-            timeout,
-        )
+        throw XtreamException(UserMessage(R.string.error_timeout), timeout)
     } catch (timeout: InterruptedIOException) {
-        throw XtreamException(
-            "Servern svarade inte i tid (tidsgränsen överskreds). Kontrollera nätverket.",
-            timeout,
-        )
+        throw XtreamException(UserMessage(R.string.error_timeout), timeout)
     } catch (unknownHost: UnknownHostException) {
-        throw XtreamException(
-            "Kunde inte hitta Xtream-servern. Kontrollera serveradressen och internetanslutningen.",
-            unknownHost,
-        )
+        throw XtreamException(UserMessage(R.string.error_unknown_host), unknownHost)
     } catch (ssl: SSLException) {
-        throw XtreamException(
-            "Säker anslutning (TLS) misslyckades. Prova http:// om servern inte stöder https://.",
-            ssl,
-        )
+        throw XtreamException(UserMessage(R.string.error_tls), ssl)
     } catch (api: XtreamException) {
         throw api
     } catch (io: IOException) {
+        // HTTP status and empty-body failures already carry a localisable explanation.
+        val friendly = (io as? UserFacingError)?.userMessage
+        if (friendly != null) throw XtreamException(friendly, io)
         throw XtreamException(
-            "Kunde inte hämta ${label(action)}: ${io.message ?: "nätverksfel"}",
+            UserMessage(
+                R.string.error_fetch_action,
+                listOf(UserMessage(actionLabelRes(action)), UserMessage(R.string.error_network)),
+            ),
             io,
+            detail = "Xtream request failed (${action ?: "account"}): ${io.message}",
         )
     }
 
-    private fun label(action: String?): String = when (action) {
-        null -> "kontoinformation"
-        "get_live_categories", "get_live_streams" -> "livekanaler"
-        "get_vod_categories", "get_vod_streams" -> "filmer"
-        "get_series_categories", "get_series", "get_series_info" -> "serier"
-        "get_short_epg", "get_simple_data_table" -> "programinformation"
-        else -> "Xtream-data"
+    private fun actionLabelRes(action: String?): Int = when (action) {
+        null -> R.string.data_account_info
+        "get_live_categories", "get_live_streams" -> R.string.data_live_channels
+        "get_vod_categories", "get_vod_streams" -> R.string.data_movies
+        "get_series_categories", "get_series", "get_series_info" -> R.string.data_series
+        "get_short_epg", "get_simple_data_table" -> R.string.data_epg
+        else -> R.string.data_xtream
     }
 }
