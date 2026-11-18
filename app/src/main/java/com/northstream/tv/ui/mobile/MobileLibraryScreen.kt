@@ -58,8 +58,6 @@ import com.northstream.tv.ui.library.CatalogRefresh
 import com.northstream.tv.ui.library.CatalogUiState
 import com.northstream.tv.ui.library.LibraryViewModel
 import com.northstream.tv.ui.library.LibraryViewModelFactory
-import com.northstream.tv.ui.library.SeriesDetailPane
-import com.northstream.tv.ui.library.SettingsPane
 import com.northstream.tv.ui.library.formatRating
 import com.northstream.tv.ui.library.movieSort
 import com.northstream.tv.ui.library.seriesSort
@@ -223,25 +221,28 @@ fun MobileLibraryScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Background,
         topBar = {
-            if (summary == null) {
-                MobileTopBar(
-                    title = when {
-                        settingsOpen -> stringResource(R.string.settings_title)
-                        movie != null -> movie.name
-                        else -> stringResource(R.string.app_name)
-                    },
-                    onBack = when {
-                        settingsOpen -> ({ settingsOpen = false })
-                        movie != null -> ({ openMovie = null })
-                        else -> null
-                    },
-                    onSettings = if (settingsOpen || movie != null) {
-                        null
-                    } else {
-                        ({ settingsOpen = true })
-                    },
-                )
-            }
+            MobileTopBar(
+                title = when {
+                    settingsOpen -> stringResource(R.string.settings_title)
+                    movie != null -> movie.name
+                    summary != null -> summary.name
+                    else -> stringResource(R.string.app_name)
+                },
+                onBack = when {
+                    settingsOpen -> ({ settingsOpen = false })
+                    movie != null -> ({ openMovie = null })
+                    summary != null -> ({
+                        openSeries = null
+                        seriesAutoplayEpisodeId = null
+                    })
+                    else -> null
+                },
+                onSettings = if (settingsOpen || movie != null || summary != null) {
+                    null
+                } else {
+                    ({ settingsOpen = true })
+                },
+            )
         },
         bottomBar = {
             if (!detailOpen && !settingsOpen) {
@@ -267,7 +268,7 @@ fun MobileLibraryScreen(
                 .fillMaxSize(),
         ) {
             when {
-                summary != null -> SeriesDetailPane(
+                summary != null -> MobileSeriesDetailScreen(
                     source = source,
                     series = summary,
                     repository = repository,
@@ -281,9 +282,7 @@ fun MobileLibraryScreen(
                     onPlay = { request -> startPlayback(request) },
                     autoplayEpisodeId = seriesAutoplayEpisodeId,
                     onAutoplayConsumed = { seriesAutoplayEpisodeId = null },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize(),
                 )
 
                 movie != null -> {
@@ -303,7 +302,7 @@ fun MobileLibraryScreen(
                     )
                 }
 
-                settingsOpen -> SettingsPane(
+                settingsOpen -> MobileSettingsScreen(
                     source = source,
                     account = account,
                     favoritesCount = favorites.size,
@@ -328,10 +327,7 @@ fun MobileLibraryScreen(
                         refreshIntervalHours = hours
                         viewModel.refreshCatalogsIfStale()
                     },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    showTitle = false,
+                    modifier = Modifier.fillMaxSize(),
                 )
 
                 else -> when (tab) {
@@ -505,7 +501,10 @@ private fun MobileTopBar(
                 .padding(start = if (onBack == null) 12.dp else 0.dp),
         )
         if (onSettings != null) {
-            IconButton(onClick = onSettings) {
+            IconButton(
+                onClick = onSettings,
+                modifier = Modifier.testTag("mobile_open_settings"),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Settings,
                     contentDescription = stringResource(R.string.nav_settings),

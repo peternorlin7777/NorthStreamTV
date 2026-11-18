@@ -81,14 +81,15 @@ fun MobilePosterCard(
     subtitle: String? = null,
     onToggleFavorite: (() -> Unit)? = null,
 ) {
-    Column(modifier = modifier) {
+    // The whole card is the touch target, not just the artwork: a thumb often lands on the title
+    // underneath the poster. The star keeps its own clickable child inside the artwork.
+    Column(modifier = modifier.clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(10.dp))
-                .background(SurfaceDark)
-                .clickable(onClick = onClick),
+                .background(SurfaceDark),
         ) {
             if (!imageUrl.isNullOrBlank()) {
                 AsyncImage(

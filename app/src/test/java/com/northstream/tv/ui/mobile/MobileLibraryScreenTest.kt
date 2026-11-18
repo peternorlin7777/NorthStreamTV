@@ -1,10 +1,12 @@
 package com.northstream.tv.ui.mobile
 
 import android.content.Context
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
@@ -13,6 +15,7 @@ import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.Episode
 import com.northstream.tv.data.model.EpgEntry
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.Playlist
@@ -81,7 +84,22 @@ class MobileLibraryScreenTest {
     private val detail = SeriesDetail(
         id = "series_900",
         name = "Testserie",
-        seasons = listOf(Season(number = 1, name = "Säsong 1", episodes = emptyList())),
+        seasons = listOf(
+            Season(
+                number = 1,
+                name = "Säsong 1",
+                episodes = listOf(
+                    Episode(
+                        id = "ep_1",
+                        title = "Första avsnittet",
+                        season = 1,
+                        number = 1,
+                        streamUrl = "http://panel.example:8080/series/testuser/synthetic-pass/7001.mp4",
+                        duration = "00:45:00",
+                    ),
+                ),
+            ),
+        ),
     )
 
     private class FakeRepository(
@@ -184,5 +202,33 @@ class MobileLibraryScreenTest {
 
         compose.onNodeWithTag("mobile_tab_series").performClick()
         waitForText("Testserie")
+    }
+
+    @Test
+    fun `series detail lists the episodes for touch`() {
+        setMobile()
+
+        compose.onNodeWithTag("mobile_tab_series").performClick()
+        waitForText("Testserie")
+        compose.onAllNodesWithText("Testserie")[0].performClick()
+
+        waitForText("Första avsnittet")
+        compose.onNodeWithTag("mobile_episode_ep_1").assertExists()
+        compose.onNodeWithTag("mobile_series_resume").assertExists()
+    }
+
+    @Test
+    fun `settings open from the gear in a phone layout`() {
+        setMobile()
+
+        compose.onNodeWithTag("mobile_open_settings").performClick()
+
+        waitForText("Profil")
+        compose.onNodeWithTag("mobile_settings").assertExists()
+        compose.onNodeWithTag("btn_edit_profile").assertExists()
+
+        compose.onNodeWithTag("mobile_settings")
+            .performScrollToNode(hasTestTag("btn_clear_favorites"))
+        compose.onNodeWithTag("btn_clear_favorites").assertExists()
     }
 }
