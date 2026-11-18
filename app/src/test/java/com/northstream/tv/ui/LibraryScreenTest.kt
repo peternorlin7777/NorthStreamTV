@@ -476,6 +476,21 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `filtering a movie catalog updates the grid and the count`() {
+        setLibrary(repository())
+        waitForText("Hem")
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+
+        compose.onNodeWithTag("field_search").requestFocus()
+        compose.onNodeWithTag("field_search").performTextInput("finns inte")
+
+        waitForText("0 av 1")
+        compose.onNodeWithTag("movie_item_vod_501").assertDoesNotExist()
+        compose.onNodeWithText("Inga träffar").assertExists()
+    }
+
+    @Test
     fun `the category rail can be filtered`() {
         setLibrary(repository())
         openLive()

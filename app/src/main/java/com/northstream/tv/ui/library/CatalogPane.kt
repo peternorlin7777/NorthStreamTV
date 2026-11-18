@@ -51,6 +51,9 @@ import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Category rail + searchable grid used by Filmer and Serier (and by any future poster catalog).
@@ -111,39 +114,44 @@ fun <T> CatalogPane(
     val selectedCategoryIndex = selectedCategory?.let { categoryFilter.matches.indexOf(it) } ?: -1
 
     val allItems = state.valueOrNull()?.items.orEmpty()
-    // A movie catalog can hold tens of thousands of entries, so filtering is only repeated when
-    // a filter input really changes instead of on every recomposition. With no active filter the
-    // original list is reused.
-    val filtered = remember(allItems, query, selectedCategory, onlyFavorites, favorites) {
-        if (query.isBlank() && selectedCategory == null && !onlyFavorites) {
+    val sorter = sort
+    val needsFilter = query.isNotBlank() || selectedCategory != null || onlyFavorites
+    val needsSort = sorter != null && sorter.selected != ContentSort.DEFAULT
+
+    // A movie catalog can hold a hundred thousand entries, so filtering and sorting run off the
+    // UI thread after a short debounce. The previous result stays on screen while the next one is
+    // computed, so the grid never blanks out between keystrokes, and with no filter and the
+    // provider's order the list is used as it is.
+    var visible by remember(allItems) { mutableStateOf(allItems) }
+    LaunchedEffect(allItems, query, selectedCategory, onlyFavorites, favorites, sorter?.selected) {
+        visible = if (!needsFilter && !needsSort) {
             allItems
         } else {
-            allItems.filter { item ->
-                val key = itemKey(item)
-                val matchesCategory = selectedCategory == null || itemGroup(item) == selectedCategory
-                val matchesQuery =
-                    query.isBlank() || itemTitle(item).contains(query.trim(), ignoreCase = true)
-                val matchesFavorite = !onlyFavorites || favorites.contains("$favoriteScope:$key")
-                matchesCategory && matchesQuery && matchesFavorite
+            withContext(Dispatchers.Default) {
+                delay(FILTER_DEBOUNCE_MILLIS)
+                val matching = if (!needsFilter) {
+                    allItems
+                } else {
+                    allItems.filter { item ->
+                        val key = itemKey(item)
+                        val matchesCategory =
+                            selectedCategory == null || itemGroup(item) == selectedCategory
+                        val matchesQuery = query.isBlank() ||
+                            itemTitle(item).contains(query.trim(), ignoreCase = true)
+                        val matchesFavorite = !onlyFavorites || favorites.contains("$favoriteScope:$key")
+                        matchesCategory && matchesQuery && matchesFavorite
+                    }
+                }
+                sorter?.apply(matching) ?: matching
             }
         }
     }
 
-    // Sorting is applied after filtering, so the order holds inside the selected category too.
-    // With the default order the filtered list is used as it is, and a provider catalog of a
-    // hundred thousand titles is never sorted for nothing.
-    val sorter = sort
-    val ordered = if (sorter == null) {
-        filtered
-    } else {
-        remember(filtered, sorter.selected) { sorter.apply(filtered) }
-    }
-
     // Restore the exact card the user came back from (detail pane or player) without reloading
     // anything: the grid scrolls to it and focus lands on it.
-    LaunchedEffect(focusRestore.token, ordered) {
+    LaunchedEffect(focusRestore.token, visible) {
         val key = focusRestore.key ?: return@LaunchedEffect
-        val index = ordered.indexOfFirst { itemKey(it) == key }
+        val index = visible.indexOfFirst { itemKey(it) == key }
         if (index >= 0) {
             gridState.scrollToItem(index)
             restoreRequester.requestFocusWhenReady()
@@ -181,7 +189,7 @@ fun <T> CatalogPane(
             Text(
                 text = when (state) {
                     is Loadable.Ready -> buildString {
-                        append("${filtered.size} av ${allItems.size}")
+                        append("${visible.size} av ${allItems.size}")
                         refresh.statusLabel?.let { status ->
                             append(" · ")
                             append(status)
@@ -267,7 +275,7 @@ fun <T> CatalogPane(
                             onToggleGroupFavorite = onToggleFavorite,
                         )
                         Spacer(modifier = Modifier.width(20.dp))
-                        if (ordered.isEmpty()) {
+                        if (visible.isEmpty()) {
                             EmptyPane(
                                 message = "Inga träffar",
                                 hint = "Prova en annan kategori, en annan sökning eller stäng av favoritfiltret.",
@@ -282,7 +290,7 @@ fun <T> CatalogPane(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                itemsIndexed(ordered, key = { _, item -> itemKey(item) }) { _, item ->
+                                itemsIndexed(visible, key = { _, item -> itemKey(item) }) { _, item ->
                                     val key = itemKey(item)
                                     val favoriteKey = "$favoriteScope:$key"
                                     MediaCard(
@@ -314,6 +322,8 @@ fun <T> CatalogPane(
         }
     }
 }
+
+private const val FILTER_DEBOUNCE_MILLIS = 120L
 
 @Composable
 private fun CategoryColumn(

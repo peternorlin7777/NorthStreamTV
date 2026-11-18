@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -249,10 +250,12 @@ class GroupFavoritesTest {
         assertEquals(setOf("group:vod|4K STAND-UP"), favoritesStore.load("xt"))
         // Selecting the category itself still only filters the grid.
         compose.onNodeWithTag("category_4K STAND-UP").performTouchInput { click() }
-        compose.waitForIdle()
+        // The grid is filtered off the UI thread, so the other film disappears a moment later.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag("movie_item_vod_502").fetchSemanticsNodes().isEmpty()
+        }
         assertEquals(setOf("group:vod|4K STAND-UP"), favoritesStore.load("xt"))
         compose.onNodeWithTag("movie_item_vod_501").assertExists()
-        compose.onNodeWithTag("movie_item_vod_502").assertDoesNotExist()
     }
 
     @Test

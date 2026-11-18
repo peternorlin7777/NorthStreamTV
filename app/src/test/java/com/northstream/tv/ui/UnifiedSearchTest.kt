@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -244,6 +245,13 @@ class UnifiedSearchTest {
         }
     }
 
+    /** The search runs off the UI thread, so a hit is waited for by its own tag. */
+    private fun waitForHit(tag: String) {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test
     fun `one query finds channels movies and series`() {
         openSearch("Test")
@@ -258,7 +266,7 @@ class UnifiedSearchTest {
     fun `a channel hit starts playback directly`() {
         openSearch("Testkanalen")
 
-        waitForText("Testkanalen")
+        waitForHit("search_channel_xt_101")
         compose.onNodeWithTag("search_channel_xt_101").performTouchInput { click() }
 
         compose.runOnIdle {
@@ -272,7 +280,7 @@ class UnifiedSearchTest {
     fun `a movie hit opens the information view`() {
         openSearch("Testfilm")
 
-        waitForText("Testfilm Ett")
+        waitForHit("search_movie_vod_501")
         compose.onNodeWithTag("search_movie_vod_501").performTouchInput { click() }
 
         compose.onNodeWithTag("movie_detail").assertExists()
@@ -283,7 +291,7 @@ class UnifiedSearchTest {
     fun `a series hit opens the series view`() {
         openSearch("Testserie")
 
-        waitForText("Testserie")
+        waitForHit("search_series_series_900")
         compose.onNodeWithTag("search_series_series_900").performTouchInput { click() }
 
         compose.onNodeWithTag("series_detail").assertExists()
@@ -302,6 +310,7 @@ class UnifiedSearchTest {
         compose.onNodeWithTag("search_field").performTextInput("Pågående")
 
         waitForText("Program i TV-guiden")
+        waitForHit("search_programme_xt_101_p1")
         waitForText("Pågående program")
         compose.onNodeWithTag("search_programme_xt_101_p1").performTouchInput { click() }
 

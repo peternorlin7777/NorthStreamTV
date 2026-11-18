@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,6 +43,9 @@ import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** One hit in the unified search, already resolved against the loaded catalogs. */
 private sealed interface SearchHit {
@@ -120,11 +126,17 @@ fun SearchPane(
     val readyGuide = (guide as? Loadable.Ready)?.value as? GuideResult.Ready
 
     val trimmed = query.trim()
-    val groups = remember(trimmed, channels, movieItems, seriesItems, readyGuide) {
-        if (trimmed.length < MIN_QUERY_LENGTH) {
+    // One query scans every loaded catalog and the whole guide, so it runs off the UI thread after
+    // a short debounce: the previous hits stay visible until the next result is ready.
+    var groups by remember { mutableStateOf<List<SearchGroup>>(emptyList()) }
+    LaunchedEffect(trimmed, channels, movieItems, seriesItems, readyGuide) {
+        groups = if (trimmed.length < MIN_QUERY_LENGTH) {
             emptyList()
         } else {
-            buildSearchGroups(trimmed, channels, movieItems, seriesItems, readyGuide)
+            withContext(Dispatchers.Default) {
+                delay(SEARCH_DEBOUNCE_MILLIS)
+                buildSearchGroups(trimmed, channels, movieItems, seriesItems, readyGuide)
+            }
         }
     }
     val loading = live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
@@ -313,3 +325,4 @@ private fun buildSearchGroups(
 
 private const val MIN_QUERY_LENGTH = 2
 private const val MAX_PER_GROUP = 40
+private const val SEARCH_DEBOUNCE_MILLIS = 120L
