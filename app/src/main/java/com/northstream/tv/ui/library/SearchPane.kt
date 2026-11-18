@@ -13,10 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -101,6 +98,8 @@ private data class SearchGroup(val title: String, val hits: List<SearchHit>)
  */
 @Composable
 fun SearchPane(
+    query: String,
+    onQueryChange: (String) -> Unit,
     live: Loadable<CatalogData<Channel>>,
     movies: Loadable<CatalogData<Movie>>,
     series: Loadable<CatalogData<SeriesSummary>>,
@@ -111,7 +110,8 @@ fun SearchPane(
     focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
     modifier: Modifier = Modifier,
 ) {
-    var query by remember { mutableStateOf("") }
+    // The query lives in the workspace, so a character typed outside the field can open Sök with
+    // it already written, and the search survives a trip to a detail pane.
     val searchFocus = remember { FocusRequester() }
 
     val channels = live.valueOrNull()?.items.orEmpty()
@@ -141,7 +141,7 @@ fun SearchPane(
             )
             TvTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = onQueryChange,
                 label = "Kanal, film, serie eller program…",
                 modifier = Modifier
                     .width(460.dp)

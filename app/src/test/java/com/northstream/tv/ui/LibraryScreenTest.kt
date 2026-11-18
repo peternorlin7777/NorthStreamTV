@@ -3,6 +3,7 @@ package com.northstream.tv.ui
 import android.content.Context
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -471,6 +472,20 @@ class LibraryScreenTest {
         compose.onNodeWithTag("btn_retry").performTouchInput { click() }
 
         waitForText("Testkanal Ett")
+    }
+
+    @Test
+    fun `typing a letter opens the search with that letter`() {
+        setLibrary(repository())
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_home").requestFocus()
+        compose.onNodeWithTag("rail_home").performKeyInput { pressKey(Key.K) }
+
+        waitForText("Sök i hela utbudet")
+        compose.onNodeWithTag("search_pane").assertExists()
+        // The key's character as the remote sends it; the search is case-insensitive.
+        compose.onNodeWithTag("search_field").assertTextContains("k")
     }
 
     @Test

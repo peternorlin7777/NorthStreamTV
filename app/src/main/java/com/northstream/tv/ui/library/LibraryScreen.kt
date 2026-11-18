@@ -21,6 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -126,6 +131,9 @@ fun LibraryScreen(
         mutableStateOf(CatalogUiState(sort = settings.seriesSort))
     }
 
+    // Search query of the Sök section, owned here so a typed character can seed it.
+    var searchQuery by remember(source.id) { mutableStateOf("") }
+
     var openMovie by remember(source.id) { mutableStateOf<Movie?>(null) }
     var openSeries by remember(source.id) { mutableStateOf<SeriesSummary?>(null) }
     var seriesAutoplayEpisodeId by remember(source.id) { mutableStateOf<String?>(null) }
@@ -213,6 +221,25 @@ fun LibraryScreen(
 
     BackHandler(enabled = !detailOpen, onBack = onBack)
 
+    /**
+     * Typing a letter or a digit opens Sök with that character, which is the quickest way into a
+     * catalog of a hundred thousand titles with a remote.
+     *
+     * The handler runs on the bubbling pass, so a focused text field keeps its own characters
+     * (it consumes them before the event reaches this node) and the D-pad keeps moving focus.
+     */
+    fun typeToSearch(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown || detailOpen || editingProfile) return false
+        val codePoint = event.utf16CodePoint
+        if (codePoint < 0x20) return false
+        val character = codePoint.toChar()
+        if (!character.isLetterOrDigit()) return false
+        searchQuery = character.toString()
+        section = LibrarySection.SEARCH
+        restore = FocusRestoreRequest()
+        return true
+    }
+
     // The home screen sits on a full-bleed artwork backdrop that the home pane picks from the
     // content it is showing. Everything else is a plain receiver background.
     var homeArtwork by remember(source.id) { mutableStateOf<String?>(null) }
@@ -221,6 +248,7 @@ fun LibraryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .onKeyEvent { event -> typeToSearch(event) }
             .background(
                 Brush.linearGradient(
                     listOf(Color(0xFF0A2234), Background, BackgroundDeep),
@@ -481,6 +509,8 @@ fun LibraryScreen(
                     )
 
                     LibrarySection.SEARCH -> SearchPane(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
                         live = live,
                         movies = movies,
                         series = series,
