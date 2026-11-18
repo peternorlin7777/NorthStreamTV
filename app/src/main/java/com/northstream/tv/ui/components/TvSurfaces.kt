@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.SurfaceRaised
@@ -236,6 +238,9 @@ fun StarButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
+    val favoriteDescription = stringResource(
+        if (favorite) R.string.favorite_remove else R.string.favorite_add,
+    )
     Box(
         modifier = modifier
             .size(44.dp)
@@ -250,7 +255,7 @@ fun StarButton(
             .clickable(onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .semantics {
-                contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
+                contentDescription = favoriteDescription
             },
         contentAlignment = Alignment.Center,
     ) {

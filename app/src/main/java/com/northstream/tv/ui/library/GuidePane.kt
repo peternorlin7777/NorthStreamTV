@@ -35,6 +35,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.epg.GuideChannel
 import com.northstream.tv.data.epg.GuideProgramme
 import com.northstream.tv.data.epg.GuideResult
@@ -124,7 +127,7 @@ fun GuidePane(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "TV-guide",
+                    text = stringResource(R.string.guide_title),
                     style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
                 )
                 Text(
@@ -132,36 +135,38 @@ fun GuidePane(
                         is GuideResult.Ready ->
                             "${formatDate(current.windowStartMillis)} · " +
                                 "${formatTime(current.windowStartMillis)}–${formatTime(current.windowEndMillis)}" +
-                                if (current.truncated) " · visar ett urval" else ""
-                        is GuideResult.Empty -> "Leverantören har ingen programtablå"
-                        is GuideResult.Failed -> "Programtablån kunde inte hämtas"
-                        null -> "Hämtar programtablå…"
+                                if (current.truncated) stringResource(R.string.guide_partial) else ""
+                        is GuideResult.Empty -> stringResource(R.string.guide_status_unavailable)
+                        is GuideResult.Failed -> stringResource(R.string.guide_status_failed)
+                        null -> stringResource(R.string.guide_status_loading)
                     },
                     style = TextStyle(fontSize = 12.sp, color = TextMuted),
                 )
             }
             TvButton(
-                label = "◀ 3 t",
+                label = stringResource(R.string.guide_pan_back),
                 onClick = { panMinutes = (panMinutes - PAN_STEP_MINUTES).coerceIn(0L, maxPanMinutes) },
                 modifier = Modifier.testTag("guide_pan_back"),
             )
             TvButton(
-                label = "Nu",
+                label = stringResource(R.string.guide_pan_now),
                 onClick = { panMinutes = 0L },
                 modifier = Modifier.testTag("guide_pan_now"),
             )
             TvButton(
-                label = "3 t ▶",
+                label = stringResource(R.string.guide_pan_forward),
                 onClick = { panMinutes = (panMinutes + PAN_STEP_MINUTES).coerceIn(0L, maxPanMinutes) },
                 modifier = Modifier.testTag("guide_pan_forward"),
             )
             TvButton(
-                label = if (onlyFavorites) "★ Favoritkanaler" else "☆ Favoritkanaler",
+                label = stringResource(
+                    if (onlyFavorites) R.string.guide_favorites_on else R.string.guide_favorites_off,
+                ),
                 onClick = { onlyFavorites = !onlyFavorites },
                 modifier = Modifier.testTag("guide_filter_favorites"),
             )
             TvButton(
-                label = "Uppdatera",
+                label = stringResource(R.string.refresh),
                 onClick = onRefreshGuide,
                 modifier = Modifier.testTag("guide_refresh"),
             )
@@ -170,8 +175,11 @@ fun GuidePane(
         guideWindow?.let { window ->
             val viewStart = window.startMillis + panMinutes * 60_000L
             Text(
-                text = "Visar ${formatTime(viewStart)}–${formatTime(viewStart + VISIBLE_SPAN_MINUTES * 60_000L)}" +
-                    " · bläddra med ◀/▶ utan att ladda om",
+                text = stringResource(
+                    R.string.guide_visible_span,
+                    formatTime(viewStart),
+                    formatTime(viewStart + VISIBLE_SPAN_MINUTES * 60_000L),
+                ),
                 style = TextStyle(fontSize = 11.sp, color = TextMuted),
                 modifier = Modifier.testTag("guide_visible_span"),
             )
@@ -181,12 +189,12 @@ fun GuidePane(
 
         when (live) {
             Loadable.Loading -> LoadingPane(
-                message = "Hämtar kanaler för TV-guiden…",
+                message = stringResource(R.string.guide_loading_channels),
                 modifier = Modifier.weight(1f),
             )
 
             is Loadable.Failed -> ErrorPane(
-                title = "Kunde inte hämta kanalerna",
+                title = stringResource(R.string.guide_error_channels),
                 message = live.message,
                 onRetry = onRetryLive,
                 modifier = Modifier.weight(1f),
@@ -194,32 +202,29 @@ fun GuidePane(
 
             is Loadable.Ready -> when {
                 liveChannels.isEmpty() -> EmptyPane(
-                    message = "Profilen har inga livekanaler",
-                    hint = "TV-guiden behöver livekanaler för att visa program.",
+                    message = stringResource(R.string.guide_empty_channels),
+                    hint = stringResource(R.string.guide_empty_channels_hint),
                     modifier = Modifier.weight(1f),
                 )
 
                 guide == null || guide is Loadable.Loading -> LoadingPane(
-                    message = "Hämtar programtablån från leverantören…",
+                    message = stringResource(R.string.guide_loading_schedule),
                     modifier = Modifier.weight(1f),
                 )
 
                 guide is Loadable.Failed -> ErrorPane(
-                    title = "Kunde inte hämta TV-guiden",
+                    title = stringResource(R.string.guide_error_title),
                     message = guide.message,
-                    hint = "Guiden behöver leverantörens XMLTV-data. Du kan fortfarande välja en kanal " +
-                        "och läsa dess program.",
+                    hint = stringResource(R.string.guide_error_hint),
                     onRetry = onRefreshGuide,
                     modifier = Modifier.weight(1f),
                 )
 
                 guideResult is GuideResult.Failed -> ErrorPane(
-                    title = "Kunde inte hämta TV-guiden",
+                    title = stringResource(R.string.guide_error_title),
                     message = guideResult.message,
-                    hint = "Guiden hämtas från leverantörens XMLTV-tjänst. Du kan fortfarande välja en " +
-                        "kanal och läsa dess program.",
+                    hint = stringResource(R.string.guide_error_hint_alt),
                     onRetry = onRefreshGuide,
-                    retryLabel = "Försök igen",
                     modifier = Modifier.weight(1f),
                     testTag = "btn_guide_retry",
                 )
@@ -232,8 +237,8 @@ fun GuidePane(
                     }
                     if (rows.isEmpty()) {
                         EmptyPane(
-                            message = "Inga favoritkanaler i tablån",
-                            hint = "Markera en kanal som favorit i Live-TV eller stäng av favoritfiltret.",
+                            message = stringResource(R.string.guide_no_favorites),
+                            hint = stringResource(R.string.guide_no_favorites_hint),
                             modifier = Modifier.weight(1f),
                         )
                     } else {
@@ -251,7 +256,11 @@ fun GuidePane(
                         )
                         if (readyGuide.channelsWithoutEpg > 0) {
                             Text(
-                                text = "${readyGuide.channelsWithoutEpg} kanal(er) saknar programinformation hos leverantören.",
+                                text = pluralStringResource(
+                                    R.plurals.guide_channels_without_epg,
+                                    readyGuide.channelsWithoutEpg,
+                                    readyGuide.channelsWithoutEpg,
+                                ),
                                 style = TextStyle(fontSize = 11.sp, color = TextMuted),
                             )
                         }
@@ -341,7 +350,7 @@ private fun GuideGrid(
             // Time ruler
             Row(modifier = Modifier.fillMaxWidth().height(24.dp)) {
                 Text(
-                    text = "Kanal",
+                    text = stringResource(R.string.guide_channel_column),
                     style = TextStyle(fontSize = 11.sp, color = TextMuted),
                     modifier = Modifier.width(labelWidth),
                 )
@@ -410,6 +419,11 @@ private fun GuideGrid(
                                     val startPx = ((start - window.startMillis) / 60_000f) * perMinutePx
                                     val widthPx = (((end - start) / 60_000f) * perMinutePx) - 3f
                                     val isNow = programme.isLiveAt(nowMillis)
+                                    val nowSuffix = if (isNow) {
+                                        stringResource(R.string.guide_on_now_suffix)
+                                    } else {
+                                        ""
+                                    }
                                     FocusableTile(
                                         onClick = { onOpenProgramme(row.channel, programme) },
                                         modifier = Modifier
@@ -426,9 +440,10 @@ private fun GuideGrid(
                                             .testTag("guide_programme_${programme.id}")
                                             .semantics {
                                                 contentDescription =
-                                                    "${programme.title}, ${formatTime(programme.startMillis)} till " +
+                                                    "${programme.title}, " +
+                                                        "${formatTime(programme.startMillis)}–" +
                                                         formatTime(programme.endMillis) +
-                                                        if (isNow) ", pågår nu" else ""
+                                                        nowSuffix
                                             },
                                         selected = isNow,
                                         contentPadding = 8,
@@ -446,7 +461,7 @@ private fun GuideGrid(
                                         )
                                         Text(
                                             text = "${formatTime(programme.startMillis)}–${formatTime(programme.endMillis)}" +
-                                                if (isNow) " · PÅGÅR" else "",
+                                                if (isNow) stringResource(R.string.guide_on_air_suffix) else "",
                                             style = TextStyle(fontSize = 10.sp, color = if (isNow) Accent else TextMuted),
                                             maxLines = 1,
                                         )
@@ -490,12 +505,15 @@ private fun GuideChannelLabel(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        val favoriteDescription = stringResource(
+            if (favorite) R.string.guide_favorite_remove_channel else R.string.guide_favorite_add_channel,
+        )
         Box(
             modifier = Modifier
                 .testTag("guide_fav_${channel.id}")
                 .clickable(onClick = onToggleFavorite)
                 .semantics {
-                    contentDescription = if (favorite) "Ta bort favoritkanal" else "Gör kanalen till favorit"
+                    contentDescription = favoriteDescription
                 }
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         ) {
@@ -544,28 +562,34 @@ private fun ProgrammeDetails(
                 Text(
                     text = "${selection.channel.name} · ${formatTime(programme.startMillis)}–" +
                         "${formatTime(programme.endMillis)}" +
-                        if (programme.isLiveAt(nowMillis)) " · PÅGÅR NU" else "",
+                        if (programme.isLiveAt(nowMillis)) {
+                            stringResource(R.string.guide_now_playing_suffix)
+                        } else {
+                            ""
+                        },
                     style = TextStyle(fontSize = 13.sp, color = Accent),
                 )
                 Text(
                     text = programme.description.ifBlank {
-                        "Leverantören skickade ingen beskrivning för det här programmet."
+                        stringResource(R.string.guide_no_description)
                     },
                     style = TextStyle(fontSize = 14.sp, color = TextMuted),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TvButton(
-                        label = "Spela kanal",
+                        label = stringResource(R.string.guide_play_channel),
                         onClick = onPlayChannel,
                         modifier = Modifier.testTag("guide_details_play"),
                     )
                     TvButton(
-                        label = if (favorite) "★ Favorit" else "☆ Favorit",
+                        label = stringResource(
+                            if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
+                        ),
                         onClick = onToggleFavorite,
                         modifier = Modifier.testTag("guide_details_favorite"),
                     )
                     TvButton(
-                        label = "Stäng",
+                        label = stringResource(R.string.close),
                         onClick = onDismiss,
                         modifier = Modifier.testTag("guide_details_close"),
                     )
@@ -602,7 +626,7 @@ private fun PerChannelGuide(
             )
         }
         Text(
-            text = "Välj en kanal för att se programtablån från leverantören.",
+            text = stringResource(R.string.guide_choose_channel),
             style = TextStyle(fontSize = 13.sp, color = TextMuted),
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -616,7 +640,7 @@ private fun PerChannelGuide(
                 TvTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = "Sök kanal…",
+                    label = stringResource(R.string.live_search_hint),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("field_guide_search"),
@@ -686,21 +710,21 @@ private fun PerChannelGuide(
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 when {
                     selectedChannel == null -> EmptyPane(
-                        message = "Ingen kanal vald",
-                        hint = "Välj en kanal till vänster. Programtablån visas här.",
+                        message = stringResource(R.string.guide_no_channel),
+                        hint = stringResource(R.string.guide_no_channel_hint),
                     )
 
                     epg == null -> EmptyPane(
-                        message = "Ingen programinformation hämtad",
-                        hint = "Programtablån laddas när du väljer en kanal.",
+                        message = stringResource(R.string.guide_no_programs),
+                        hint = stringResource(R.string.guide_no_programs_hint),
                     )
 
                     epg is Loadable.Loading -> LoadingPane(
-                        message = "Hämtar program för ${selectedChannel.name}…",
+                        message = stringResource(R.string.guide_loading_programs, selectedChannel.name),
                     )
 
                     epg is Loadable.Failed -> ErrorPane(
-                        title = "Kunde inte hämta programtablån",
+                        title = stringResource(R.string.guide_error_programs),
                         message = epg.message,
                         onRetry = onRetryEpg,
                     )
@@ -721,8 +745,8 @@ private fun PerChannelGuide(
 private fun EpgList(channel: Channel, entries: List<EpgEntry>) {
     if (entries.isEmpty()) {
         EmptyPane(
-            message = "Ingen programinformation för ${channel.name}",
-            hint = "Leverantören skickar ingen EPG för den här kanalen.",
+            message = stringResource(R.string.guide_no_programs_channel, channel.name),
+            hint = stringResource(R.string.guide_no_programs_channel_hint),
         )
         return
     }
@@ -733,7 +757,7 @@ private fun EpgList(channel: Channel, entries: List<EpgEntry>) {
             style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
         )
         Text(
-            text = "${entries.size} program",
+            text = pluralStringResource(R.plurals.guide_program_count, entries.size, entries.size),
             style = TextStyle(fontSize = 12.sp, color = TextMuted),
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -766,7 +790,7 @@ private fun EpgList(channel: Channel, entries: List<EpgEntry>) {
                         )
                         if (entry.nowPlaying) {
                             Text(
-                                text = "NU",
+                                text = stringResource(R.string.guide_now_badge),
                                 style = TextStyle(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,

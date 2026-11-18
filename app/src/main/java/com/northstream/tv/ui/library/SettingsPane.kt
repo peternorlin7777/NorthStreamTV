@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
@@ -66,42 +69,42 @@ fun SettingsPane(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "Inställningar",
+            text = stringResource(R.string.settings_title),
             style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
         )
 
-        Section("Profil") {
-            InfoRow("Namn", source.name)
-            InfoRow("Typ", "Xtream Codes")
-            InfoRow("Server", source.url)
-            InfoRow("Användare", source.username.orEmpty().ifBlank { "—" })
+        Section(stringResource(R.string.settings_profile)) {
+            InfoRow(stringResource(R.string.settings_name), source.name)
+            InfoRow(stringResource(R.string.settings_type), "Xtream Codes")
+            InfoRow(stringResource(R.string.settings_server), source.url)
+            InfoRow(stringResource(R.string.settings_user), source.username.orEmpty().ifBlank { "—" })
             InfoRow(
-                label = "Lösenord",
+                label = stringResource(R.string.settings_password),
                 value = if (source.password.isNullOrEmpty()) {
-                    "Saknas – redigera profilen och ange lösenordet igen"
+                    stringResource(R.string.settings_password_missing)
                 } else {
-                    "Sparat, krypterat med Android Keystore"
+                    stringResource(R.string.settings_password_saved)
                 },
                 highlight = source.password.isNullOrEmpty(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(
-                    label = "Redigera profil",
+                    label = stringResource(R.string.settings_edit_profile),
                     onClick = onEditProfile,
                     modifier = Modifier.testTag("btn_edit_profile"),
                 )
                 TvButton(
-                    label = "Ta bort profil",
+                    label = stringResource(R.string.settings_delete_profile),
                     onClick = { confirmDelete = true },
                     modifier = Modifier.testTag("btn_delete_profile"),
                 )
             }
         }
 
-        Section("Konto") {
+        Section(stringResource(R.string.settings_account)) {
             when (account) {
                 Loadable.Loading -> Text(
-                    text = "Hämtar kontoinformation…",
+                    text = stringResource(R.string.settings_loading_account),
                     style = TextStyle(fontSize = 13.sp, color = TextMuted),
                 )
 
@@ -112,7 +115,7 @@ fun SettingsPane(
                         modifier = Modifier.testTag("account_error"),
                     )
                     TvButton(
-                        label = "Försök igen",
+                        label = stringResource(R.string.retry),
                         onClick = onRetryAccount,
                         modifier = Modifier.testTag("btn_retry_account"),
                     )
@@ -125,32 +128,44 @@ fun SettingsPane(
                         tone = if (info.isActive) BannerTone.SUCCESS else BannerTone.WARNING,
                         modifier = Modifier.testTag("account_status"),
                     )
-                    InfoRow("Status", info.status.ifBlank { "okänd" })
-                    InfoRow("Användare (server)", info.username.ifBlank { "—" })
                     InfoRow(
-                        "Anslutningar",
-                        "${info.activeConnections ?: 0} aktiva av ${info.maxConnections ?: "?"} tillåtna",
+                        stringResource(R.string.settings_status),
+                        info.status.ifBlank { stringResource(R.string.settings_unknown) },
                     )
                     InfoRow(
-                        "Format",
-                        info.allowedOutputFormats.joinToString(", ").ifBlank { "anges av servern" },
+                        stringResource(R.string.settings_user_server),
+                        info.username.ifBlank { "—" },
                     )
-                    info.timezone?.let { InfoRow("Serverns tidszon", it) }
+                    InfoRow(
+                        stringResource(R.string.settings_connections),
+                        stringResource(
+                            R.string.settings_connections_value,
+                            info.activeConnections ?: 0,
+                            info.maxConnections ?: "?",
+                        ),
+                    )
+                    InfoRow(
+                        stringResource(R.string.settings_format),
+                        info.allowedOutputFormats.joinToString(", ").ifBlank {
+                            stringResource(R.string.settings_format_provider)
+                        },
+                    )
+                    info.timezone?.let {
+                        InfoRow(stringResource(R.string.settings_server_timezone), it)
+                    }
                 }
             }
         }
 
-        Section("Kataloger") {
+        Section(stringResource(R.string.settings_catalogs)) {
             Text(
-                text = "Kanaler, filmer och serier sparas på enheten och hämtas automatiskt igen " +
-                    "först när de är äldre än det intervall du väljer. Knappen Hämta nu i rubriken " +
-                    "för Live-TV, Filmer och Serier hämtar dem direkt.",
+                text = stringResource(R.string.settings_catalogs_explanation),
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CatalogSettings.OPTIONS.forEach { hours ->
                     TvButton(
-                        label = CatalogSettings.label(hours),
+                        label = intervalLabel(hours),
                         onClick = { onRefreshIntervalChange(hours) },
                         selected = hours == refreshIntervalHours,
                         modifier = Modifier.testTag("btn_refresh_interval_$hours"),
@@ -158,58 +173,78 @@ fun SettingsPane(
                 }
             }
             InfoRow(
-                "Förnyas automatiskt",
-                "efter ${CatalogSettings.label(refreshIntervalHours).lowercase()}",
+                stringResource(R.string.interval_renews),
+                stringResource(
+                    R.string.settings_interval_after,
+                    intervalLabel(refreshIntervalHours).lowercase(),
+                ),
             )
         }
 
-        Section("Favoriter") {
-            InfoRow("Sparade favoriter", "$favoritesCount st")
+        Section(stringResource(R.string.settings_favorites)) {
+            InfoRow(
+                stringResource(R.string.settings_saved_favorites),
+                pluralStringResource(
+                    R.plurals.settings_item_count,
+                    favoritesCount,
+                    favoritesCount,
+                ),
+            )
             TvButton(
-                label = "Rensa favoriter",
+                label = stringResource(R.string.settings_clear_favorites),
                 onClick = onClearFavorites,
                 modifier = Modifier.testTag("btn_clear_favorites"),
             )
         }
 
-        Section("Fortsätt titta") {
-            InfoRow("Sparade positioner", "$continueWatchingCount st")
+        Section(stringResource(R.string.settings_continue)) {
+            InfoRow(
+                stringResource(R.string.settings_saved_positions),
+                pluralStringResource(
+                    R.plurals.settings_item_count,
+                    continueWatchingCount,
+                    continueWatchingCount,
+                ),
+            )
             Text(
-                text = "Positioner sparas per profil utan strömadresser, så inga inloggningsuppgifter " +
-                    "hamnar i historiken.",
+                text = stringResource(R.string.settings_continue_explanation),
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
             TvButton(
-                label = "Rensa fortsätt titta",
+                label = stringResource(R.string.settings_clear_continue),
                 onClick = onClearContinueWatching,
                 modifier = Modifier.testTag("btn_clear_continue"),
             )
         }
 
-        Section("Test") {
+        Section(stringResource(R.string.settings_test)) {
             Text(
-                text = "Demokanalerna är öppna testströmmar och fungerar utan konto.",
+                text = stringResource(R.string.settings_demo_explanation),
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
             )
             TvButton(
-                label = "Öppna demokanaler",
+                label = stringResource(R.string.settings_open_demo),
                 onClick = onOpenDemo,
                 modifier = Modifier.testTag("btn_open_demo"),
             )
         }
 
-        Section("Säkerhet") {
+        Section(stringResource(R.string.settings_security)) {
             Text(
-                text = "Lösenordet sparas krypterat i Android Keystore och skickas bara till din " +
-                    "leverantörs server. Appen loggar aldrig lösenord eller fullständiga " +
-                    "strömadresser.",
+                text = stringResource(R.string.settings_security_explanation),
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
             )
         }
 
-        Section("Om") {
-            InfoRow("App", "NorthStream TV $versionName")
-            InfoRow("Avspelning", "Media3 / ExoPlayer (HLS, DASH, MP4, MKV)")
+        Section(stringResource(R.string.settings_about)) {
+            InfoRow(
+                stringResource(R.string.settings_app),
+                "${stringResource(R.string.app_name)} $versionName",
+            )
+            InfoRow(
+                stringResource(R.string.settings_playback),
+                "Media3 / ExoPlayer (HLS, DASH, MP4, MKV)",
+            )
         }
     }
 
@@ -227,22 +262,21 @@ fun SettingsPane(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Text(
-                        text = "Ta bort profilen?",
+                        text = stringResource(R.string.settings_delete_title),
                         style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                     )
                     Text(
-                        text = "”${source.name}” och dess sparade uppgifter tas bort från enheten. " +
-                            "Favoriter för profilen tas också bort.",
+                        text = stringResource(R.string.settings_delete_body, source.name),
                         style = TextStyle(fontSize = 14.sp, color = TextMuted),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TvButton(
-                            label = "Avbryt",
+                            label = stringResource(R.string.cancel),
                             onClick = { confirmDelete = false },
                             modifier = Modifier.testTag("btn_cancel_delete"),
                         )
                         TvButton(
-                            label = "Ta bort",
+                            label = stringResource(R.string.delete),
                             onClick = {
                                 confirmDelete = false
                                 onDeleteProfile()
@@ -254,6 +288,14 @@ fun SettingsPane(
             }
         }
     }
+}
+
+@Composable
+private fun intervalLabel(hours: Int): String = when (hours) {
+    24 -> stringResource(R.string.interval_24)
+    72 -> stringResource(R.string.interval_72)
+    168 -> stringResource(R.string.interval_week)
+    else -> stringResource(R.string.interval_hours, hours)
 }
 
 @Composable

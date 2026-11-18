@@ -24,11 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.local.FavoriteKind
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
@@ -60,16 +63,6 @@ private sealed interface FavoritesEntry {
         val itemCount: Int,
     ) : FavoritesEntry {
         override val key: String get() = GroupKey(scope, name).key
-
-        val subtitle: String
-            get() = when (scope) {
-                GroupScope.LIVE -> "${scope.label} · " + countLabel(itemCount, "kanal", "kanaler")
-                GroupScope.MOVIES -> "${scope.label} · " + countLabel(itemCount, "film", "filmer")
-                GroupScope.SERIES -> "${scope.label} · " + countLabel(itemCount, "serie", "serier")
-            }
-
-        private fun countLabel(count: Int, singular: String, plural: String): String =
-            "$count ${if (count == 1) singular else plural}"
     }
 
     data class Item(
@@ -192,14 +185,18 @@ fun FavoritesPane(
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
             )
             Text(
-                text = "${favorites.size} sparade",
+                text = pluralStringResource(
+                    R.plurals.favorites_saved_count,
+                    favorites.size,
+                    favorites.size,
+                ),
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
             Spacer(modifier = Modifier.weight(1f))
             SortButton(
                 sort = activeSort,
                 onSortChange = { chosen -> onSortChange(kind, chosen) },
-                title = "favoriterna",
+                title = stringResource(R.string.favorites_sort_title),
                 testTagPrefix = "favorites",
             )
         }
@@ -214,11 +211,12 @@ fun FavoritesPane(
                     FavoriteKind.SERIES -> series is Loadable.Ready
                     FavoriteKind.GROUP -> true
                 }
+                val chipLabel = stringResource(category.labelRes)
                 TvButton(
                     label = if (ready) {
-                        "${category.label} (${counts[category] ?: 0})"
+                        "$chipLabel (${counts[category] ?: 0})"
                     } else {
-                        "${category.label} (…)"
+                        "$chipLabel (…)"
                     },
                     onClick = {
                         kind = category
@@ -233,7 +231,7 @@ fun FavoritesPane(
         if (stranded > 0) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "$stranded favorit(er) finns inte i den inlästa katalogen just nu och visas därför inte.",
+                text = pluralStringResource(R.plurals.favorites_stranded, stranded, stranded),
                 style = TextStyle(fontSize = 11.sp, color = TextMuted),
             )
         }
@@ -255,11 +253,11 @@ fun FavoritesPane(
                         when (entry) {
                             is FavoritesEntry.Group -> MediaCard(
                                 title = entry.name,
-                                subtitle = entry.subtitle,
+                                subtitle = groupSubtitle(entry.scope, entry.itemCount),
                                 imageUrl = null,
                                 favorite = true,
                                 poster = false,
-                                badge = "GRUPP",
+                                badge = stringResource(R.string.favorites_group_badge),
                                 onClick = { onOpenGroup(entry.scope, entry.name) },
                                 onToggleFavorite = { onToggleFavorite(entry.key) },
                                 modifier = Modifier.width(220.dp).then(focusModifier),
@@ -288,15 +286,16 @@ fun FavoritesPane(
                 }
 
                 loading -> LoadingPane(
-                    message = "Hämtar katalogerna…",
+                    message = stringResource(R.string.favorites_loading),
                     modifier = Modifier.fillMaxSize(),
                 )
 
                 else -> EmptyPane(
-                    message = "Inga favoriter i ${kind.label.lowercase()}",
-                    hint = "Markera stjärnan på en kanal, film eller serie så samlas den här, " +
-                        "eller välj en grupp i listan och spara hela kategorin. " +
-                        "Favoriterna sparas per profil och finns kvar efter omstart.",
+                    message = stringResource(
+                        R.string.favorites_empty,
+                        stringResource(kind.labelRes).lowercase(),
+                    ),
+                    hint = stringResource(R.string.favorites_empty_hint),
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -306,22 +305,37 @@ fun FavoritesPane(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TvButton(
-                label = "Till Live-TV",
+                label = stringResource(R.string.favorites_open_live),
                 onClick = { onOpenSection(LibrarySection.LIVE) },
                 modifier = Modifier.testTag("favorites_open_live"),
             )
             TvButton(
-                label = "Till filmer",
+                label = stringResource(R.string.favorites_open_movies),
                 onClick = { onOpenSection(LibrarySection.MOVIES) },
                 modifier = Modifier.testTag("favorites_open_movies"),
             )
             TvButton(
-                label = "Till serier",
+                label = stringResource(R.string.favorites_open_series),
                 onClick = { onOpenSection(LibrarySection.SERIES) },
                 modifier = Modifier.testTag("favorites_open_series"),
             )
         }
     }
+}
+
+/** Subtitle of a saved group: which catalog it belongs to and how many items it holds now. */
+@Composable
+private fun groupSubtitle(scope: GroupScope, count: Int): String {
+    val quantity = when (scope) {
+        GroupScope.LIVE -> R.plurals.group_count_channels
+        GroupScope.MOVIES -> R.plurals.group_count_movies
+        GroupScope.SERIES -> R.plurals.group_count_series
+    }
+    return stringResource(
+        R.string.favorites_group_subtitle,
+        stringResource(scope.labelRes),
+        pluralStringResource(quantity, count, count),
+    )
 }
 
 /** The chips, in the order a viewer thinks of the content. Saved groups live inside each of them. */

@@ -1,17 +1,19 @@
 package com.northstream.tv.data.local
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.northstream.tv.R
 
 /**
  * What a favourite points at. The persisted key keeps the historical
  * `live:` / `vod:` / `series:` prefixes, so favourites saved by earlier versions (which used
  * exactly those strings) keep working without a migration step.
  */
-enum class FavoriteKind(val prefix: String, val label: String) {
-    CHANNEL("live", "Kanaler"),
-    MOVIE("vod", "Filmer"),
-    SERIES("series", "Serier"),
-    GROUP("group", "Grupper"),
+enum class FavoriteKind(val prefix: String, @StringRes val labelRes: Int) {
+    CHANNEL("live", R.string.kind_channels),
+    MOVIE("vod", R.string.kind_movies),
+    SERIES("series", R.string.kind_series),
+    GROUP("group", R.string.kind_groups),
     ;
 
     /** Stable key for one item: the provider id, never a list position. */
@@ -29,10 +31,10 @@ enum class FavoriteKind(val prefix: String, val label: String) {
  * Which catalog a saved group belongs to. Group names are only unique inside one section:
  * a provider can have "Sport" among both channels and movies, and those are two different groups.
  */
-enum class GroupScope(val id: String, val label: String) {
-    LIVE("live", "Live-TV"),
-    MOVIES("vod", "Filmer"),
-    SERIES("series", "Serier"),
+enum class GroupScope(val id: String, @StringRes val labelRes: Int) {
+    LIVE("live", R.string.group_scope_live),
+    MOVIES("vod", R.string.group_scope_movies),
+    SERIES("series", R.string.group_scope_series),
     ;
 
     companion object {

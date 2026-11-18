@@ -32,7 +32,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +48,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import com.northstream.tv.R
+import com.northstream.tv.core.AppText
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.model.Episode
@@ -199,14 +204,14 @@ fun SeriesDetailPane(
 
         when (val current = state) {
             Loadable.Loading -> LoadingPane(
-                message = "Hämtar säsonger och avsnitt…",
+                message = stringResource(R.string.series_loading),
                 modifier = Modifier.weight(1f),
             )
 
             is Loadable.Failed -> ErrorPane(
-                title = "Kunde inte hämta serien",
+                title = stringResource(R.string.series_error),
                 message = current.message,
-                hint = "Kontrollera nätverket och försök igen.",
+                hint = stringResource(R.string.series_error_hint),
                 onRetry = viewModel::retry,
                 modifier = Modifier.weight(1f),
             )
@@ -215,8 +220,8 @@ fun SeriesDetailPane(
                 val seasons = current.value.seasons
                 if (seasons.isEmpty()) {
                     EmptyPane(
-                        message = "Serien har inga avsnitt tillgängliga",
-                        hint = "Leverantören returnerade ingen avsnittsinformation.",
+                        message = stringResource(R.string.series_no_episodes),
+                        hint = stringResource(R.string.series_no_episodes_hint),
                         modifier = Modifier.weight(1f),
                     )
                 } else {
@@ -304,8 +309,20 @@ private fun SeriesHeader(
                 values = listOf(
                     series.year?.takeIf { it.isNotBlank() },
                     formatRating(series.rating)?.let { "★ $it" },
-                    detail?.let { "${it.seasons.size} säsonger" },
-                    detail?.let { "${it.episodeCount} avsnitt" },
+                    detail?.let {
+                        pluralStringResource(
+                            R.plurals.series_season_count,
+                            it.seasons.size,
+                            it.seasons.size,
+                        )
+                    },
+                    detail?.let {
+                        pluralStringResource(
+                            R.plurals.series_episode_count,
+                            it.episodeCount,
+                            it.episodeCount,
+                        )
+                    },
                 ),
                 highlightFirst = true,
             )
@@ -313,7 +330,7 @@ private fun SeriesHeader(
                 ?: detail?.plot?.takeIf { it.isNotBlank() }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = plot ?: "Leverantören skickade ingen beskrivning för den här serien.",
+                text = plot ?: stringResource(R.string.series_no_plot),
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -322,9 +339,12 @@ private fun SeriesHeader(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvButton(
                     label = if (resumable != null) {
-                        "▶  Fortsätt ${resumable.episodeLabel()}"
+                        stringResource(
+                            R.string.series_resume,
+                            resumable.episodeLabel(LocalContext.current),
+                        )
                     } else {
-                        "▶  Spela första avsnittet"
+                        stringResource(R.string.series_play_first)
                     },
                     onClick = onResume,
                     modifier = Modifier
@@ -332,12 +352,14 @@ private fun SeriesHeader(
                         .testTag("series_resume"),
                 )
                 TvButton(
-                    label = if (favorite) "★ Favorit" else "☆ Favorit",
+                    label = stringResource(
+                        if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
+                    ),
                     onClick = onToggleFavorite,
                     modifier = Modifier.testTag("series_favorite"),
                 )
                 TvButton(
-                    label = "‹ Tillbaka",
+                    label = stringResource(R.string.action_back),
                     onClick = onBack,
                     modifier = Modifier.testTag("btn_back"),
                 )
@@ -377,7 +399,11 @@ private fun SeasonSelector(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${season.episodes.size} avsnitt",
+                    text = pluralStringResource(
+                        R.plurals.series_episode_count,
+                        season.episodes.size,
+                        season.episodes.size,
+                    ),
                     style = TextStyle(fontSize = 11.sp, color = TextMuted),
                 )
             }
@@ -399,8 +425,8 @@ private fun EpisodeList(
 ) {
     if (season.episodes.isEmpty()) {
         EmptyPane(
-            message = "Säsongen har inga avsnitt",
-            hint = "Välj en annan säsong.",
+            message = stringResource(R.string.season_empty),
+            hint = stringResource(R.string.season_empty_hint),
             modifier = modifier,
         )
         return
@@ -452,17 +478,20 @@ private fun EpisodeList(
                             )
                             when {
                                 episode.id == lastWatchedEpisodeId && entry != null ->
-                                    StatusBadge(text = "SENAST SEDD")
+                                    StatusBadge(text = stringResource(R.string.episode_last_watched))
 
-                                entry != null -> StatusBadge(text = "PÅBÖRJAD")
+                                entry != null ->
+                                    StatusBadge(text = stringResource(R.string.episode_started))
                             }
                         }
                         Text(
                             text = buildList {
                                 add(episode.duration?.takeIf { it.isNotBlank() }?.let { d ->
                                     formatRuntimeLabel(d) ?: d
-                                } ?: "Speltid okänd")
-                                minutesLeft?.let { add("$it min kvar") }
+                                } ?: stringResource(R.string.episode_duration_unknown))
+                                minutesLeft?.let {
+                                    add(stringResource(R.string.home_minutes_left, it))
+                                }
                             }.joinToString(" · "),
                             style = TextStyle(fontSize = 11.sp, color = TextMuted),
                             maxLines = 1,
@@ -494,13 +523,13 @@ private fun EpisodeList(
     }
 }
 
-private fun ContinueWatchingEntry.episodeLabel(): String {
+private fun ContinueWatchingEntry.episodeLabel(context: android.content.Context): String {
     val season = seasonNumber
     val number = episodeNumber
     return if (season != null && number != null) {
-        "${season}x$number"
+        context.getString(R.string.episode_short_label, season, number)
     } else {
-        episodeTitle.orEmpty().ifBlank { "avsnittet" }
+        episodeTitle.orEmpty().ifBlank { context.getString(R.string.episode_fallback) }
     }
 }
 
@@ -535,7 +564,7 @@ class SeriesDetailViewModel(
             } catch (error: Exception) {
                 Loadable.Failed(
                     error.message?.takeIf { it.isNotBlank() }
-                        ?: "Ett oväntat fel inträffade. Försök igen.",
+                        ?: AppText.get(R.string.error_unexpected),
                 )
             }
         }

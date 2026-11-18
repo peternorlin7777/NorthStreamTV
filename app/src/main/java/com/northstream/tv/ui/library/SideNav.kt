@@ -20,12 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.components.NavIconKind
 import com.northstream.tv.ui.components.NavPill
@@ -64,7 +66,7 @@ fun SideNav(
 
         LibrarySection.entries.forEachIndexed { index, entry ->
             NavPill(
-                label = entry.label,
+                label = stringResource(entry.labelRes),
                 selected = section == entry,
                 onClick = { onSelect(entry) },
                 icon = entry.icon,
@@ -82,7 +84,7 @@ fun SideNav(
         Spacer(modifier = Modifier.weight(1f))
 
         NavPill(
-            label = "‹  Byt profil",
+            label = stringResource(R.string.nav_switch_profile),
             selected = false,
             onClick = onBack,
             icon = NavIconKind.PROFILE,
@@ -90,7 +92,7 @@ fun SideNav(
             modifier = Modifier.testTag("btn_back"),
         )
         Text(
-            text = "Krypterad lagring · Media3",
+            text = stringResource(R.string.nav_footer),
             style = TextStyle(fontSize = 10.sp, color = TextMuted),
             maxLines = 1,
             modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 6.dp),

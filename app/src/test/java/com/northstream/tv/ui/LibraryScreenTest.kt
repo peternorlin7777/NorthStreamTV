@@ -54,7 +54,7 @@ import org.robolectric.annotation.Config
 /** Library UI driven by an in-memory repository; no network and no real credentials. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class LibraryScreenTest {
 
     @get:Rule

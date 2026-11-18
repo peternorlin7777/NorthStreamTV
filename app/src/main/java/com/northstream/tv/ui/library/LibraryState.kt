@@ -1,5 +1,7 @@
 package com.northstream.tv.ui.library
 
+import androidx.annotation.StringRes
+import com.northstream.tv.R
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.ContentSort
@@ -33,11 +35,7 @@ data class CatalogRefresh(
     val busy: Boolean = false,
     val available: Boolean = false,
     val onRefresh: () -> Unit = {},
-) {
-    /** `hämtad 12 nov 09:14`, or null when the moment is unknown. */
-    val statusLabel: String?
-        get() = lastFetchedAtMillis?.let { "hämtad ${formatFetchedAt(it)}" }
-}
+)
 
 /** Short local label for the moment a catalog was downloaded. */
 internal fun formatFetchedAt(millis: Long): String =
@@ -57,13 +55,13 @@ data class CatalogUiState(
 )
 
 /** Top-level destinations in the profile workspace, in rail order. */
-enum class LibrarySection(val label: String) {
-    HOME("Hem"),
-    LIVE("Live-TV"),
-    MOVIES("Filmer"),
-    SERIES("Serier"),
-    FAVORITES("Favoriter"),
-    GUIDE("TV-guide"),
-    SEARCH("Sök"),
-    SETTINGS("Inställningar"),
+enum class LibrarySection(@StringRes val labelRes: Int) {
+    HOME(R.string.nav_home),
+    LIVE(R.string.nav_live),
+    MOVIES(R.string.nav_movies),
+    SERIES(R.string.nav_series),
+    FAVORITES(R.string.nav_favorites),
+    GUIDE(R.string.nav_guide),
+    SEARCH(R.string.nav_search),
+    SETTINGS(R.string.nav_settings),
 }

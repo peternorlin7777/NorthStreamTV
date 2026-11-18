@@ -1,5 +1,7 @@
 package com.northstream.tv.ui.library
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,13 +26,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
@@ -65,7 +70,7 @@ private data class HomeCard(
 
 private data class HomeRow(
     val id: String,
-    val title: String,
+    @param:StringRes val titleRes: Int,
     val section: LibrarySection,
     val cards: List<HomeCard>,
 )
@@ -96,8 +101,18 @@ fun HomePane(
     val movieItems = movies.valueOrNull()?.items.orEmpty()
     val seriesItems = series.valueOrNull()?.items.orEmpty()
 
-    val rows = remember(source.id, channels, movieItems, seriesItems, favorites, continueWatching) {
+    val context = LocalContext.current
+    val rows = remember(
+        source.id,
+        channels,
+        movieItems,
+        seriesItems,
+        favorites,
+        continueWatching,
+        context,
+    ) {
         buildHomeRows(
+            context = context,
             source = source,
             channels = channels,
             movies = movieItems,
@@ -146,19 +161,19 @@ fun HomePane(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = summary(channels.size, movieItems.size, seriesItems.size),
+                    text = summary(context, channels.size, movieItems.size, seriesItems.size),
                     style = TextStyle(fontSize = 13.sp, color = TextMuted),
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvButton(
-                        label = "▶  Live-TV",
+                        label = stringResource(R.string.home_live_cta),
                         onClick = { onOpenSection(LibrarySection.LIVE) },
                         modifier = Modifier.testTag("home_open_live"),
                     )
                     TvButton(
-                        label = "TV-guide",
+                        label = stringResource(R.string.home_guide_cta),
                         onClick = { onOpenSection(LibrarySection.GUIDE) },
                         modifier = Modifier.testTag("home_open_guide"),
                     )
@@ -170,14 +185,13 @@ fun HomePane(
 
         when {
             loading && rows.isEmpty() -> LoadingPane(
-                message = "Hämtar kataloger från servern…",
+                message = stringResource(R.string.home_loading),
                 modifier = Modifier.weight(1f),
             )
 
             rows.isEmpty() -> EmptyPane(
-                message = "Inget att visa ännu",
-                hint = "Katalogen laddas när profilen är ansluten. Öppna Live-TV, Filmer eller " +
-                    "Serier i menyn till vänster.",
+                message = stringResource(R.string.home_empty),
+                hint = stringResource(R.string.home_empty_hint),
                 modifier = Modifier.weight(1f),
             )
 
@@ -186,7 +200,7 @@ fun HomePane(
                 verticalArrangement = Arrangement.spacedBy(22.dp),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                items(rows, key = { it.title }) { row ->
+                items(rows, key = { it.id }) { row ->
                     HomeRowContent(
                         row = row,
                         favorites = favorites,
@@ -220,13 +234,13 @@ private fun HomeRowContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = row.title,
+                text = stringResource(row.titleRes),
                 style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 modifier = Modifier.weight(1f),
             )
             if (row.section != LibrarySection.HOME) {
                 TvButton(
-                    label = "Visa alla",
+                    label = stringResource(R.string.home_show_all),
                     onClick = { onOpenSection(row.section) },
                     modifier = Modifier.testTag("home_more_${row.section.name.lowercase()}"),
                 )
@@ -275,17 +289,25 @@ private fun HomeRowContent(
     }
 }
 
-private fun summary(channels: Int, movies: Int, series: Int): String = buildList {
-    if (channels > 0) add("$channels kanaler")
-    if (movies > 0) add("$movies filmer")
-    if (series > 0) add("$series serier")
-}.joinToString(" · ").ifEmpty { "Laddar…" }
+private fun summary(context: Context, channels: Int, movies: Int, series: Int): String = buildList {
+    val res = context.resources
+    if (channels > 0) {
+        add(res.getQuantityString(R.plurals.home_summary_channels, channels, channels))
+    }
+    if (movies > 0) {
+        add(res.getQuantityString(R.plurals.home_summary_movies, movies, movies))
+    }
+    if (series > 0) {
+        add(res.getQuantityString(R.plurals.home_summary_series, series, series))
+    }
+}.joinToString(" · ").ifEmpty { context.getString(R.string.loading) }
 
 /**
  * Builds the rows from already-loaded data. Nothing is invented: a row exists only when the
  * provider returned the content (and, for "new", only when it sent an `added` timestamp).
  */
 private fun buildHomeRows(
+    context: Context,
     source: PlaylistSource,
     channels: List<Channel>,
     movies: List<Movie>,
@@ -330,12 +352,12 @@ private fun buildHomeRows(
                 HomeCard(
                     key = entry.key,
                     title = channel.name,
-                    subtitle = "Senast sedd",
+                    subtitle = context.getString(R.string.home_last_watched),
                     imageUrl = channel.logoUrl,
                     poster = false,
                     favoriteKey = "live:${channel.id}",
                     progress = entry.progress.takeIf { it > 0f },
-                    badge = "FORTSÄTT",
+                    badge = context.getString(R.string.home_badge_continue),
                     request = PlaybackRequests.live(source, channel),
                 )
             }
@@ -344,12 +366,12 @@ private fun buildHomeRows(
                 HomeCard(
                     key = entry.key,
                     title = movie.name,
-                    subtitle = remaining(entry),
+                    subtitle = remaining(entry, context),
                     imageUrl = movie.logoUrl,
                     poster = true,
                     favoriteKey = "vod:${movie.id}",
                     progress = entry.progress,
-                    badge = "FORTSÄTT",
+                    badge = context.getString(R.string.home_badge_continue),
                     request = PlaybackRequests.movie(movie),
                 )
             }
@@ -368,20 +390,24 @@ private fun buildHomeRows(
                 )
                 val label = listOfNotNull(
                     entry.seasonNumber?.let { season ->
-                        entry.episodeNumber?.let { number -> "S$season A$number" }
+                        entry.episodeNumber?.let { number ->
+                            context.getString(R.string.home_episode_label, season, number)
+                        }
                     },
                     entry.episodeTitle?.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 HomeCard(
                     key = entry.key,
                     title = seriesName,
-                    subtitle = listOfNotNull(label.takeIf { it.isNotBlank() }, remaining(entry))
-                        .joinToString(" · "),
+                    subtitle = listOfNotNull(
+                        label.takeIf { it.isNotBlank() },
+                        remaining(entry, context),
+                    ).joinToString(" · "),
                     imageUrl = summary.coverUrl ?: entry.imageUrl,
                     poster = true,
                     favoriteKey = "series:${summary.id}",
                     progress = entry.progress,
-                    badge = "FORTSÄTT",
+                    badge = context.getString(R.string.home_badge_continue),
                     series = summary,
                     seriesEpisodeId = entry.key.substringAfter(':', "").takeIf { it.isNotBlank() },
                 )
@@ -445,7 +471,7 @@ private fun buildHomeRows(
                 imageUrl = movie.logoUrl,
                 poster = true,
                 favoriteKey = "vod:${movie.id}",
-                badge = "NY",
+                badge = context.getString(R.string.home_badge_new),
                 request = PlaybackRequests.movie(movie),
             )
         }
@@ -467,25 +493,37 @@ private fun buildHomeRows(
         }
 
     return listOfNotNull(
-        HomeRow("continue", "Fortsätt titta", LibrarySection.HOME, continueCards)
+        HomeRow("continue", R.string.home_row_continue, LibrarySection.HOME, continueCards)
             .takeIf { it.cards.isNotEmpty() },
-        HomeRow("favourite_channels", "Favoritkanaler", LibrarySection.FAVORITES, favouriteChannels)
+        HomeRow(
+            "favourite_channels",
+            R.string.home_row_favorite_channels,
+            LibrarySection.FAVORITES,
+            favouriteChannels,
+        ).takeIf { it.cards.isNotEmpty() },
+        HomeRow(
+            "favourite_movies",
+            R.string.home_row_favorite_movies,
+            LibrarySection.FAVORITES,
+            favouriteMovies,
+        ).takeIf { it.cards.isNotEmpty() },
+        HomeRow(
+            "favourite_series",
+            R.string.home_row_favorite_series,
+            LibrarySection.FAVORITES,
+            favouriteSeries,
+        ).takeIf { it.cards.isNotEmpty() },
+        HomeRow("new_movies", R.string.home_row_new_movies, LibrarySection.MOVIES, newestMovies)
             .takeIf { it.cards.isNotEmpty() },
-        HomeRow("favourite_movies", "Favoritfilmer", LibrarySection.FAVORITES, favouriteMovies)
-            .takeIf { it.cards.isNotEmpty() },
-        HomeRow("favourite_series", "Favoritserier", LibrarySection.FAVORITES, favouriteSeries)
-            .takeIf { it.cards.isNotEmpty() },
-        HomeRow("new_movies", "Nya filmer", LibrarySection.MOVIES, newestMovies)
-            .takeIf { it.cards.isNotEmpty() },
-        HomeRow("new_series", "Nya serier", LibrarySection.SERIES, newestSeries)
+        HomeRow("new_series", R.string.home_row_new_series, LibrarySection.SERIES, newestSeries)
             .takeIf { it.cards.isNotEmpty() },
     )
 }
 
-private fun remaining(entry: ContinueWatchingEntry): String {
-    if (entry.durationMs <= 0) return "Fortsätt titta"
+private fun remaining(entry: ContinueWatchingEntry, context: Context): String {
+    if (entry.durationMs <= 0) return context.getString(R.string.home_resume_unknown)
     val left = ((entry.durationMs - entry.positionMs) / 60_000).coerceAtLeast(1)
-    return "$left min kvar"
+    return context.getString(R.string.home_minutes_left, left)
 }
 
 private const val NEWEST_LIMIT = 20

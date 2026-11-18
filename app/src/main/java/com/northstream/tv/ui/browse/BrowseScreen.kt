@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Channel
@@ -107,7 +110,7 @@ fun BrowseScreen(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             TvButton(
-                label = "‹ Tillbaka",
+                label = stringResource(R.string.action_back),
                 onClick = onBack,
                 modifier = Modifier.testTag("btn_back"),
             )
@@ -120,9 +123,13 @@ fun BrowseScreen(
                 )
                 Text(
                     text = when (val current = state) {
-                        is BrowseUiState.Ready -> "${current.totalChannels} kanaler"
-                        is BrowseUiState.Error -> "Fel"
-                        BrowseUiState.Loading -> "Laddar…"
+                        is BrowseUiState.Ready -> pluralStringResource(
+                            R.plurals.browse_channel_count,
+                            current.totalChannels,
+                            current.totalChannels,
+                        )
+                        is BrowseUiState.Error -> stringResource(R.string.browse_error_short)
+                        BrowseUiState.Loading -> stringResource(R.string.loading)
                     },
                     style = TextStyle(fontSize = 13.sp, color = TextMuted),
                 )
@@ -130,14 +137,16 @@ fun BrowseScreen(
             TvTextField(
                 value = (state as? BrowseUiState.Ready)?.query.orEmpty(),
                 onValueChange = viewModel::search,
-                label = "Sök kanal…",
+                label = stringResource(R.string.live_search_hint),
                 modifier = Modifier
                     .width(320.dp)
                     .testTag("field_search"),
             )
             if (favoritesStore != null) {
                 TvButton(
-                    label = if (onlyFavorites) "★ Favoriter" else "☆ Favoriter",
+                    label = stringResource(
+                        if (onlyFavorites) R.string.catalog_favorites_on else R.string.catalog_favorites_off,
+                    ),
                     onClick = { onlyFavorites = !onlyFavorites },
                     modifier = Modifier.testTag("btn_browse_favorites"),
                 )
@@ -147,7 +156,10 @@ fun BrowseScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         when (val current = state) {
-            BrowseUiState.Loading -> CenteredMessage("Laddar spellistan…", Modifier.weight(1f))
+            BrowseUiState.Loading -> CenteredMessage(
+                stringResource(R.string.browse_loading),
+                Modifier.weight(1f),
+            )
             is BrowseUiState.Error -> ErrorMessage(
                 message = current.message,
                 onRetry = viewModel::retry,
@@ -170,7 +182,7 @@ fun BrowseScreen(
                 if (visible.isEmpty()) {
                     Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Inga favoritkanaler ännu",
+                            text = stringResource(R.string.browse_no_favorites),
                             style = TextStyle(fontSize = 16.sp, color = TextMuted),
                         )
                     }
@@ -216,7 +228,7 @@ private fun CategoryColumn(
                     .testTag("category_all"),
             ) {
                 Text(
-                    text = "Alla kanaler",
+                    text = stringResource(R.string.browse_all_channels),
                     style = TextStyle(fontSize = 15.sp, color = TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -251,7 +263,7 @@ private fun ChannelGrid(
     if (channels.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "Inga kanaler matchar.",
+                text = stringResource(R.string.browse_no_channels),
                 style = TextStyle(fontSize = 16.sp, color = TextMuted),
             )
         }
@@ -283,6 +295,9 @@ private fun ChannelCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
+    val favoriteDescription = stringResource(
+        if (favorite) R.string.favorite_remove_channel else R.string.favorite_add_channel,
+    )
     FocusableTile(
         onClick = onClick,
         modifier = Modifier
@@ -303,7 +318,7 @@ private fun ChannelCard(
                     .testTag("channel_fav_${channel.id}")
                     .clickable(onClick = onToggleFavorite)
                     .semantics {
-                        contentDescription = if (favorite) "Ta bort favoritkanal" else "Lägg till favoritkanal"
+                        contentDescription = favoriteDescription
                     }
                     .padding(4.dp),
             ) {
@@ -352,7 +367,7 @@ private fun ErrorMessage(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "Kunde inte ladda kanalerna",
+                text = stringResource(R.string.browse_error),
                 style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
             )
             Text(
@@ -361,19 +376,19 @@ private fun ErrorMessage(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "Kontrollera nätverket och källans adress. Demokanalerna fungerar offline.",
+                text = stringResource(R.string.browse_error_hint),
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
                 textAlign = TextAlign.Center,
             )
             TvButton(
-                label = "Försök igen",
+                label = stringResource(R.string.retry),
                 onClick = onRetry,
                 modifier = Modifier
                     .focusRequester(retryFocus)
                     .testTag("btn_retry"),
             )
             TvButton(
-                label = "Tillbaka till källor",
+                label = stringResource(R.string.browse_back_to_sources),
                 onClick = onBack,
                 modifier = Modifier.testTag("btn_error_back"),
             )

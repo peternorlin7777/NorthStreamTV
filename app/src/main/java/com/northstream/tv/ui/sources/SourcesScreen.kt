@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,6 +38,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.DemoPlaylist
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.model.PlaylistSource
@@ -81,11 +83,11 @@ fun SourcesScreen(
             .padding(horizontal = 48.dp, vertical = 30.dp),
     ) {
         Text(
-            text = "NorthStream TV",
+            text = stringResource(R.string.app_name),
             style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
         )
         Text(
-            text = "IPTV-spelare för Android TV · Xtream Codes och M3U/M3U8",
+            text = stringResource(R.string.sources_subtitle),
             style = TextStyle(fontSize = 15.sp, color = TextMuted),
         )
 
@@ -93,21 +95,21 @@ fun SourcesScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             TvButton(
-                label = "Lägg till Xtream Codes",
+                label = stringResource(R.string.sources_add_xtream),
                 onClick = { dialog = SourceDialog.XTREAM },
                 modifier = Modifier
                     .focusRequester(xtreamFocus)
                     .testTag("btn_add_xtream"),
             )
             TvButton(
-                label = "Lägg till M3U/M3U8",
+                label = stringResource(R.string.sources_add_m3u),
                 onClick = { dialog = SourceDialog.M3U },
                 modifier = Modifier
                     .focusRequester(m3uFocus)
                     .testTag("btn_add_m3u"),
             )
             TvButton(
-                label = "Öppna demokanaler",
+                label = stringResource(R.string.sources_open_demo),
                 onClick = onOpenDemo,
                 modifier = Modifier.testTag("btn_demo"),
             )
@@ -116,15 +118,14 @@ fun SourcesScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Profiler och lösenord sparas krypterat på enheten. " +
-                "Sparade profiler: ${sources.size}.",
+            text = stringResource(R.string.sources_storage_note, sources.size),
             style = TextStyle(fontSize = 12.sp, color = TextMuted),
         )
 
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Dina profiler",
+            text = stringResource(R.string.sources_your_profiles),
             style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
         )
 
@@ -132,8 +133,7 @@ fun SourcesScreen(
 
         if (sources.isEmpty()) {
             Text(
-                text = "Inga profiler ännu. Lägg till ett Xtream-konto eller öppna demokanalerna " +
-                    "(öppna, offentliga testströmmar).",
+                text = stringResource(R.string.sources_empty),
                 style = TextStyle(fontSize = 15.sp, color = TextMuted),
             )
         }
@@ -189,6 +189,7 @@ private fun SourceRow(
     onDelete: () -> Unit,
 ) {
     val isDemo = source.id == DemoPlaylist.source.id
+    val demoLabel = stringResource(R.string.sources_testdata)
     val typeLabel = when (source.type) {
         SourceType.M3U -> "M3U/M3U8"
         SourceType.XTREAM -> "Xtream Codes"
@@ -214,13 +215,13 @@ private fun SourceRow(
                     append(typeLabel)
                     source.username?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
                     append(" · ").append(source.url)
-                    if (isDemo) append(" · Testdata")
+                    if (isDemo) append(" · ").append(demoLabel)
                 },
                 style = TextStyle(fontSize = 13.sp, color = if (isDemo) Accent else TextMuted),
             )
         }
         TvButton(
-            label = "Ta bort",
+            label = stringResource(R.string.sources_delete),
             onClick = onDelete,
             modifier = Modifier.testTag("btn_delete_${source.id}"),
         )
@@ -236,6 +237,8 @@ private fun M3uSourceDialog(
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val urlRequired = stringResource(R.string.error_url_required)
+    val defaultName = stringResource(R.string.m3u_name_default)
     val urlFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -263,7 +266,7 @@ private fun M3uSourceDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Lägg till M3U/M3U8",
+                    text = stringResource(R.string.m3u_dialog_title),
                     style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 )
 
@@ -276,7 +279,7 @@ private fun M3uSourceDialog(
                     TvTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = "Namn (valfritt)",
+                        label = stringResource(R.string.m3u_name_label),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("field_name"),
@@ -287,7 +290,7 @@ private fun M3uSourceDialog(
                             url = it
                             error = null
                         },
-                        label = "Spellistans URL (http/https)",
+                        label = stringResource(R.string.m3u_url_label),
                         keyboardType = KeyboardType.Uri,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -311,21 +314,21 @@ private fun M3uSourceDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                 ) {
                     TvButton(
-                        label = "Avbryt",
+                        label = stringResource(R.string.cancel),
                         onClick = onDismiss,
                         modifier = Modifier.testTag("btn_cancel"),
                     )
                     TvButton(
-                        label = "Spara",
+                        label = stringResource(R.string.save),
                         onClick = {
                             if (url.isBlank()) {
-                                error = "Ange en URL."
+                                error = urlRequired
                                 return@TvButton
                             }
                             onSave(
                                 PlaylistSource(
                                     id = UUID.randomUUID().toString(),
-                                    name = name.trim().ifBlank { "M3U-spellista" },
+                                    name = name.trim().ifBlank { defaultName },
                                     type = SourceType.M3U,
                                     url = url.trim(),
                                 ),

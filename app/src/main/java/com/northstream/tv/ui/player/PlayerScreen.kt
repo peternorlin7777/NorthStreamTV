@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +64,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
@@ -149,21 +151,24 @@ fun PlayerScreen(
                 val next = candidateIndex + 1
                 if (next < active.sources.size) {
                     candidateIndex = next
-                    statusMessage = "Formatet fungerade inte – testar nästa tillgängliga format…"
+                    statusMessage = context.getString(R.string.player_trying_next)
                 } else {
                     buffering = false
                     errorMessage = buildString {
-                        append("Kunde inte spela upp ”${active.title}”.")
+                        append(context.getString(R.string.player_error_title, active.title))
                         append("\n")
                         append(
                             if (active.sources.size > 1) {
-                                "Alla ${active.sources.size} format som leverantören anger nekades."
+                                context.getString(
+                                    R.string.player_error_all_formats,
+                                    active.sources.size,
+                                )
                             } else {
-                                "Strömmen kunde inte öppnas."
+                                context.getString(R.string.player_error_stream)
                             },
                         )
                         append("\n")
-                        append(friendlyReason(error))
+                        append(friendlyReason(error, context))
                     }
                 }
             }
@@ -186,7 +191,10 @@ fun PlayerScreen(
                             }
                             if (!currentRequest.isLive && target > RESUME_MIN_MS) {
                                 player.seekTo(target)
-                                statusMessage = "Fortsätter från ${formatClock(target)}"
+                                statusMessage = context.getString(
+                                    R.string.player_resume_from,
+                                    formatClock(target),
+                                )
                             }
                         }
                     }
@@ -342,7 +350,7 @@ fun PlayerScreen(
 
         if (buffering && errorMessage == null) {
             Text(
-                text = "Buffrar…",
+                text = stringResource(R.string.player_buffering),
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -406,7 +414,7 @@ fun PlayerScreen(
                     modifier = Modifier.padding(40.dp),
                 ) {
                     Text(
-                        text = "Uppspelningen misslyckades",
+                        text = stringResource(R.string.player_failed),
                         style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                     )
                     Text(
@@ -415,8 +423,7 @@ fun PlayerScreen(
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = "Tips: kontrollera att abonnemanget är aktivt och att enheten har " +
-                            "en ledig anslutning hos leverantören.",
+                        text = stringResource(R.string.player_tip),
                         style = TextStyle(fontSize = 12.sp, color = TextMuted),
                         textAlign = TextAlign.Center,
                     )
@@ -425,7 +432,7 @@ fun PlayerScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         TvButton(
-                            label = "Försök igen",
+                            label = stringResource(R.string.retry),
                             onClick = {
                                 errorMessage = null
                                 candidateIndex = 0
@@ -437,7 +444,7 @@ fun PlayerScreen(
                                 .testTag("btn_retry_playback"),
                         )
                         TvButton(
-                            label = "Tillbaka",
+                            label = stringResource(R.string.back),
                             onClick = { closePlayer() },
                             modifier = Modifier.testTag("btn_playback_back"),
                         )
@@ -483,7 +490,7 @@ private fun PlayerControls(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TvButton(
-                label = if (playing) "Pausa" else "Spela",
+                label = stringResource(if (playing) R.string.player_pause else R.string.player_play),
                 onClick = onTogglePlay,
                 modifier = Modifier
                     .focusRequester(playFocus)
@@ -491,30 +498,38 @@ private fun PlayerControls(
                     .testTag("btn_play_pause"),
             )
             TvButton(
-                label = "−10 s",
+                label = stringResource(R.string.player_seek_back),
                 onClick = onSeekBack,
                 modifier = Modifier.testTag("btn_seek_back"),
             )
             TvButton(
-                label = "+10 s",
+                label = stringResource(R.string.player_seek_forward),
                 onClick = onSeekForward,
                 modifier = Modifier.testTag("btn_seek_forward"),
             )
             if (onZap != null) {
                 TvButton(
-                    label = "Kanal −",
+                    label = stringResource(R.string.player_channel_prev),
                     onClick = { onZap(-1) },
                     modifier = Modifier.testTag("btn_channel_prev"),
                 )
                 TvButton(
-                    label = "Kanal +",
+                    label = stringResource(R.string.player_channel_next),
                     onClick = { onZap(1) },
                     modifier = Modifier.testTag("btn_channel_next"),
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "${formatClock(positionMs)} / ${if (durationMs > 0) formatClock(durationMs) else "live"}",
+                text = stringResource(
+                    R.string.player_time,
+                    formatClock(positionMs),
+                    if (durationMs > 0) {
+                        formatClock(durationMs)
+                    } else {
+                        stringResource(R.string.player_live)
+                    },
+                ),
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
         }
@@ -546,6 +561,7 @@ private fun CloseButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = CircleShape
+    val closeDescription = stringResource(R.string.player_close_description)
     Box(
         modifier = modifier
             .size(52.dp)
@@ -553,7 +569,7 @@ private fun CloseButton(
             .background(Color(0xCC000000))
             .border(2.dp, Color(0x66FFFFFF), shape)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Stäng uppspelningen" },
+            .semantics { contentDescription = closeDescription },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -589,28 +605,28 @@ internal fun formatClock(millis: Long): String {
     }
 }
 
-private fun friendlyReason(error: PlaybackException): String = when (error.errorCode) {
+private fun friendlyReason(error: PlaybackException, context: Context): String = when (error.errorCode) {
     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
     PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
-    -> "Servern nekade åtkomst till strömmen (HTTP-fel). Kontrollera konto och anslutningsgräns."
+    -> context.getString(R.string.player_reason_http)
 
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-    -> "Nätverksfel: servern gick inte att nå."
+    -> context.getString(R.string.player_reason_network)
 
-    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "Strömmen finns inte längre på servern."
+    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> context.getString(R.string.player_reason_not_found)
 
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
     PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
     PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
-    -> "Strömformatet kunde inte tolkas av spelaren."
+    -> context.getString(R.string.player_reason_parse)
 
     PlaybackException.ERROR_CODE_DECODING_FAILED,
     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-    -> "Enheten saknar dekoder för strömmen (codec)."
+    -> context.getString(R.string.player_reason_decoder)
 
-    else -> "Teknisk felkod: ${error.errorCodeName}."
+    else -> context.getString(R.string.player_reason_code, error.errorCodeName)
 }
 
 @Composable

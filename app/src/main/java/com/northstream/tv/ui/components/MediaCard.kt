@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.OnPill
 import com.northstream.tv.ui.theme.SurfaceDark
@@ -108,6 +110,9 @@ fun MediaCard(
             // A card without a toggle (the Favoriter categories, which hold everything already)
             // simply has no star.
             onToggleFavorite?.let { toggle ->
+                val favoriteDescription = stringResource(
+                    if (favorite) R.string.favorite_remove else R.string.favorite_add,
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -116,7 +121,7 @@ fun MediaCard(
                         .background(Color(0x99000000))
                         .clickable(onClick = toggle)
                         .semantics {
-                            contentDescription = if (favorite) "Ta bort favorit" else "Lägg till favorit"
+                            contentDescription = favoriteDescription
                         }
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                 ) {

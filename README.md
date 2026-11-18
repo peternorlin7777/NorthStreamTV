@@ -181,6 +181,14 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Kategorier, sökning och favoriter i varje sektion, laddningsindikatorer och tydliga fel per
   sektion – ett trasigt API-område gömmer inte de andra.
 
+### Språk
+
+- Gränssnittet finns på **engelska** (standard, `app/src/main/res/values/strings.xml`) och
+  **svenska** (`app/src/main/res/values-sv/strings.xml`). Alla skärmtexter hämtas med
+  `stringResource`, så ett nytt språk är en ny `values-<språk>`-mapp.
+- Enheter med annat språk än svenska får engelska. Nätverks- och valideringsfel som skapas i
+  datalagret är fortfarande svenska och flyttas till resurser i nästa steg.
+
 ### Övrigt
 
 - M3U/M3U8-spellistor via URL (kanaler, grupper, logotyper, `tvg-id`, `tvg-chno`) som sekundärt
@@ -309,7 +317,7 @@ du behöver inte skriva in uppgifterna igen. Tryck bara på APK:n på TV:n och v
 - Sätter upp **JDK 17 (Temurin)** med Gradle-cache.
 - Installerar **Android SDK** (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`)
   och accepterar licenser – fungerar utan Android Studio.
-- Kör **`./gradlew testDebugUnitTest`** (236 JVM-/Robolectric-tester) och
+- Kör **`./gradlew testDebugUnitTest`** (278 JVM-/Robolectric-tester) och
   **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v7`** som
   den **uppackade** artifacten `app-debug.apk` (`archive: false`), så att webbläsaren – även i

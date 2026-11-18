@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import com.northstream.tv.R
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.FocusRestoreRequest
@@ -140,18 +142,23 @@ fun MovieDetailPane(
             Spacer(modifier = Modifier.height(16.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                year?.let { InfoLine(label = "År", value = it) }
-                genre?.let { InfoLine(label = "Genre", value = it) }
-                runtime?.let { InfoLine(label = "Speltid", value = it) }
-                rating?.let { InfoLine(label = "Betyg", value = "★ $it") }
-                InfoLine(label = "Kategori", value = movie.groupTitle)
+                year?.let { InfoLine(label = stringResource(R.string.info_year), value = it) }
+                genre?.let { InfoLine(label = stringResource(R.string.info_genre), value = it) }
+                runtime?.let { InfoLine(label = stringResource(R.string.info_runtime), value = it) }
+                rating?.let {
+                    InfoLine(label = stringResource(R.string.info_rating), value = "★ $it")
+                }
+                InfoLine(
+                    label = stringResource(R.string.info_category),
+                    value = movie.groupTitle,
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = movie.plot?.takeIf { it.isNotBlank() }
-                    ?: "Leverantören skickade ingen beskrivning för den här filmen.",
+                    ?: stringResource(R.string.movie_no_plot),
                 style = TextStyle(fontSize = 14.sp, color = TextMuted),
                 maxLines = 7,
                 overflow = TextOverflow.Ellipsis,
@@ -161,8 +168,22 @@ fun MovieDetailPane(
             if (resumable) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "Fortsätt titta · ${formatClock(resumePositionMs)} spelat" +
-                        if (resumeDurationMs > 0) " av ${formatClock(resumeDurationMs)}" else "",
+                    text = buildString {
+                        append(
+                            stringResource(
+                                R.string.movie_resume_progress,
+                                formatClock(resumePositionMs),
+                            ),
+                        )
+                        if (resumeDurationMs > 0) {
+                            append(
+                                stringResource(
+                                    R.string.movie_resume_of,
+                                    formatClock(resumeDurationMs),
+                                ),
+                            )
+                        }
+                    },
                     style = TextStyle(fontSize = 12.sp, color = Accent),
                     modifier = Modifier.testTag("movie_detail_resume"),
                 )
@@ -180,9 +201,9 @@ fun MovieDetailPane(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(
                     label = if (resumable) {
-                        "▶  Fortsätt från ${formatClock(resumePositionMs)}"
+                        stringResource(R.string.movie_resume_from, formatClock(resumePositionMs))
                     } else {
-                        "▶  Spela film"
+                        stringResource(R.string.movie_play)
                     },
                     onClick = onPlay,
                     modifier = Modifier
@@ -190,12 +211,14 @@ fun MovieDetailPane(
                         .testTag("movie_detail_play"),
                 )
                 TvButton(
-                    label = if (favorite) "★ Favorit" else "☆ Favorit",
+                    label = stringResource(
+                        if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
+                    ),
                     onClick = onToggleFavorite,
                     modifier = Modifier.testTag("movie_detail_favorite"),
                 )
                 TvButton(
-                    label = "‹ Tillbaka",
+                    label = stringResource(R.string.action_back),
                     onClick = onBack,
                     modifier = Modifier.testTag("movie_detail_back"),
                 )

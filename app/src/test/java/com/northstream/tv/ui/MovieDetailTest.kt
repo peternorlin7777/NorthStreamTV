@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 /** Movies as a first-class library: catalog → information view → playback, with resume. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class MovieDetailTest {
 
     @get:Rule
@@ -178,7 +178,7 @@ class MovieDetailTest {
         assertTrue(compose.onAllNodesWithText("2021").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("Action").fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodesWithText("1 tim 32 min").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(compose.onAllNodesWithText("★ 7.5").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithText("★ 7,5").fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithText("År").assertExists()
         compose.onNodeWithText("Genre").assertExists()
         compose.onNodeWithText("Speltid").assertExists()

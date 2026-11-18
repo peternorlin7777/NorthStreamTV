@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
 /** Catalog → series information → season → episode → playback, with saved positions. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class SeriesFlowTest {
 
     @get:Rule
@@ -225,7 +225,7 @@ class SeriesFlowTest {
         openDetail()
 
         compose.onNodeWithText("2020").assertExists()
-        compose.onNodeWithText("★ 8.2").assertExists()
+        compose.onNodeWithText("★ 8,2").assertExists()
         compose.onNodeWithText("En serie om tester.").assertExists()
 
         compose.onNodeWithTag("series_favorite").performTouchInput { click() }

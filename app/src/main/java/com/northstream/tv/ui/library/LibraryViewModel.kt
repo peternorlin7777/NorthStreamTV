@@ -3,6 +3,8 @@ package com.northstream.tv.ui.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.northstream.tv.R
+import com.northstream.tv.core.AppText
 import com.northstream.tv.data.CatalogMaintenance
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.epg.GuideResult
@@ -180,7 +182,7 @@ class LibraryViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (outOfMemory: OutOfMemoryError) {
-                Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
+                Loadable.Failed(AppText.get(R.string.error_out_of_memory))
             } catch (error: Exception) {
                 Loadable.Failed(userMessage(error))
             }
@@ -223,7 +225,7 @@ class LibraryViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (outOfMemory: OutOfMemoryError) {
-                Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
+                Loadable.Failed(AppText.get(R.string.error_out_of_memory))
             } catch (error: Exception) {
                 Loadable.Failed(userMessage(error))
             }
@@ -255,7 +257,7 @@ class LibraryViewModel(
     } catch (outOfMemory: OutOfMemoryError) {
         // The catalog was too large for this device. Report it as a memory problem, not as a
         // broken Xtream answer, and leave the other sections usable.
-        Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
+        Loadable.Failed(AppText.get(R.string.error_out_of_memory))
     } catch (error: Exception) {
         Loadable.Failed(userMessage(error))
     }
@@ -272,7 +274,7 @@ class LibraryViewModel(
             } catch (outOfMemory: OutOfMemoryError) {
                 // The catalog was too large for this device. Report it as a memory problem, not
                 // as a broken Xtream answer, and leave the other sections usable.
-                Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
+                Loadable.Failed(AppText.get(R.string.error_out_of_memory))
             } catch (error: Exception) {
                 Loadable.Failed(userMessage(error))
             }
@@ -281,12 +283,7 @@ class LibraryViewModel(
 
     private fun userMessage(error: Exception): String =
         error.message?.takeIf { it.isNotBlank() }
-            ?: "Ett oväntat fel inträffade. Försök igen."
-
-    private companion object {
-        const val OUT_OF_MEMORY_MESSAGE =
-            "Katalogen är för stor för enhetens minne. Stäng andra appar och försök igen."
-    }
+            ?: AppText.get(R.string.error_unexpected)
 }
 
 class LibraryViewModelFactory(

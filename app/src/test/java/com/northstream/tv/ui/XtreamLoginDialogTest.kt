@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class XtreamLoginDialogTest {
 
     @get:Rule

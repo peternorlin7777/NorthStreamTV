@@ -21,13 +21,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.epg.GuideProgramme
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.model.Channel
@@ -52,13 +55,13 @@ private sealed interface SearchHit {
     val key: String
     val title: String
     val subtitle: String
-    val badge: String
+    @get:StringRes val badgeRes: Int
 
     data class ChannelHit(val channel: Channel) : SearchHit {
         override val key = "search_channel_${channel.id}"
         override val title = channel.name
         override val subtitle = channel.groupTitle
-        override val badge = "KANAL"
+        override val badgeRes = R.string.search_badge_channel
     }
 
     data class MovieHit(val movie: Movie) : SearchHit {
@@ -69,14 +72,14 @@ private sealed interface SearchHit {
             movie.year,
             formatRating(movie.rating)?.let { "★ $it" },
         ).joinToString(" · ")
-        override val badge = "FILM"
+        override val badgeRes = R.string.search_badge_movie
     }
 
     data class SeriesHit(val series: SeriesSummary) : SearchHit {
         override val key = "search_series_${series.id}"
         override val title = series.name
         override val subtitle = listOfNotNull(series.groupTitle, series.year).joinToString(" · ")
-        override val badge = "SERIE"
+        override val badgeRes = R.string.search_badge_series
     }
 
     data class ProgrammeHit(
@@ -87,12 +90,16 @@ private sealed interface SearchHit {
         override val title = programme.title
         override val subtitle = "${channel.name} · ${formatTime(programme.startMillis)}–" +
             formatTime(programme.endMillis)
-        override val badge = "PROGRAM"
+        override val badgeRes = R.string.search_badge_program
     }
 }
 
 /** A titled group of hits. Groups with no hits never exist, so no empty headings are shown. */
-private data class SearchGroup(val title: String, val hits: List<SearchHit>)
+private data class SearchGroup(
+    @param:StringRes val titleRes: Int,
+    val tag: String,
+    val hits: List<SearchHit>,
+)
 
 /**
  * Unified search over everything the profile has loaded: channels, movies, series and — when the
@@ -148,13 +155,13 @@ fun SearchPane(
     Column(modifier = modifier.fillMaxSize().testTag("search_pane")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "Sök",
+                text = stringResource(R.string.search_title),
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
             )
             TvTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                label = "Kanal, film, serie eller program…",
+                label = stringResource(R.string.search_hint),
                 modifier = Modifier
                     .width(460.dp)
                     .focusRequester(searchFocus)
@@ -162,8 +169,12 @@ fun SearchPane(
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "Söker i ${channels.size} kanaler · ${movieItems.size} filmer · " +
-                    "${seriesItems.size} serier",
+                text = stringResource(
+                    R.string.search_stats,
+                    channels.size,
+                    movieItems.size,
+                    seriesItems.size,
+                ),
                 style = TextStyle(fontSize = 11.sp, color = TextMuted),
             )
         }
@@ -172,20 +183,19 @@ fun SearchPane(
 
         when {
             trimmed.length < MIN_QUERY_LENGTH -> EmptyPane(
-                message = "Sök i hela utbudet",
-                hint = "Skriv minst $MIN_QUERY_LENGTH tecken för att söka bland kanaler, filmer, " +
-                    "serier och program. Använd fjärrkontrollen och tryck OK för att öppna en träff.",
+                message = stringResource(R.string.search_prompt),
+                hint = stringResource(R.string.search_prompt_hint, MIN_QUERY_LENGTH),
                 modifier = Modifier.weight(1f),
             )
 
             loading && groups.isEmpty() -> LoadingPane(
-                message = "Hämtar katalogerna…",
+                message = stringResource(R.string.search_loading),
                 modifier = Modifier.weight(1f),
             )
 
             groups.isEmpty() -> EmptyPane(
-                message = "Inga träffar på ”$trimmed”",
-                hint = "Prova en kortare sökning eller kontrollera stavningen.",
+                message = stringResource(R.string.search_no_hits, trimmed),
+                hint = stringResource(R.string.search_no_hits_hint),
                 modifier = Modifier.weight(1f),
             )
 
@@ -195,15 +205,15 @@ fun SearchPane(
                 contentPadding = PaddingValues(bottom = 20.dp),
             ) {
                 groups.forEach { group ->
-                    item(key = "header_${group.title}") {
+                    item(key = "header_${group.tag}") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("search_group_${group.title.lowercase()}"),
+                                .testTag("search_group_${group.tag}"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = group.title,
+                                text = stringResource(group.titleRes),
                                 style = TextStyle(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -251,7 +261,7 @@ private fun SearchHitRow(
             .testTag(hit.key),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusBadge(text = hit.badge)
+            StatusBadge(text = stringResource(hit.badgeRes))
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -316,10 +326,14 @@ private fun buildSearchGroups(
         .toList()
 
     return listOfNotNull(
-        SearchGroup("Kanaler", channelHits).takeIf { it.hits.isNotEmpty() },
-        SearchGroup("Filmer", movieHits).takeIf { it.hits.isNotEmpty() },
-        SearchGroup("Serier", seriesHits).takeIf { it.hits.isNotEmpty() },
-        SearchGroup("Program i TV-guiden", programmeHits).takeIf { it.hits.isNotEmpty() },
+        SearchGroup(R.string.search_group_channels, "kanaler", channelHits)
+            .takeIf { it.hits.isNotEmpty() },
+        SearchGroup(R.string.search_group_movies, "filmer", movieHits)
+            .takeIf { it.hits.isNotEmpty() },
+        SearchGroup(R.string.search_group_series, "serier", seriesHits)
+            .takeIf { it.hits.isNotEmpty() },
+        SearchGroup(R.string.search_group_programs, "program", programmeHits)
+            .takeIf { it.hits.isNotEmpty() },
     )
 }
 

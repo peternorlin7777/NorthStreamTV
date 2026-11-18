@@ -1,37 +1,417 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NorthStream TV</string>
-    <string name="app_tagline">IPTV-spelare för Android TV</string>
+    <string name="app_name" translatable="false">NorthStream TV</string>
+    <string name="app_tagline">IPTV player for Android TV</string>
 
-    <string name="sources_title">Dina källor</string>
-    <string name="sources_subtitle">Lägg till en M3U/M3U8-spellista eller ett Xtream Codes-konto för att börja titta.</string>
-    <string name="sources_empty">Inga källor ännu. Lägg till en spellista eller öppna demokanalerna.</string>
-    <string name="sources_add_m3u">Lägg till M3U/M3U8</string>
-    <string name="sources_add_xtream">Lägg till Xtream Codes</string>
-    <string name="sources_open_demo">Öppna demokanaler</string>
-    <string name="sources_remove">Ta bort</string>
-    <string name="sources_demo_badge">Testdata</string>
+    <!-- Common -->
+    <string name="error_unexpected">Something unexpected happened. Try again.</string>
+    <string name="error_out_of_memory">The catalog is too large for the device memory. Close other apps and try again.</string>
+    <string name="loading">Loading…</string>
+    <string name="retry">Try again</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="delete">Delete</string>
+    <string name="search">Search</string>
+    <string name="refresh">Refresh</string>
+    <string name="update_now">Update now</string>
+    <string name="updating">Updating…</string>
+    <string name="all">All</string>
+    <string name="error_short">error</string>
 
-    <string name="dialog_cancel">Avbryt</string>
-    <string name="dialog_save">Spara</string>
-    <string name="dialog_m3u_title">Lägg till M3U/M3U8</string>
-    <string name="dialog_xtream_title">Lägg till Xtream Codes</string>
-    <string name="field_name">Namn</string>
-    <string name="field_playlist_url">Spellistans URL</string>
-    <string name="field_server_url">Server-URL (t.ex. http://server:8080)</string>
-    <string name="field_username">Användarnamn</string>
-    <string name="field_password">Lösenord</string>
-    <string name="error_url_required">Ange en URL.</string>
-    <string name="error_credentials_required">Ange användarnamn och lösenord.</string>
+    <!-- Navigation rail -->
+    <string name="nav_home">Home</string>
+    <string name="nav_live">Live TV</string>
+    <string name="nav_movies">Movies</string>
+    <string name="nav_series">Series</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_guide">TV Guide</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_switch_profile">‹  Switch profile</string>
+    <string name="nav_footer">Encrypted storage · Media3</string>
 
-    <string name="browse_all">Alla kanaler</string>
-    <string name="browse_search">Sök kanal…</string>
-    <string name="browse_channels">%1$d kanaler</string>
-    <string name="browse_empty">Inga kanaler matchar.</string>
-    <string name="browse_back">Tillbaka</string>
-    <string name="browse_retry">Försök igen</string>
-    <string name="loading">Laddar…</string>
+    <!-- Home -->
+    <string name="home_live_cta">▶  Live TV</string>
+    <string name="home_guide_cta">TV Guide</string>
+    <string name="home_loading">Fetching catalogs from the server…</string>
+    <string name="home_empty">Nothing to show yet</string>
+    <string name="home_empty_hint">The catalog loads when the profile is connected. Open Live TV, Movies or Series in the menu on the left.</string>
+    <string name="home_show_all">Show all</string>
+    <string name="home_row_continue">Continue watching</string>
+    <string name="home_row_favorite_channels">Favorite channels</string>
+    <string name="home_row_favorite_movies">Favorite movies</string>
+    <string name="home_row_favorite_series">Favorite series</string>
+    <string name="home_row_new_movies">New movies</string>
+    <string name="home_row_new_series">New series</string>
+    <string name="home_last_watched">Last watched</string>
+    <string name="home_badge_continue">CONTINUE</string>
+    <string name="home_badge_new">NEW</string>
+    <string name="home_minutes_left">%1$d min left</string>
+    <string name="home_resume_unknown">Continue watching</string>
+    <string name="home_episode_label">S%1$d E%2$d</string>
 
-    <string name="player_hint">Tryck tillbaka för att stänga</string>
-    <string name="player_error">Kunde inte spela upp strömmen.</string>
+    <plurals name="home_summary_channels">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <plurals name="home_summary_movies">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
+    <plurals name="home_summary_series">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+
+    <!-- Catalog (movies and series) -->
+    <string name="catalog_count">%1$d of %2$d</string>
+    <string name="catalog_loading_short">loading…</string>
+    <string name="catalog_loading">Fetching %1$s from the server…</string>
+    <string name="catalog_error">Could not fetch %1$s</string>
+    <string name="catalog_error_hint">Check the network and that the profile is still valid.</string>
+    <string name="catalog_no_hits">No results</string>
+    <string name="catalog_no_hits_hint">Try another category, another search or turn off the favorites filter.</string>
+    <string name="catalog_categories">Categories</string>
+    <string name="catalog_filter_groups">Filter groups…</string>
+    <string name="catalog_all_groups">All</string>
+    <string name="catalog_no_groups">No groups match</string>
+    <string name="catalog_favorites_on">★ Favorites</string>
+    <string name="catalog_favorites_off">☆ Favorites</string>
+    <string name="catalog_fetched_at">fetched %1$s</string>
+    <string name="catalog_search_hint">Search…</string>
+
+    <!-- Sorting -->
+    <string name="sort_button">Sort: %1$s</string>
+    <string name="sort_dialog_title">Sort %1$s</string>
+    <string name="sort_saved_hint">The choice is saved and applies next time the catalog opens.</string>
+    <string name="sort_standard">Standard (provider order)</string>
+    <string name="sort_standard_short">Standard</string>
+    <string name="sort_newest">Recently added first</string>
+    <string name="sort_newest_short">Recently added</string>
+    <string name="sort_title_asc">Title A–Z</string>
+    <string name="sort_title_asc_short">A–Z</string>
+    <string name="sort_title_desc">Title Z–A</string>
+    <string name="sort_title_desc_short">Z–A</string>
+    <string name="sort_rating">Highest rating first</string>
+    <string name="sort_rating_short">Rating</string>
+    <string name="sort_year">Newest first (year)</string>
+    <string name="sort_year_short">Newest</string>
+
+    <!-- Favorites -->
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_saved">%1$d saved</string>
+    <string name="favorites_sort_title">favorites</string>
+    <string name="favorites_empty">No favorites in %1$s</string>
+    <string name="favorites_empty_hint">Star a channel, movie or series and it is collected here, or select a group in the list and save the whole category. Favorites are saved per profile and survive a restart.</string>
+    <string name="favorites_loading">Fetching the catalogs…</string>
+    <string name="favorites_open_live">Go to Live TV</string>
+    <string name="favorites_open_movies">Go to movies</string>
+    <string name="favorites_open_series">Go to series</string>
+    <string name="favorites_group_badge">GROUP</string>
+    <string name="favorites_group_subtitle">%1$s · %2$s</string>
+    <string name="kind_channels">Channels</string>
+    <string name="kind_movies">Movies</string>
+    <string name="kind_series">Series</string>
+    <string name="kind_groups">Groups</string>
+    <string name="group_scope_live">Live TV</string>
+    <string name="group_scope_movies">Movies</string>
+    <string name="group_scope_series">Series</string>
+
+    <plurals name="favorites_stranded">
+        <item quantity="one">%1$d favorite is not in the loaded catalog right now and is therefore hidden.</item>
+        <item quantity="other">%1$d favorites are not in the loaded catalog right now and are therefore hidden.</item>
+    </plurals>
+    <plurals name="favorites_saved_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
+    <plurals name="group_count_channels">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <plurals name="group_count_movies">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
+    <plurals name="group_count_series">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+
+    <!-- Unified search -->
+    <string name="search_title">Search</string>
+    <string name="search_hint">Channel, movie, series or program…</string>
+    <string name="search_stats">Searching %1$d channels · %2$d movies · %3$d series</string>
+    <string name="search_prompt">Search the whole catalog</string>
+    <string name="search_prompt_hint">Type at least %1$d characters to search channels, movies, series and programs. Use the remote and press OK to open a result.</string>
+    <string name="search_loading">Fetching the catalogs…</string>
+    <string name="search_no_hits">No results for “%1$s”</string>
+    <string name="search_no_hits_hint">Try a shorter search or check the spelling.</string>
+    <string name="search_group_channels">Channels</string>
+    <string name="search_group_movies">Movies</string>
+    <string name="search_group_series">Series</string>
+    <string name="search_group_programs">Programs in the TV guide</string>
+    <string name="search_badge_channel">CHANNEL</string>
+    <string name="search_badge_movie">MOVIE</string>
+    <string name="search_badge_series">SERIES</string>
+    <string name="search_badge_program">PROGRAM</string>
+
+    <!-- TV guide -->
+    <string name="guide_title">TV Guide</string>
+    <string name="guide_status_unavailable">The provider has no TV guide</string>
+    <string name="guide_status_failed">The TV guide could not be fetched</string>
+    <string name="guide_status_loading">Fetching TV guide…</string>
+    <string name="guide_partial">" · showing a selection"</string>
+    <string name="guide_pan_back">◀ 3 h</string>
+    <string name="guide_pan_now">Now</string>
+    <string name="guide_pan_forward">3 h ▶</string>
+    <string name="guide_favorites_on">★ Favorite channels</string>
+    <string name="guide_favorites_off">☆ Favorite channels</string>
+    <string name="guide_visible_span">Showing %1$s–%2$s · browse with ◀/▶ without reloading</string>
+    <string name="guide_loading_channels">Fetching channels for the TV guide…</string>
+    <string name="guide_error_channels">Could not fetch the channels</string>
+    <string name="guide_empty_channels">The profile has no live channels</string>
+    <string name="guide_empty_channels_hint">The TV guide needs live channels to show programs.</string>
+    <string name="guide_loading_schedule">Fetching the TV guide from the provider…</string>
+    <string name="guide_error_title">Could not fetch the TV guide</string>
+    <string name="guide_error_hint">The guide needs the provider\'s XMLTV data. You can still select a channel and read its programs.</string>
+    <string name="guide_error_hint_alt">The guide is fetched from the provider\'s XMLTV service. You can still select a channel and read its programs.</string>
+    <string name="guide_no_favorites">No favorite channels in the guide</string>
+    <string name="guide_no_favorites_hint">Star a channel in Live TV or turn off the favorites filter.</string>
+    <string name="guide_channel_column">Channel</string>
+    <string name="guide_no_channel">No channel selected</string>
+    <string name="guide_no_channel_hint">Select a channel on the left. The TV guide appears here.</string>
+    <string name="guide_no_programs">No program information loaded</string>
+    <string name="guide_no_programs_hint">The TV guide loads when you select a channel.</string>
+    <string name="guide_loading_programs">Fetching programs for %1$s…</string>
+    <string name="guide_error_programs">Could not fetch the TV guide</string>
+    <string name="guide_no_programs_channel">No program information for %1$s</string>
+    <string name="guide_no_programs_channel_hint">The provider sends no EPG for this channel.</string>
+    <string name="guide_choose_channel">Select a channel to see the provider\'s TV guide.</string>
+    <string name="guide_select_hint">Select a channel on the left. The TV guide appears here.</string>
+    <string name="guide_now_badge">NOW</string>
+    <string name="guide_on_now_suffix">, on now</string>
+    <string name="guide_on_air_suffix">" · ON AIR"</string>
+    <string name="guide_now_playing_suffix">" · ON NOW"</string>
+    <string name="guide_play_channel">Play channel</string>
+    <string name="guide_no_description">The provider sent no description for this program.</string>
+    <string name="guide_favorite_on">★ Favorite</string>
+    <string name="guide_favorite_off">☆ Favorite</string>
+    <string name="guide_favorite_add_channel">Make channel a favorite</string>
+    <string name="guide_favorite_remove_channel">Remove favorite channel</string>
+
+    <plurals name="guide_channels_without_epg">
+        <item quantity="one">%1$d channel has no program information from the provider.</item>
+        <item quantity="other">%1$d channels have no program information from the provider.</item>
+    </plurals>
+    <plurals name="guide_program_count">
+        <item quantity="one">%1$d program</item>
+        <item quantity="other">%1$d programs</item>
+    </plurals>
+
+    <string name="catalog_empty_movies">The service returned no movies</string>
+    <string name="catalog_empty_movies_hint">Not every Xtream provider offers a movie library.</string>
+    <string name="catalog_empty_series">The service returned no series</string>
+    <string name="catalog_empty_series_hint">Not every Xtream provider offers series.</string>
+    <string name="catalog_search_movies">Search movie…</string>
+    <string name="catalog_search_series">Search series…</string>
+
+    <!-- Browse (demo / M3U) -->
+    <string name="browse_loading">Loading the playlist…</string>
+    <string name="browse_error_short">Error</string>
+    <string name="browse_no_favorites">No favorite channels yet</string>
+    <string name="browse_all_channels">All channels</string>
+    <string name="browse_no_channels">No channels match.</string>
+    <string name="browse_error">Could not load the channels</string>
+    <string name="browse_error_hint">Check the network and the source address. The demo channels work offline.</string>
+    <string name="browse_back_to_sources">Back to sources</string>
+    <string name="favorite_add">Add favorite</string>
+    <string name="favorite_remove">Remove favorite</string>
+    <string name="favorite_add_channel">Add favorite channel</string>
+    <string name="favorite_remove_channel">Remove favorite channel</string>
+
+    <plurals name="browse_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+
+    <!-- Sources and login -->
+    <string name="sources_subtitle">IPTV player for Android TV · Xtream Codes and M3U/M3U8</string>
+    <string name="sources_add_xtream">Add Xtream Codes</string>
+    <string name="sources_add_m3u">Add M3U/M3U8</string>
+    <string name="sources_open_demo">Open demo channels</string>
+    <string name="sources_storage_note">Profiles and passwords are stored encrypted on the device. Saved profiles: %1$d.</string>
+    <string name="sources_your_profiles">Your profiles</string>
+    <string name="sources_empty">No profiles yet. Add an Xtream account or open the demo channels (open, public test streams).</string>
+    <string name="sources_testdata">Test data</string>
+    <string name="sources_delete">Delete</string>
+    <string name="m3u_dialog_title">Add M3U/M3U8</string>
+    <string name="m3u_name_label">Name (optional)</string>
+    <string name="m3u_url_label">Playlist URL (http/https)</string>
+    <string name="m3u_name_default">M3U playlist</string>
+    <string name="error_url_required">Enter a URL.</string>
+
+    <string name="login_add_title">Add Xtream Codes</string>
+    <string name="login_edit_title">Edit Xtream profile</string>
+    <string name="login_intro">Enter the details from your provider. “Connect” checks the account before you save the profile.</string>
+    <string name="login_profile_name">Profile name (optional)</string>
+    <string name="login_server">Server address (http://server:port)</string>
+    <string name="login_username">Username</string>
+    <string name="login_password">Password</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_hide_password">Hide password</string>
+    <string name="login_connecting_status">Connecting to the server and checking the account…</string>
+    <string name="login_connected">Connected: %1$s</string>
+    <string name="login_formats_suffix">" · format: %1$s"</string>
+    <string name="login_save_failed">Could not save the profile securely: %1$s</string>
+    <string name="login_unknown_error">unknown error</string>
+    <string name="login_connect_failed">Could not connect to the server.</string>
+    <string name="login_connect">Connect</string>
+    <string name="login_connecting">Connecting…</string>
+
+    <!-- Movie and series details -->
+    <string name="action_back">‹ Back</string>
+    <string name="info_year">Year</string>
+    <string name="info_genre">Genre</string>
+    <string name="info_runtime">Runtime</string>
+    <string name="info_rating">Rating</string>
+    <string name="info_category">Category</string>
+    <string name="movie_no_plot">The provider sent no description for this movie.</string>
+    <string name="movie_resume_progress">Continue watching · %1$s watched</string>
+    <string name="movie_resume_of">" of %1$s"</string>
+    <string name="movie_resume_from">▶  Continue from %1$s</string>
+    <string name="movie_play">▶  Play movie</string>
+    <string name="series_loading">Fetching seasons and episodes…</string>
+    <string name="series_error">Could not fetch the series</string>
+    <string name="series_error_hint">Check the network and try again.</string>
+    <string name="series_no_episodes">The series has no episodes available</string>
+    <string name="series_no_episodes_hint">The provider returned no episode information.</string>
+    <string name="series_no_plot">The provider sent no description for this series.</string>
+    <string name="series_resume">▶  Continue %1$s</string>
+    <string name="series_play_first">▶  Play the first episode</string>
+    <string name="season_empty">The season has no episodes</string>
+    <string name="season_empty_hint">Select another season.</string>
+    <string name="episode_last_watched">LAST WATCHED</string>
+    <string name="episode_started">IN PROGRESS</string>
+    <string name="episode_duration_unknown">Runtime unknown</string>
+    <string name="episode_fallback">the episode</string>
+    <string name="episode_short_label">%1$dx%2$d</string>
+
+    <plurals name="series_season_count">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+    <plurals name="series_episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+
+    <!-- Player -->
+    <string name="player_buffering">Buffering…</string>
+    <string name="player_trying_next">That format did not work – trying the next available format…</string>
+    <string name="player_resume_from">Resuming from %1$s</string>
+    <string name="player_error_title">Could not play “%1$s”.</string>
+    <string name="player_error_all_formats">All %1$d formats the provider lists were refused.</string>
+    <string name="player_error_stream">The stream could not be opened.</string>
+    <string name="player_failed">Playback failed</string>
+    <string name="player_tip">Tip: check that the subscription is active and that the device has a free connection with the provider.</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_play">Play</string>
+    <string name="player_seek_back">−10 s</string>
+    <string name="player_seek_forward">+10 s</string>
+    <string name="player_channel_prev">Channel −</string>
+    <string name="player_channel_next">Channel +</string>
+    <string name="player_live">live</string>
+    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_close_description">Close playback</string>
+    <string name="player_reason_http">The server refused access to the stream (HTTP error). Check the account and the connection limit.</string>
+    <string name="player_reason_network">Network error: the server could not be reached.</string>
+    <string name="player_reason_not_found">The stream no longer exists on the server.</string>
+    <string name="player_reason_parse">The player could not parse the stream format.</string>
+    <string name="player_reason_decoder">The device has no decoder for the stream (codec).</string>
+    <string name="player_reason_code">Technical error code: %1$s.</string>
+
+    <!-- Live TV -->
+    <string name="live_count">%1$d of %2$d channels</string>
+    <string name="live_search_hint">Search channel…</string>
+    <string name="live_hide_info">Hide info</string>
+    <string name="live_show_info">Show info</string>
+    <string name="live_loading">Fetching live channels from the server…</string>
+    <string name="live_error">Could not fetch Live TV</string>
+    <string name="live_empty">The profile has no live channels</string>
+    <string name="live_empty_hint">Check that the subscription is active with the provider.</string>
+    <string name="live_channels_header">Channels</string>
+    <string name="live_all_groups">All groups</string>
+    <string name="live_no_groups">No groups match</string>
+    <string name="live_no_channels">No channels match</string>
+    <string name="live_no_channels_hint">Try another group, another search or turn off the favorites filter.</string>
+    <string name="live_badge_playing">PLAYING</string>
+    <string name="live_next">Next %1$s %2$s</string>
+    <string name="live_select_channel">Select a channel</string>
+    <string name="live_channel_number">Channel %1$d</string>
+    <string name="live_on_air">ON AIR</string>
+    <string name="live_play_channel">▶  Play channel</string>
+    <string name="live_channel_up">▲ Channel up</string>
+    <string name="live_channel_down">▼ Channel down</string>
+    <string name="live_no_epg">The provider sends no program information for this channel.</string>
+    <string name="live_now">NOW · %1$s–%2$s</string>
+    <string name="live_next_program">NEXT · %1$s–%2$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_profile">Profile</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_type">Type</string>
+    <string name="settings_server">Server</string>
+    <string name="settings_user">User</string>
+    <string name="settings_password">Password</string>
+    <string name="settings_password_missing">Missing – edit the profile and enter the password again</string>
+    <string name="settings_password_saved">Saved, encrypted with Android Keystore</string>
+    <string name="settings_edit_profile">Edit profile</string>
+    <string name="settings_delete_profile">Delete profile</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_loading_account">Fetching account information…</string>
+    <string name="settings_status">Status</string>
+    <string name="settings_unknown">unknown</string>
+    <string name="settings_user_server">User (server)</string>
+    <string name="settings_connections">Connections</string>
+    <string name="settings_connections_value">%1$d active of %2$s allowed</string>
+    <string name="settings_format">Format</string>
+    <string name="settings_format_provider">set by the server</string>
+    <string name="settings_server_timezone">Server time zone</string>
+    <string name="settings_catalogs">Catalogs</string>
+    <string name="settings_catalogs_explanation">Channels, movies and series are stored on the device and fetched again automatically only when they are older than the interval you choose. The Update now button in the header for Live TV, Movies and Series fetches them immediately.</string>
+    <string name="settings_interval_after">after %1$s</string>
+    <string name="settings_favorites">Favorites</string>
+    <string name="settings_saved_favorites">Saved favorites</string>
+    <string name="settings_clear_favorites">Clear favorites</string>
+    <string name="settings_continue">Continue watching</string>
+    <string name="settings_saved_positions">Saved positions</string>
+    <string name="settings_continue_explanation">Positions are saved per profile without stream addresses, so no credentials end up in the history.</string>
+    <string name="settings_clear_continue">Clear continue watching</string>
+    <string name="settings_test">Demo</string>
+    <string name="settings_demo_explanation">The demo channels are open test streams and work without an account.</string>
+    <string name="settings_open_demo">Open demo channels</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_security_explanation">The password is stored encrypted in Android Keystore and sent only to your provider\'s server. The app never logs passwords or full stream addresses.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_app">App</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_delete_title">Delete the profile?</string>
+    <string name="settings_delete_body">“%1$s” and its saved data will be removed from the device. Favorites for the profile are also removed.</string>
+    <string name="settings_keystore_value">Android Keystore</string>
+
+    <plurals name="settings_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+
+    <!-- Catalog refresh interval -->
+    <string name="interval_24">24 hours</string>
+    <string name="interval_72">72 hours</string>
+    <string name="interval_week">1 week</string>
+    <string name="interval_hours">%1$d hours</string>
+    <string name="interval_renews">Renews automatically</string>
 </resources>

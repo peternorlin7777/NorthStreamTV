@@ -51,13 +51,6 @@ class CatalogSettings(context: Context) {
 
         val OPTIONS: List<Int> = listOf(24, 72, 168)
 
-        fun label(hours: Int): String = when (hours) {
-            24 -> "24 timmar"
-            72 -> "72 timmar"
-            168 -> "1 vecka"
-            else -> "$hours timmar"
-        }
-
         private const val PREFERENCES_NAME = "northstream_catalogs"
         private const val KEY_REFRESH_INTERVAL = "refresh_interval_hours"
         private const val KEY_LIVE_SORT = "live_sort"

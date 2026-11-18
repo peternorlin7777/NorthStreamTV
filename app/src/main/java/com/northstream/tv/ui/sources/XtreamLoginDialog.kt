@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,6 +36,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
@@ -81,6 +83,7 @@ fun XtreamLoginDialog(
     var saveError by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val firstFieldFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -126,12 +129,13 @@ fun XtreamLoginDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = if (existing == null) "Lägg till Xtream Codes" else "Redigera Xtream-profil",
+                    text = stringResource(
+                        if (existing == null) R.string.login_add_title else R.string.login_edit_title,
+                    ),
                     style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
                 )
                 Text(
-                    text = "Fyll i uppgifterna från din leverantör. ”Anslut” kontrollerar kontot innan " +
-                        "du sparar profilen.",
+                    text = stringResource(R.string.login_intro),
                     style = TextStyle(fontSize = 13.sp, color = TextMuted),
                 )
 
@@ -144,7 +148,7 @@ fun XtreamLoginDialog(
                     TvTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = "Profilnamn (valfritt)",
+                        label = stringResource(R.string.login_profile_name),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("field_xtream_name"),
@@ -156,7 +160,7 @@ fun XtreamLoginDialog(
                             server = it
                             errors = errors - XtreamLoginField.SERVER
                         },
-                        label = "Serveradress (http://server:port)",
+                        label = stringResource(R.string.login_server),
                         keyboardType = KeyboardType.Uri,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -171,7 +175,7 @@ fun XtreamLoginDialog(
                             username = it
                             errors = errors - XtreamLoginField.USERNAME
                         },
-                        label = "Användarnamn",
+                        label = stringResource(R.string.login_username),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("field_xtream_username"),
@@ -184,7 +188,7 @@ fun XtreamLoginDialog(
                             password = it
                             errors = errors - XtreamLoginField.PASSWORD
                         },
-                        label = "Lösenord",
+                        label = stringResource(R.string.login_password),
                         isPassword = !showPassword,
                         keyboardType = KeyboardType.Password,
                         modifier = Modifier
@@ -197,7 +201,9 @@ fun XtreamLoginDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TvButton(
-                            label = if (showPassword) "Dölj lösenord" else "Visa lösenord",
+                            label = stringResource(
+                                if (showPassword) R.string.login_hide_password else R.string.login_show_password,
+                            ),
                             onClick = { showPassword = !showPassword },
                             modifier = Modifier.testTag("btn_toggle_password"),
                         )
@@ -206,16 +212,19 @@ fun XtreamLoginDialog(
 
                     when {
                         connecting -> StatusBanner(
-                            message = "Ansluter till servern och kontrollerar kontot…",
+                            message = stringResource(R.string.login_connecting_status),
                             tone = BannerTone.INFO,
                             modifier = Modifier.testTag("login_status"),
                         )
                         account != null -> StatusBanner(
-                            message = "Ansluten: ${account!!.summary}" +
+                            message = stringResource(R.string.login_connected, account!!.summary) +
                                 if (account!!.allowedOutputFormats.isEmpty()) {
                                     ""
                                 } else {
-                                    " · format: ${account!!.allowedOutputFormats.joinToString(", ")}"
+                                    stringResource(
+                                        R.string.login_formats_suffix,
+                                        account!!.allowedOutputFormats.joinToString(", "),
+                                    )
                                 },
                             tone = if (account!!.isActive) BannerTone.SUCCESS else BannerTone.WARNING,
                             modifier = Modifier.testTag("login_status"),
@@ -240,25 +249,29 @@ fun XtreamLoginDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                 ) {
                     TvButton(
-                        label = "Avbryt",
+                        label = stringResource(R.string.cancel),
                         onClick = onDismiss,
                         modifier = Modifier.testTag("btn_cancel"),
                     )
                     TvButton(
-                        label = "Spara",
+                        label = stringResource(R.string.save),
                         enabled = !connecting,
                         onClick = {
                             saveError = null
                             val source = validatedSource() ?: return@TvButton
                             runCatching { onSave(source) }.onFailure { error ->
-                                saveError = "Kunde inte spara profilen säkert: " +
-                                    (error.message ?: "okänt fel")
+                                saveError = context.getString(
+                                    R.string.login_save_failed,
+                                    error.message ?: context.getString(R.string.login_unknown_error),
+                                )
                             }
                         },
                         modifier = Modifier.testTag("btn_save"),
                     )
                     TvButton(
-                        label = if (connecting) "Ansluter…" else "Anslut",
+                        label = stringResource(
+                            if (connecting) R.string.login_connecting else R.string.login_connect,
+                        ),
                         enabled = !connecting,
                         onClick = {
                             connectError = null
@@ -272,7 +285,8 @@ fun XtreamLoginDialog(
                                     throw cancelled
                                 } catch (error: Exception) {
                                     account = null
-                                    connectError = error.message ?: "Kunde inte ansluta till servern."
+                                    connectError = error.message
+                                        ?: context.getString(R.string.login_connect_failed)
                                 } finally {
                                     connecting = false
                                 }

@@ -29,10 +29,12 @@ import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.northstream.tv.R
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.CatalogSettings
@@ -392,10 +394,10 @@ fun LibraryScreen(
                     )
 
                     LibrarySection.MOVIES -> CatalogPane(
-                        title = "Filmer",
+                        title = stringResource(R.string.nav_movies),
                         state = movies,
-                        emptyMessage = "Tjänsten returnerade inga filmer",
-                        emptyHint = "Alla Xtream-leverantörer erbjuder inte filmbibliotek.",
+                        emptyMessage = stringResource(R.string.catalog_empty_movies),
+                        emptyHint = stringResource(R.string.catalog_empty_movies_hint),
                         favoriteScope = "vod",
                         groupScope = GroupScope.MOVIES,
                         favorites = favorites,
@@ -415,7 +417,7 @@ fun LibraryScreen(
                         uiState = movieFilter,
                         onUiStateChange = { movieFilter = it },
                         poster = true,
-                        searchHint = "Sök film…",
+                        searchHint = stringResource(R.string.catalog_search_movies),
                         testTagPrefix = "movie",
                         focusRestore = restore,
                         refresh = catalogRefresh,
@@ -427,10 +429,10 @@ fun LibraryScreen(
                     )
 
                     LibrarySection.SERIES -> CatalogPane(
-                        title = "Serier",
+                        title = stringResource(R.string.nav_series),
                         state = series,
-                        emptyMessage = "Tjänsten returnerade inga serier",
-                        emptyHint = "Alla Xtream-leverantörer erbjuder inte serier.",
+                        emptyMessage = stringResource(R.string.catalog_empty_series),
+                        emptyHint = stringResource(R.string.catalog_empty_series_hint),
                         favoriteScope = "series",
                         groupScope = GroupScope.SERIES,
                         favorites = favorites,
@@ -450,7 +452,7 @@ fun LibraryScreen(
                         uiState = seriesFilter,
                         onUiStateChange = { seriesFilter = it },
                         poster = true,
-                        searchHint = "Sök serie…",
+                        searchHint = stringResource(R.string.catalog_search_series),
                         testTagPrefix = "series",
                         focusRestore = restore,
                         refresh = catalogRefresh,

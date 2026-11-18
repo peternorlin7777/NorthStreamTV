@@ -30,12 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.ContentSort
@@ -86,7 +88,7 @@ fun <T> CatalogPane(
     modifier: Modifier = Modifier,
     poster: Boolean = false,
     emptyHint: String? = null,
-    searchHint: String = "Sök…",
+    searchHint: String? = null,
     testTagPrefix: String = "catalog",
     focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
     refresh: CatalogRefresh = CatalogRefresh(),
@@ -94,6 +96,7 @@ fun <T> CatalogPane(
     onSortChange: (ContentSort) -> Unit = {},
 ) {
     var focusGranted by remember { mutableStateOf(false) }
+    val resolvedSearchHint = searchHint ?: stringResource(R.string.catalog_search_hint)
 
     val firstCategoryFocus = remember { FocusRequester() }
     val restoreRequester = remember { FocusRequester() }
@@ -189,14 +192,19 @@ fun <T> CatalogPane(
             Text(
                 text = when (state) {
                     is Loadable.Ready -> buildString {
-                        append("${visible.size} av ${allItems.size}")
-                        refresh.statusLabel?.let { status ->
+                        append(stringResource(R.string.catalog_count, visible.size, allItems.size))
+                        refresh.lastFetchedAtMillis?.let { fetchedAt ->
                             append(" · ")
-                            append(status)
+                            append(
+                                stringResource(
+                                    R.string.catalog_fetched_at,
+                                    formatFetchedAt(fetchedAt),
+                                ),
+                            )
                         }
                     }
-                    is Loadable.Failed -> "fel"
-                    Loadable.Loading -> "laddar…"
+                    is Loadable.Failed -> stringResource(R.string.error_short)
+                    Loadable.Loading -> stringResource(R.string.catalog_loading_short)
                 },
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
             )
@@ -212,13 +220,15 @@ fun <T> CatalogPane(
             TvTextField(
                 value = query,
                 onValueChange = { onUiStateChange(uiState.copy(query = it)) },
-                label = searchHint,
+                label = resolvedSearchHint,
                 modifier = Modifier
                     .width(280.dp)
                     .testTag("field_search"),
             )
             TvButton(
-                label = if (onlyFavorites) "★ Favoriter" else "☆ Favoriter",
+                label = stringResource(
+                    if (onlyFavorites) R.string.catalog_favorites_on else R.string.catalog_favorites_off,
+                ),
                 onClick = { onUiStateChange(uiState.copy(onlyFavorites = !onlyFavorites)) },
                 modifier = Modifier.testTag("btn_fav_filter"),
             )
@@ -226,7 +236,9 @@ fun <T> CatalogPane(
             // manual shortcut for when the provider has added something in between.
             if (refresh.available) {
                 TvButton(
-                    label = if (refresh.busy) "Hämtar…" else "Hämta nu",
+                    label = stringResource(
+                        if (refresh.busy) R.string.updating else R.string.update_now,
+                    ),
                     onClick = refresh.onRefresh,
                     enabled = !refresh.busy,
                     modifier = Modifier.testTag("btn_refresh_catalog"),
@@ -238,14 +250,14 @@ fun <T> CatalogPane(
 
         when (state) {
             Loadable.Loading -> LoadingPane(
-                message = "Hämtar $title från servern…",
+                message = stringResource(R.string.catalog_loading, title),
                 modifier = Modifier.weight(1f),
             )
 
             is Loadable.Failed -> ErrorPane(
-                title = "Kunde inte hämta $title",
+                title = stringResource(R.string.catalog_error, title),
                 message = state.message,
-                hint = "Kontrollera nätverket och att profilen fortfarande är giltig.",
+                hint = stringResource(R.string.catalog_error_hint),
                 onRetry = onRetry,
                 retryFocus = retryFocus,
                 modifier = Modifier.weight(1f),
@@ -277,8 +289,8 @@ fun <T> CatalogPane(
                         Spacer(modifier = Modifier.width(20.dp))
                         if (visible.isEmpty()) {
                             EmptyPane(
-                                message = "Inga träffar",
-                                hint = "Prova en annan kategori, en annan sökning eller stäng av favoritfiltret.",
+                                message = stringResource(R.string.catalog_no_hits),
+                                hint = stringResource(R.string.catalog_no_hits_hint),
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
@@ -349,7 +361,7 @@ private fun CategoryColumn(
     ) {
         item {
             Text(
-                text = "Kategorier",
+                text = stringResource(R.string.catalog_categories),
                 style = TextStyle(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -363,7 +375,7 @@ private fun CategoryColumn(
             TvTextField(
                 value = filterQuery,
                 onValueChange = onFilterChange,
-                label = "Filtrera grupper…",
+                label = stringResource(R.string.catalog_filter_groups),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp)
@@ -372,7 +384,7 @@ private fun CategoryColumn(
         }
         item {
             NavPill(
-                label = "Alla",
+                label = stringResource(R.string.catalog_all_groups),
                 selected = selected == null,
                 onClick = { onSelect(null) },
                 trailing = categories.size.takeIf { it > 0 }?.toString(),
@@ -384,7 +396,7 @@ private fun CategoryColumn(
         if (categories.isEmpty()) {
             item {
                 Text(
-                    text = "Inga grupper matchar",
+                    text = stringResource(R.string.catalog_no_groups),
                     style = TextStyle(fontSize = 12.sp, color = TextMuted),
                     modifier = Modifier.padding(start = 6.dp, top = 4.dp),
                 )

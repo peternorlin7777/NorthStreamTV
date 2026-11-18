@@ -47,7 +47,7 @@ import org.robolectric.annotation.Config
 /** One search across channels, movies, series and guide programmes. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class UnifiedSearchTest {
 
     @get:Rule

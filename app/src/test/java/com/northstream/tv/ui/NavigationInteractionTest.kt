@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 
 /** End-to-end navigation of the real app root plus the browse error state. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class NavigationInteractionTest {
 
     @get:Rule

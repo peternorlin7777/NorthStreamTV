@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
@@ -48,7 +50,7 @@ fun SortButton(
     var open by remember { mutableStateOf(false) }
 
     TvButton(
-        label = "Sortering: ${sort.selected.shortLabel}",
+        label = stringResource(R.string.sort_button, stringResource(sort.selected.shortLabelRes)),
         onClick = { open = true },
         selected = sort.selected != ContentSort.DEFAULT,
         modifier = modifier.testTag("${testTagPrefix}_sort"),
@@ -69,17 +71,17 @@ fun SortButton(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "Sortera $title",
+                        text = stringResource(R.string.sort_dialog_title, title),
                         style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
                     )
                     Text(
-                        text = "Valet sparas och gäller nästa gång katalogen öppnas.",
+                        text = stringResource(R.string.sort_saved_hint),
                         style = TextStyle(fontSize = 12.sp, color = TextMuted),
                     )
                     sort.options.forEach { option ->
                         val isSelected = option == sort.selected
                         TvButton(
-                            label = option.label,
+                            label = stringResource(option.labelRes),
                             onClick = {
                                 onSortChange(option)
                                 open = false
@@ -92,7 +94,7 @@ fun SortButton(
                         )
                     }
                     TvButton(
-                        label = "Stäng",
+                        label = stringResource(R.string.close),
                         onClick = { open = false },
                         modifier = Modifier.testTag("${testTagPrefix}_sort_close"),
                     )

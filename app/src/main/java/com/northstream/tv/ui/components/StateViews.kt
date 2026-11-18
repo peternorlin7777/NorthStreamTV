@@ -17,12 +17,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
@@ -46,7 +48,7 @@ fun LoadingPane(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Laddar…",
+                text = stringResource(R.string.loading),
                 style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Accent),
             )
             Text(
@@ -91,7 +93,7 @@ fun ErrorPane(
     message: String,
     modifier: Modifier = Modifier,
     hint: String? = null,
-    retryLabel: String = "Försök igen",
+    retryLabel: String? = null,
     onRetry: (() -> Unit)? = null,
     retryFocus: FocusRequester? = null,
     secondaryLabel: String? = null,
@@ -124,7 +126,7 @@ fun ErrorPane(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (onRetry != null) {
                     TvButton(
-                        label = retryLabel,
+                        label = retryLabel ?: stringResource(R.string.retry),
                         onClick = onRetry,
                         modifier = (retryFocus?.let { Modifier.focusRequester(it) } ?: Modifier)
                             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),

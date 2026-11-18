@@ -44,7 +44,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class GuideGridTest {
 
     @get:Rule
@@ -230,7 +230,7 @@ class GuideGridTest {
         compose.onNodeWithTag("guide_programme_xmltv:sport1.se:$currentStart").assertExists()
         compose.onNodeWithTag("guide_programme_xmltv:nyheter.se:$currentStart").assertExists()
         // Channels without programme data are counted instead of being invented.
-        waitForText("kanal(er) saknar programinformation", substring = true)
+        waitForText("saknar programinformation", substring = true)
     }
 
     @Test

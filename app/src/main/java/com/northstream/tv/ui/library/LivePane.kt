@@ -40,12 +40,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.R
 import com.northstream.tv.data.epg.GuideProgramme
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.epg.MiniEpg
@@ -231,20 +233,25 @@ fun LivePane(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Live-TV",
+                text = stringResource(R.string.nav_live),
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
             )
             Text(
                 text = when (state) {
                     is Loadable.Ready -> buildString {
-                        append("${visible.size} av ${channels.size} kanaler")
-                        refresh.statusLabel?.let { status ->
+                        append(stringResource(R.string.live_count, visible.size, channels.size))
+                        refresh.lastFetchedAtMillis?.let { fetchedAt ->
                             append(" · ")
-                            append(status)
+                            append(
+                                stringResource(
+                                    R.string.catalog_fetched_at,
+                                    formatFetchedAt(fetchedAt),
+                                ),
+                            )
                         }
                     }
-                    is Loadable.Failed -> "fel"
-                    Loadable.Loading -> "laddar…"
+                    is Loadable.Failed -> stringResource(R.string.error_short)
+                    Loadable.Loading -> stringResource(R.string.catalog_loading_short)
                 },
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
             )
@@ -253,32 +260,36 @@ fun LivePane(
                 SortButton(
                     sort = sorter,
                     onSortChange = onSortChange,
-                    title = "Live-TV",
+                    title = stringResource(R.string.nav_live),
                     testTagPrefix = "live",
                 )
             }
             TvTextField(
                 value = uiState.query,
                 onValueChange = { onUiStateChange(uiState.copy(query = it)) },
-                label = "Sök kanal…",
+                label = stringResource(R.string.live_search_hint),
                 modifier = Modifier
                     .width(230.dp)
                     .testTag("live_search"),
             )
             TvButton(
-                label = if (showInfo) "Dölj info" else "Visa info",
+                label = stringResource(
+                    if (showInfo) R.string.live_hide_info else R.string.live_show_info,
+                ),
                 onClick = { showInfo = !showInfo },
                 modifier = Modifier.testTag("live_toggle_info"),
             )
             TvButton(
-                label = "TV-guide",
+                label = stringResource(R.string.nav_guide),
                 onClick = onOpenGuide,
                 modifier = Modifier.testTag("live_open_guide"),
             )
             // The catalogs are downloaded again by themselves only after 72 hours.
             if (refresh.available) {
                 TvButton(
-                    label = if (refresh.busy) "Hämtar…" else "Hämta nu",
+                    label = stringResource(
+                        if (refresh.busy) R.string.updating else R.string.update_now,
+                    ),
                     onClick = refresh.onRefresh,
                     enabled = !refresh.busy,
                     modifier = Modifier.testTag("live_refresh_catalog"),
@@ -290,14 +301,14 @@ fun LivePane(
 
         when (state) {
             Loadable.Loading -> LoadingPane(
-                message = "Hämtar livekanaler från servern…",
+                message = stringResource(R.string.live_loading),
                 modifier = Modifier.weight(1f),
             )
 
             is Loadable.Failed -> ErrorPane(
-                title = "Kunde inte hämta Live-TV",
+                title = stringResource(R.string.live_error),
                 message = state.message,
-                hint = "Kontrollera nätverket och att profilen fortfarande är giltig.",
+                hint = stringResource(R.string.catalog_error_hint),
                 onRetry = onRetry,
                 modifier = Modifier.weight(1f),
                 testTag = "btn_retry",
@@ -305,8 +316,8 @@ fun LivePane(
 
             is Loadable.Ready -> when {
                 channels.isEmpty() -> EmptyPane(
-                    message = "Profilen har inga livekanaler",
-                    hint = "Kontrollera att abonnemanget är aktivt hos leverantören.",
+                    message = stringResource(R.string.live_empty),
+                    hint = stringResource(R.string.live_empty_hint),
                     modifier = Modifier.weight(1f),
                 )
 
@@ -328,7 +339,7 @@ fun LivePane(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Kanaler",
+                                    text = stringResource(R.string.live_channels_header),
                                     style = TextStyle(
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -346,7 +357,7 @@ fun LivePane(
                             TvTextField(
                                 value = categoryFilter.query,
                                 onValueChange = categoryFilter.onQueryChange,
-                                label = "Filtrera grupper…",
+                                label = stringResource(R.string.catalog_filter_groups),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 8.dp)
@@ -355,7 +366,7 @@ fun LivePane(
                         }
                         item {
                             NavPill(
-                                label = "Alla grupper",
+                                label = stringResource(R.string.live_all_groups),
                                 selected = uiState.category == null,
                                 onClick = { onUiStateChange(uiState.copy(category = null)) },
                                 trailing = channels.size.takeIf { it > 0 }?.toString(),
@@ -364,7 +375,7 @@ fun LivePane(
                         }
                         item {
                             NavPill(
-                                label = "Favoriter",
+                                label = stringResource(R.string.nav_favorites),
                                 selected = uiState.onlyFavorites,
                                 onClick = {
                                     onUiStateChange(uiState.copy(onlyFavorites = !uiState.onlyFavorites))
@@ -379,7 +390,7 @@ fun LivePane(
                         if (categoryFilter.matches.isEmpty()) {
                             item {
                                 Text(
-                                    text = "Inga grupper matchar",
+                                    text = stringResource(R.string.live_no_groups),
                                     style = TextStyle(fontSize = 12.sp, color = TextMuted),
                                     modifier = Modifier.padding(start = 6.dp, top = 4.dp),
                                 )
@@ -422,8 +433,8 @@ fun LivePane(
 
                     if (ordered.isEmpty()) {
                         EmptyPane(
-                            message = "Inga kanaler matchar",
-                            hint = "Prova en annan grupp, en annan sökning eller stäng av favoritfiltret.",
+                            message = stringResource(R.string.live_no_channels),
+                            hint = stringResource(R.string.live_no_channels_hint),
                             modifier = Modifier.weight(1f),
                         )
                     } else {
@@ -499,7 +510,9 @@ fun LivePane(
                                                         modifier = Modifier.weight(1f),
                                                     )
                                                     if (isSelected) {
-                                                        StatusBadge(text = "SPELAR")
+                                                        StatusBadge(
+                                                            text = stringResource(R.string.live_badge_playing),
+                                                        )
                                                     }
                                                 }
                                                 if (showInfo) {
@@ -581,7 +594,7 @@ private fun MiniEpgLines(
     )
     epg.next?.let { next ->
         Text(
-            text = "Nästa ${formatTime(next.startMillis)} ${next.title}",
+            text = stringResource(R.string.live_next, formatTime(next.startMillis), next.title),
             style = TextStyle(fontSize = 10.sp, color = TextMuted),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -609,7 +622,7 @@ private fun LiveInfoPanel(
     InfoPanel(modifier = modifier) {
         if (channel == null) {
             Text(
-                text = "Välj en kanal",
+                text = stringResource(R.string.live_select_channel),
                 style = TextStyle(fontSize = 15.sp, color = TextMuted),
             )
             return@InfoPanel
@@ -649,9 +662,9 @@ private fun LiveInfoPanel(
             )
             MetaChipRow(
                 values = listOf(
-                    number?.let { "Kanal $it" },
+                    number?.let { stringResource(R.string.live_channel_number, it) },
                     channel.groupTitle,
-                    epg?.current?.let { "PÅGÅR" },
+                    epg?.current?.let { stringResource(R.string.live_on_air) },
                 ),
                 highlightFirst = true,
             )
@@ -660,7 +673,7 @@ private fun LiveInfoPanel(
         }
 
         TvButton(
-            label = "▶  Spela kanal",
+            label = stringResource(R.string.live_play_channel),
             onClick = onPlay,
             modifier = Modifier
                 .fillMaxWidth()
@@ -668,14 +681,14 @@ private fun LiveInfoPanel(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TvButton(
-                label = "▲ Kanal upp",
+                label = stringResource(R.string.live_channel_up),
                 onClick = onPrevious,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("live_info_prev"),
             )
             TvButton(
-                label = "▼ Kanal ner",
+                label = stringResource(R.string.live_channel_down),
                 onClick = onNext,
                 modifier = Modifier
                     .weight(1f)
@@ -684,14 +697,16 @@ private fun LiveInfoPanel(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TvButton(
-                label = if (favorite) "★ Favorit" else "☆ Favorit",
+                label = stringResource(
+                    if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
+                ),
                 onClick = onToggleFavorite,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("live_info_favorite"),
             )
             TvButton(
-                label = "TV-guide",
+                label = stringResource(R.string.nav_guide),
                 onClick = onOpenGuide,
                 modifier = Modifier
                     .weight(1f)
@@ -706,7 +721,7 @@ private fun CurrentProgrammeBlock(epg: MiniEpg?, nowMillis: Long) {
     val current = epg?.current
     if (current == null) {
         Text(
-            text = "Leverantören skickar ingen programinformation för den här kanalen.",
+            text = stringResource(R.string.live_no_epg),
             style = TextStyle(fontSize = 12.sp, color = TextMuted),
             modifier = Modifier.testTag("live_info_no_epg"),
         )
@@ -714,7 +729,11 @@ private fun CurrentProgrammeBlock(epg: MiniEpg?, nowMillis: Long) {
     }
 
     Text(
-        text = "NU · ${formatTime(current.startMillis)}–${formatTime(current.endMillis)}",
+        text = stringResource(
+            R.string.live_now,
+            formatTime(current.startMillis),
+            formatTime(current.endMillis),
+        ),
         style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Accent),
     )
     Text(
@@ -745,7 +764,11 @@ private fun CurrentProgrammeBlock(epg: MiniEpg?, nowMillis: Long) {
 @Composable
 private fun NextProgrammeLine(next: GuideProgramme) {
     Text(
-        text = "HÄRNÄST · ${formatTime(next.startMillis)}–${formatTime(next.endMillis)}",
+        text = stringResource(
+            R.string.live_next_program,
+            formatTime(next.startMillis),
+            formatTime(next.endMillis),
+        ),
         style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = TextMuted),
         modifier = Modifier.padding(top = 4.dp),
     )
