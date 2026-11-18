@@ -474,6 +474,26 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `channel keys zap in the live list without opening the info panel`() {
+        setLibrary(repository())
+        openLive()
+        waitForText("Testkanal Ett")
+
+        compose.onNodeWithTag("live_channel_xt_101").requestFocus()
+        compose.onNodeWithTag("live_channel_xt_101").performKeyInput { pressKey(Key.ChannelDown) }
+
+        compose.runOnIdle {
+            assertEquals("Testkanal Två", checkNotNull(lastRequest?.request).title)
+        }
+
+        // Channel up goes back again, from whatever channel is playing.
+        compose.onNodeWithTag("live_channel_xt_101").performKeyInput { pressKey(Key.ChannelUp) }
+        compose.runOnIdle {
+            assertEquals("Testkanal Ett", checkNotNull(lastRequest?.request).title)
+        }
+    }
+
+    @Test
     fun `dpad center on a channel starts playback with the right request`() {
         setLibrary(repository())
         openLive()

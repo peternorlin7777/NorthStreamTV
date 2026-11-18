@@ -34,6 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -195,7 +200,27 @@ fun LivePane(
         selectAndPlay(next)
     }
 
-    Column(modifier = modifier.fillMaxSize().testTag("live_pane")) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            // The remote's channel keys zap in the provider's order, the same order the info
+            // panel's buttons use, so a viewer never has to reach the panel to change channel.
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.ChannelUp, Key.PageUp -> {
+                        zap(-1)
+                        true
+                    }
+                    Key.ChannelDown, Key.PageDown -> {
+                        zap(1)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .testTag("live_pane"),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
