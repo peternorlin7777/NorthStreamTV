@@ -2,6 +2,7 @@ package com.northstream.tv.ui.library
 
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.data.model.EpgEntry
 
 /** Loading / failed / ready wrapper used by every library section. */
@@ -51,6 +52,8 @@ data class CatalogUiState(
     val query: String = "",
     val category: String? = null,
     val onlyFavorites: Boolean = false,
+    /** Chosen order of the list; [ContentSort.DEFAULT] is the provider's own order. */
+    val sort: ContentSort = ContentSort.DEFAULT,
 )
 
 /** Top-level destinations in the profile workspace, in rail order. */

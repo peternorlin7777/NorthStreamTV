@@ -48,6 +48,7 @@ import com.northstream.tv.data.epg.miniEpgByChannel
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
@@ -96,6 +97,8 @@ fun LivePane(
     onOpenGuide: () -> Unit,
     focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
     refresh: CatalogRefresh = CatalogRefresh(),
+    sort: CatalogSort<Channel>? = null,
+    onSortChange: (ContentSort) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -135,8 +138,16 @@ fun LivePane(
         }
     }
 
+    // The list can be ordered by name; the channel numbers stay the provider's numbers.
+    val sorter = sort
+    val ordered = if (sorter == null) {
+        visible
+    } else {
+        remember(visible, sorter.selected) { sorter.apply(visible) }
+    }
+
     val selected = channels.firstOrNull { it.id == selectedId }
-        ?: visible.firstOrNull()
+        ?: ordered.firstOrNull()
         ?: channels.firstOrNull()
 
     val listState = rememberLazyListState()
@@ -146,9 +157,9 @@ fun LivePane(
     val restoreFocus = remember { FocusRequester() }
     var focusGranted by remember { mutableStateOf(false) }
 
-    LaunchedEffect(focusRestore.token, visible) {
+    LaunchedEffect(focusRestore.token, ordered) {
         val key = focusRestore.key ?: return@LaunchedEffect
-        val index = visible.indexOfFirst { it.id == key }
+        val index = ordered.indexOfFirst { it.id == key }
         if (index >= 0) {
             listState.scrollToItem(index)
             restoreFocus.requestFocusWhenReady()
@@ -157,8 +168,8 @@ fun LivePane(
 
     // Opening a saved group from Favoriter arrives with the group already selected: scroll the
     // group column to it and put focus there, so the highlighted group is the one being shown.
-    LaunchedEffect(state, visible, focusRestore.key, categoryIndex) {
-        if (state !is Loadable.Ready || visible.isEmpty() || focusRestore.key != null) return@LaunchedEffect
+    LaunchedEffect(state, ordered, focusRestore.key, categoryIndex) {
+        if (state !is Loadable.Ready || ordered.isEmpty() || focusRestore.key != null) return@LaunchedEffect
         if (categoryIndex >= 0) {
             groupListState.scrollToItem(categoryIndex + 2)
             if (!focusGranted) focusGranted = selectedGroupFocus.requestFocusWhenReady()
@@ -209,6 +220,14 @@ fun LivePane(
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
             )
             Spacer(modifier = Modifier.weight(1f))
+            if (sorter != null) {
+                SortButton(
+                    sort = sorter,
+                    onSortChange = onSortChange,
+                    title = "Live-TV",
+                    testTagPrefix = "live",
+                )
+            }
             TvTextField(
                 value = uiState.query,
                 onValueChange = { onUiStateChange(uiState.copy(query = it)) },
@@ -352,7 +371,7 @@ fun LivePane(
 
                     Spacer(modifier = Modifier.width(18.dp))
 
-                    if (visible.isEmpty()) {
+                    if (ordered.isEmpty()) {
                         EmptyPane(
                             message = "Inga kanaler matchar",
                             hint = "Prova en annan grupp, en annan sökning eller stäng av favoritfiltret.",
@@ -368,7 +387,7 @@ fun LivePane(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             contentPadding = PaddingValues(end = 6.dp, bottom = 12.dp),
                         ) {
-                            itemsIndexed(visible, key = { _, channel -> channel.id }) { index, channel ->
+                            itemsIndexed(ordered, key = { _, channel -> channel.id }) { index, channel ->
                                 val isSelected = selected?.id == channel.id
                                 val epg = miniEpg[channel.id]
                                 Row(

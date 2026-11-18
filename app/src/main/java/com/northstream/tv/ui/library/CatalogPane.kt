@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
+import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusRestoreRequest
@@ -86,6 +87,8 @@ fun <T> CatalogPane(
     testTagPrefix: String = "catalog",
     focusRestore: FocusRestoreRequest = FocusRestoreRequest(),
     refresh: CatalogRefresh = CatalogRefresh(),
+    sort: CatalogSort<T>? = null,
+    onSortChange: (ContentSort) -> Unit = {},
 ) {
     var focusGranted by remember { mutableStateOf(false) }
 
@@ -125,11 +128,21 @@ fun <T> CatalogPane(
         }
     }
 
+    // Sorting is applied after filtering, so the order holds inside the selected category too.
+    // With the default order the filtered list is used as it is, and a provider catalog of a
+    // hundred thousand titles is never sorted for nothing.
+    val sorter = sort
+    val ordered = if (sorter == null) {
+        filtered
+    } else {
+        remember(filtered, sorter.selected) { sorter.apply(filtered) }
+    }
+
     // Restore the exact card the user came back from (detail pane or player) without reloading
     // anything: the grid scrolls to it and focus lands on it.
-    LaunchedEffect(focusRestore.token, filtered) {
+    LaunchedEffect(focusRestore.token, ordered) {
         val key = focusRestore.key ?: return@LaunchedEffect
-        val index = filtered.indexOfFirst { itemKey(it) == key }
+        val index = ordered.indexOfFirst { itemKey(it) == key }
         if (index >= 0) {
             gridState.scrollToItem(index)
             restoreRequester.requestFocusWhenReady()
@@ -176,6 +189,14 @@ fun <T> CatalogPane(
                 style = TextStyle(fontSize = 13.sp, color = TextMuted),
             )
             Spacer(modifier = Modifier.weight(1f))
+            if (sorter != null) {
+                SortButton(
+                    sort = sorter,
+                    onSortChange = onSortChange,
+                    title = title,
+                    testTagPrefix = testTagPrefix,
+                )
+            }
             TvTextField(
                 value = query,
                 onValueChange = { onUiStateChange(uiState.copy(query = it)) },
@@ -240,7 +261,7 @@ fun <T> CatalogPane(
                             onToggleGroupFavorite = onToggleFavorite,
                         )
                         Spacer(modifier = Modifier.width(20.dp))
-                        if (filtered.isEmpty()) {
+                        if (ordered.isEmpty()) {
                             EmptyPane(
                                 message = "Inga träffar",
                                 hint = "Prova en annan kategori, en annan sökning eller stäng av favoritfiltret.",
@@ -255,7 +276,7 @@ fun <T> CatalogPane(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                itemsIndexed(filtered, key = { _, item -> itemKey(item) }) { _, item ->
+                                itemsIndexed(ordered, key = { _, item -> itemKey(item) }) { _, item ->
                                     val key = itemKey(item)
                                     val favoriteKey = "$favoriteScope:$key"
                                     MediaCard(

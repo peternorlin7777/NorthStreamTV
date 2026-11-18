@@ -137,6 +137,19 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
   en annan serveradress) används aldrig.
 - När en profil tas bort försvinner även dess katalogfiler.
 
+### Sortering
+
+- Filmer, serier och Live-TV har en **sorteringsknapp** i rubriken (`Sortering: Standard`) som
+  öppnar listan med val. Standard är leverantörens egen ordning, precis som tidigare.
+- Filmer och serier: **senast inlagda först**, **bokstavsordning A–Ö**, **omvänd
+  bokstavsordning Ö–A**, **högst betyg först** och **nyast först (år)**.
+- Live-TV: **A–Ö** och **Ö–A**, eftersom kanalerna varken har betyg eller datum.
+- Bokstavsordningen är svensk (Å, Ä och Ö efter Z, skiftlägesoberoende). Poster som saknar
+  betyg eller år hamnar sist i de sorteringarna i stället för att räknas som noll, och lika
+  värden behåller leverantörens ordning.
+- Sorteringen sker lokalt på den redan inlästa listan – inget nytt anrop – och räknas bara om
+  när listan eller valet ändras. Valet sparas och gäller nästa gång appen startas.
+
 ### Xtream Codes
 
 - Inloggningsformulär: profilnamn (valfritt), serveradress med protokoll och port, användarnamn,
@@ -320,7 +333,7 @@ app/src/main/java/com/northstream/tv/
 │   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
 │   ├── local/FavoritesStore.kt      Typade favoriter per profil (live/vod/series)
 │   ├── local/CatalogCache.kt        Kanaler/filmer/serier som rader på disk
-│   ├── local/CatalogSettings.kt     Förnyelseintervall: 24 h / 72 h / 1 vecka
+│   ├── local/CatalogSettings.kt     Förnyelseintervall + sortering per sektion
 │   ├── local/ContinueWatchingStore.kt  Positioner + avsnittsmetadata, utan URL:er
 │   └── http/HttpFetcher.kt          OkHttp med timeouts; strömmar stora svar
 └── ui/
@@ -334,6 +347,8 @@ app/src/main/java/com/northstream/tv/
     │   ├── LivePane.kt              Live-TV: grupper, nummer, mini-EPG, info, zapping
     │   ├── GuidePane.kt             EPG-rutnät, bläddring, programdetaljer, fallback
     │   ├── CatalogPane.kt           Kategori + sökning + lazy-rutnät (filmer/serier)
+    │   ├── CatalogSort.kt           Sortering: standard, senast, A–Ö/Ö–A, betyg, år
+    │   ├── SortButton.kt            Rubrikens sorteringsmeny (dialog)
     │   ├── MovieDetailPane.kt       Filminformation, metadata, resume, favorit
     │   ├── SeriesDetailScreen.kt    Säsonger, avsnitt, resume-markering, autoplay
     │   ├── SearchPane.kt            Gemensam sökning (kanal/film/serie/program)
@@ -367,7 +382,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **262 tester, 0 fel, 0 överhoppade** i 34 testklasser. Nytt/uppdaterat för 2.0:
+- **271 tester, 0 fel, 0 överhoppade** i 35 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -394,7 +409,9 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
     *Hämta nu* går förbi cachen, valt intervall styr färskheten, trasig hämtning faller tillbaka
     på disken, tabbar/radbrytningar i titlar överlever, annat konto används aldrig, tomt svar
     sparas inte)
-  - `LibraryScreenTest` 12 (bl.a. intervallvalet i Inställningar och *Hämta nu*),
+  - `CatalogSortTest` 8 (standardordning orörd, svensk A–Ö/Ö–A, senast inlagda, betyg och år
+    med saknade värden sist, stabil ordning vid lika värden, betyg i tre format)
+  - `LibraryScreenTest` 13 (bl.a. intervallvalet i Inställningar, sorteringsvalet och *Hämta nu*),
     `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
     `XtreamLoginDialogTest` 8, `FavoritesStoreTest` 7, `SourceStoreTest` 6,
     `PlaybackRequestsTest` 7, `RedactionTest` 4

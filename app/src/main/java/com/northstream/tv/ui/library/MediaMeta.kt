@@ -53,5 +53,16 @@ internal fun formatRating(raw: String?): String? {
     return if (number % 1.0 == 0.0) number.toInt().toString() else String.format("%.1f", number)
 }
 
+/**
+ * The rating as a number, for sorting only. Handles `7.5`, `7,5` and `7.5/10`; a missing or
+ * zero rating is null so those titles land at the end of a rating sort instead of first.
+ */
+internal fun ratingValue(raw: String?): Double? {
+    val value = raw?.trim().orEmpty()
+    if (value.isEmpty()) return null
+    val number = value.substringBefore('/').replace(',', '.').trim().toDoubleOrNull()
+    return number?.takeIf { it > 0.0 }
+}
+
 /** `S1 A4` style episode label. */
 internal fun episodeLabel(season: Int, number: Int): String = "S$season A$number"

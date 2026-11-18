@@ -24,6 +24,7 @@ import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.data.model.Episode
 import com.northstream.tv.data.model.EpgEntry
 import com.northstream.tv.data.model.Movie
@@ -239,6 +240,8 @@ class LibraryScreenTest {
             .edit().clear().commit()
         context.getSharedPreferences("northstream_playback", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        context.getSharedPreferences("northstream_catalogs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
         favoritesStore = FavoritesStore(context)
         continueWatchingStore = ContinueWatchingStore(context)
     }
@@ -389,6 +392,30 @@ class LibraryScreenTest {
             assertEquals(24L * 60 * 60 * 1000, settings.refreshIntervalMillis)
         }
         compose.onNodeWithText("efter 24 timmar").assertExists()
+    }
+
+    @Test
+    fun `the catalog order is chosen in the sort menu and remembered`() {
+        setLibrary(repository())
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+        compose.onNodeWithText("Sortering: Standard").assertExists()
+        compose.onNodeWithTag("movie_sort").assertExists()
+
+        compose.onNodeWithTag("movie_sort").performTouchInput { click() }
+        compose.onNodeWithTag("movie_sort_TITLE_ASC").performTouchInput { click() }
+
+        waitForText("Sortering: A–Ö")
+        compose.runOnIdle {
+            val settings = CatalogSettings(ApplicationProvider.getApplicationContext())
+            assertEquals(ContentSort.TITLE_ASC, settings.movieSort)
+            assertEquals(ContentSort.DEFAULT, settings.seriesSort)
+            assertEquals(ContentSort.DEFAULT, settings.liveSort)
+        }
+        // The film stays in the grid after the list is re-ordered.
+        compose.onNodeWithTag("movie_item_vod_501").assertExists()
     }
 
     @Test

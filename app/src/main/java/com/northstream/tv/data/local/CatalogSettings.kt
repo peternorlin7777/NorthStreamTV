@@ -1,6 +1,7 @@
 package com.northstream.tv.data.local
 
 import android.content.Context
+import com.northstream.tv.data.model.ContentSort
 
 /**
  * How long a stored catalog may be used before it is downloaded again.
@@ -25,6 +26,26 @@ class CatalogSettings(context: Context) {
 
     val refreshIntervalMillis: Long get() = refreshIntervalHours * 60L * 60L * 1000L
 
+    /** Order of the live channel list; [ContentSort.DEFAULT] is the provider's own order. */
+    var liveSort: ContentSort
+        get() = sort(KEY_LIVE_SORT)
+        set(value) = putSort(KEY_LIVE_SORT, value)
+
+    var movieSort: ContentSort
+        get() = sort(KEY_MOVIE_SORT)
+        set(value) = putSort(KEY_MOVIE_SORT, value)
+
+    var seriesSort: ContentSort
+        get() = sort(KEY_SERIES_SORT)
+        set(value) = putSort(KEY_SERIES_SORT, value)
+
+    private fun sort(key: String): ContentSort =
+        ContentSort.fromName(preferences.getString(key, null))
+
+    private fun putSort(key: String, value: ContentSort) {
+        preferences.edit().putString(key, value.name).apply()
+    }
+
     companion object {
         const val DEFAULT_HOURS = 72
 
@@ -39,5 +60,8 @@ class CatalogSettings(context: Context) {
 
         private const val PREFERENCES_NAME = "northstream_catalogs"
         private const val KEY_REFRESH_INTERVAL = "refresh_interval_hours"
+        private const val KEY_LIVE_SORT = "live_sort"
+        private const val KEY_MOVIE_SORT = "movie_sort"
+        private const val KEY_SERIES_SORT = "series_sort"
     }
 }

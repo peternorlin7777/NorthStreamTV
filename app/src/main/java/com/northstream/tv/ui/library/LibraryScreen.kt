@@ -35,6 +35,7 @@ import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
@@ -113,10 +114,17 @@ fun LibraryScreen(
         mutableStateOf(settings.refreshIntervalHours)
     }
 
-    // Catalog filters live here so opening a detail pane or a player does not reset them.
-    var liveFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
-    var movieFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
-    var seriesFilter by remember(source.id) { mutableStateOf(CatalogUiState()) }
+    // Catalog filters live here so opening a detail pane or a player does not reset them. The
+    // chosen order is the one saved in Inställningar's sibling preference, so it survives a restart.
+    var liveFilter by remember(source.id) {
+        mutableStateOf(CatalogUiState(sort = settings.liveSort))
+    }
+    var movieFilter by remember(source.id) {
+        mutableStateOf(CatalogUiState(sort = settings.movieSort))
+    }
+    var seriesFilter by remember(source.id) {
+        mutableStateOf(CatalogUiState(sort = settings.seriesSort))
+    }
 
     var openMovie by remember(source.id) { mutableStateOf<Movie?>(null) }
     var openSeries by remember(source.id) { mutableStateOf<SeriesSummary?>(null) }
@@ -327,6 +335,15 @@ fun LibraryScreen(
                         },
                         focusRestore = restore,
                         refresh = catalogRefresh,
+                        sort = CatalogSort(
+                            selected = liveFilter.sort,
+                            options = ContentSort.channelOptions,
+                            title = { it.name },
+                        ),
+                        onSortChange = { chosen ->
+                            liveFilter = liveFilter.copy(sort = chosen)
+                            settings.liveSort = chosen
+                        },
                     )
 
                     LibrarySection.MOVIES -> CatalogPane(
@@ -357,6 +374,18 @@ fun LibraryScreen(
                         testTagPrefix = "movie",
                         focusRestore = restore,
                         refresh = catalogRefresh,
+                        sort = CatalogSort(
+                            selected = movieFilter.sort,
+                            options = ContentSort.contentOptions,
+                            title = { it.name },
+                            addedAt = { it.addedAtSeconds },
+                            rating = { ratingValue(it.rating) },
+                            year = { it.year?.take(4)?.toIntOrNull() },
+                        ),
+                        onSortChange = { chosen ->
+                            movieFilter = movieFilter.copy(sort = chosen)
+                            settings.movieSort = chosen
+                        },
                     )
 
                     LibrarySection.SERIES -> CatalogPane(
@@ -387,6 +416,18 @@ fun LibraryScreen(
                         testTagPrefix = "series",
                         focusRestore = restore,
                         refresh = catalogRefresh,
+                        sort = CatalogSort(
+                            selected = seriesFilter.sort,
+                            options = ContentSort.contentOptions,
+                            title = { it.name },
+                            addedAt = { it.addedAtSeconds },
+                            rating = { ratingValue(it.rating) },
+                            year = { it.year?.take(4)?.toIntOrNull() },
+                        ),
+                        onSortChange = { chosen ->
+                            seriesFilter = seriesFilter.copy(sort = chosen)
+                            settings.seriesSort = chosen
+                        },
                     )
 
                     LibrarySection.FAVORITES -> FavoritesPane(
