@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -472,6 +473,22 @@ class LibraryScreenTest {
         compose.onNodeWithTag("btn_retry").performTouchInput { click() }
 
         waitForText("Testkanal Ett")
+    }
+
+    @Test
+    fun `the category rail can be filtered`() {
+        setLibrary(repository())
+        openLive()
+        waitForText("Testkanal Ett")
+        compose.onNodeWithTag("live_category_Sport").assertExists()
+
+        compose.onNodeWithTag("live_category_filter").requestFocus()
+        compose.onNodeWithTag("live_category_filter").performTextInput("Nyh")
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag("live_category_Sport").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag("live_category_Nyheter").assertExists()
     }
 
     @Test

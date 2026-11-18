@@ -127,8 +127,9 @@ fun LivePane(
         channels.mapIndexed { index, channel -> channel.id to (channel.number ?: (index + 1)) }.toMap()
     }
     val categories = state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
+    val categoryFilter = rememberCategoryFilter(categories)
     // -1 means "Alla grupper" or a group the provider no longer sends.
-    val categoryIndex = uiState.category?.let { categories.indexOf(it) } ?: -1
+    val categoryIndex = uiState.category?.let { categoryFilter.matches.indexOf(it) } ?: -1
     val visible = remember(channels, uiState.query, uiState.category, uiState.onlyFavorites, favorites) {
         if (uiState.query.isBlank() && uiState.category == null && !uiState.onlyFavorites) {
             channels
@@ -173,10 +174,13 @@ fun LivePane(
 
     // Opening a saved group from Favoriter arrives with the group already selected: scroll the
     // group column to it and put focus there, so the highlighted group is the one being shown.
-    LaunchedEffect(state, ordered, focusRestore.key, categoryIndex) {
+    // Keyed on the selected group, not on its index: typing in the group filter must not pull
+    // focus out of the field and scroll the rail away under the viewer.
+    LaunchedEffect(state, ordered, focusRestore.key, uiState.category) {
         if (state !is Loadable.Ready || ordered.isEmpty() || focusRestore.key != null) return@LaunchedEffect
-        if (categoryIndex >= 0) {
-            groupListState.scrollToItem(categoryIndex + 2)
+        val index = uiState.category?.let { categoryFilter.matches.indexOf(it) } ?: -1
+        if (index >= 0) {
+            groupListState.scrollToItem(index + 3)
             if (!focusGranted) focusGranted = selectedGroupFocus.requestFocusWhenReady()
         } else if (!focusGranted) {
             focusGranted = firstChannelFocus.requestFocusWhenReady()
@@ -339,6 +343,17 @@ fun LivePane(
                             }
                         }
                         item {
+                            TvTextField(
+                                value = categoryFilter.query,
+                                onValueChange = categoryFilter.onQueryChange,
+                                label = "Filtrera grupper…",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                                    .testTag("live_category_filter"),
+                            )
+                        }
+                        item {
                             NavPill(
                                 label = "Alla grupper",
                                 selected = uiState.category == null,
@@ -361,7 +376,16 @@ fun LivePane(
                                 modifier = Modifier.testTag("live_fav_filter"),
                             )
                         }
-                        items(categories, key = { it }) { category ->
+                        if (categoryFilter.matches.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "Inga grupper matchar",
+                                    style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                                    modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                                )
+                            }
+                        }
+                        items(categoryFilter.matches, key = { it }) { category ->
                             val groupKey = GroupKey.of(GroupScope.LIVE, category)
                             val selectedGroup = uiState.category == category
                             Column {

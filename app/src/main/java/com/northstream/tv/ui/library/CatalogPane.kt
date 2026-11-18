@@ -106,8 +106,9 @@ fun <T> CatalogPane(
     val categories = remember(state) {
         state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
     }
+    val categoryFilter = rememberCategoryFilter(categories)
     // -1 means "Alla" or a group the provider no longer sends.
-    val selectedCategoryIndex = selectedCategory?.let { categories.indexOf(it) } ?: -1
+    val selectedCategoryIndex = selectedCategory?.let { categoryFilter.matches.indexOf(it) } ?: -1
 
     val allItems = state.valueOrNull()?.items.orEmpty()
     // A movie catalog can hold tens of thousands of entries, so filtering is only repeated when
@@ -152,11 +153,14 @@ fun <T> CatalogPane(
     // A category can already be selected when the pane opens, which is what happens when a saved
     // group is opened from Favoriter. The rail then scrolls to that group and focus lands on it,
     // so the viewer sees which group is being shown instead of the top of a very long list.
-    LaunchedEffect(state, onlyFavorites, focusRestore.key, selectedCategoryIndex) {
+    // Keyed on the selected category, not on its index: typing in the category filter must not
+    // pull focus out of the field and scroll the rail away under the viewer.
+    LaunchedEffect(state, onlyFavorites, focusRestore.key, selectedCategory) {
+        val index = selectedCategory?.let { categoryFilter.matches.indexOf(it) } ?: -1
         when {
             state is Loadable.Failed -> retryFocus.requestFocusWhenReady()
-            state is Loadable.Ready && focusRestore.key == null && selectedCategoryIndex >= 0 -> {
-                categoryState.scrollToItem(selectedCategoryIndex + 1)
+            state is Loadable.Ready && focusRestore.key == null && index >= 0 -> {
+                categoryState.scrollToItem(index + 2)
                 if (!focusGranted) focusGranted = selectedCategoryFocus.requestFocusWhenReady()
             }
             state is Loadable.Ready && !focusGranted && focusRestore.key == null ->
@@ -250,7 +254,9 @@ fun <T> CatalogPane(
                 } else {
                     Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         CategoryColumn(
-                            categories = categories,
+                            categories = categoryFilter.matches,
+                            filterQuery = categoryFilter.query,
+                            onFilterChange = categoryFilter.onQueryChange,
                             selected = selectedCategory,
                             onSelect = { onUiStateChange(uiState.copy(category = it)) },
                             firstFocusRequester = firstCategoryFocus,
@@ -312,6 +318,8 @@ fun <T> CatalogPane(
 @Composable
 private fun CategoryColumn(
     categories: List<String>,
+    filterQuery: String,
+    onFilterChange: (String) -> Unit,
     selected: String?,
     onSelect: (String?) -> Unit,
     firstFocusRequester: FocusRequester,
@@ -342,6 +350,17 @@ private fun CategoryColumn(
             )
         }
         item {
+            TvTextField(
+                value = filterQuery,
+                onValueChange = onFilterChange,
+                label = "Filtrera grupper…",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .testTag("category_filter"),
+            )
+        }
+        item {
             NavPill(
                 label = "Alla",
                 selected = selected == null,
@@ -351,6 +370,15 @@ private fun CategoryColumn(
                     .focusRequester(firstFocusRequester)
                     .testTag("category_all"),
             )
+        }
+        if (categories.isEmpty()) {
+            item {
+                Text(
+                    text = "Inga grupper matchar",
+                    style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                    modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                )
+            }
         }
         items(categories, key = { it }) { category ->
             val groupKey = GroupKey.of(groupScope, category)
