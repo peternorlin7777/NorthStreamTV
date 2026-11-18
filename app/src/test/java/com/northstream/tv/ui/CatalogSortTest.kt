@@ -1,8 +1,14 @@
 package com.northstream.tv.ui
 
+import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.ContentSort
+import com.northstream.tv.data.model.Movie
+import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.ui.library.CatalogSort
+import com.northstream.tv.ui.library.channelSort
+import com.northstream.tv.ui.library.movieSort
 import com.northstream.tv.ui.library.ratingValue
+import com.northstream.tv.ui.library.seriesSort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -91,6 +97,54 @@ class CatalogSortTest {
         ).apply(tied)
 
         assertEquals(listOf("Tredje", "Första", "Andra"), sorted.map { it.name })
+    }
+
+    @Test
+    fun `the catalog factories read the fields the models publish`() {
+        val movies = listOf(
+            Movie(
+                id = "1",
+                name = "Beta",
+                streamUrl = "u1",
+                rating = "6.0",
+                year = "2019",
+                addedAtSeconds = 200,
+            ),
+            Movie(
+                id = "2",
+                name = "Alfa",
+                streamUrl = "u2",
+                rating = "8.5",
+                year = "2021",
+                addedAtSeconds = 100,
+            ),
+        )
+        assertEquals(listOf("Beta", "Alfa"), movieSort(ContentSort.DEFAULT).apply(movies).map { it.name })
+        assertEquals(listOf("Alfa", "Beta"), movieSort(ContentSort.TITLE_ASC).apply(movies).map { it.name })
+        assertEquals(listOf("Beta", "Alfa"), movieSort(ContentSort.NEWEST).apply(movies).map { it.name })
+        assertEquals(listOf("Alfa", "Beta"), movieSort(ContentSort.RATING).apply(movies).map { it.name })
+        assertEquals(listOf("Alfa", "Beta"), movieSort(ContentSort.YEAR).apply(movies).map { it.name })
+
+        val series = listOf(
+            SeriesSummary(id = "s1", providerId = "1", name = "Beta", rating = "9", year = "2018"),
+            SeriesSummary(id = "s2", providerId = "2", name = "Alfa", rating = "5", year = "2024"),
+        )
+        assertEquals(listOf("Alfa", "Beta"), seriesSort(ContentSort.TITLE_ASC).apply(series).map { it.name })
+        assertEquals(listOf("Beta", "Alfa"), seriesSort(ContentSort.RATING).apply(series).map { it.name })
+        assertEquals(listOf("Alfa", "Beta"), seriesSort(ContentSort.YEAR).apply(series).map { it.name })
+
+        val channels = listOf(
+            Channel(id = "c1", name = "Öppna kanalen", streamUrl = "u3"),
+            Channel(id = "c2", name = "Alfa", streamUrl = "u4"),
+        )
+        assertEquals(
+            listOf("Alfa", "Öppna kanalen"),
+            channelSort(ContentSort.TITLE_ASC).apply(channels).map { it.name },
+        )
+        assertEquals(
+            listOf("Öppna kanalen", "Alfa"),
+            channelSort(ContentSort.TITLE_DESC).apply(channels).map { it.name },
+        )
     }
 
     @Test

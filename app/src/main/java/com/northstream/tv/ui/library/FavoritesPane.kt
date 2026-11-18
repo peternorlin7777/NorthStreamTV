@@ -33,6 +33,7 @@ import com.northstream.tv.data.local.FavoriteKind
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
@@ -103,6 +104,10 @@ fun FavoritesPane(
     onOpenSeries: (SeriesSummary) -> Unit,
     onOpenGroup: (GroupScope, String) -> Unit,
     onOpenSection: (LibrarySection) -> Unit,
+    liveOrder: ContentSort = ContentSort.DEFAULT,
+    movieOrder: ContentSort = ContentSort.DEFAULT,
+    seriesOrder: ContentSort = ContentSort.DEFAULT,
+    onSortChange: (FavoriteKind, ContentSort) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var kind by remember(source.id) { mutableStateOf(FavoriteKind.CHANNEL) }
@@ -113,6 +118,19 @@ fun FavoritesPane(
     val movieItems = movies.valueOrNull()?.items.orEmpty()
     val seriesItems = series.valueOrNull()?.items.orEmpty()
 
+    // The favourites follow the order chosen in the matching catalog, so an alphabetical film
+    // list gives an alphabetical favourites list for filmer without a second setting.
+    val orderedChannels = remember(channels, liveOrder) { channelSort(liveOrder).apply(channels) }
+    val orderedMovies = remember(movieItems, movieOrder) { movieSort(movieOrder).apply(movieItems) }
+    val orderedSeries = remember(seriesItems, seriesOrder) {
+        seriesSort(seriesOrder).apply(seriesItems)
+    }
+    val activeSort: CatalogSort<*> = when (kind) {
+        FavoriteKind.CHANNEL, FavoriteKind.GROUP -> channelSort(liveOrder)
+        FavoriteKind.MOVIE -> movieSort(movieOrder)
+        FavoriteKind.SERIES -> seriesSort(seriesOrder)
+    }
+
     // Count each catalog once instead of scanning a large catalogue per saved group.
     val groupCounts: Map<GroupScope, Map<String, Int>> = remember(channels, movieItems, seriesItems) {
         mapOf(
@@ -122,13 +140,21 @@ fun FavoritesPane(
         )
     }
 
-    val entries = remember(source.id, kind, channels, movieItems, seriesItems, favorites, groupCounts) {
+    val entries = remember(
+        source.id,
+        kind,
+        orderedChannels,
+        orderedMovies,
+        orderedSeries,
+        favorites,
+        groupCounts,
+    ) {
         buildEntries(
             source = source,
             kind = kind,
-            channels = channels,
-            movies = movieItems,
-            series = seriesItems,
+            channels = orderedChannels,
+            movies = orderedMovies,
+            series = orderedSeries,
             favorites = favorites,
             groupCounts = groupCounts,
         )
@@ -162,6 +188,12 @@ fun FavoritesPane(
                 style = TextStyle(fontSize = 12.sp, color = TextMuted),
             )
             Spacer(modifier = Modifier.weight(1f))
+            SortButton(
+                sort = activeSort,
+                onSortChange = { chosen -> onSortChange(kind, chosen) },
+                title = "favoriterna",
+                testTagPrefix = "favorites",
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))

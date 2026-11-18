@@ -149,6 +149,10 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
   värden behåller leverantörens ordning.
 - Sorteringen sker lokalt på den redan inlästa listan – inget nytt anrop – och räknas bara om
   när listan eller valet ändras. Valet sparas och gäller nästa gång appen startas.
+- **Favoriter följer samma val**: fliken *Kanaler* använder Live-TV:s ordning, *Filmer* använder
+  Filmer:s och *Serier* Serier:s. Menyn finns även i favoritrubbriken och ändrar då samma
+  inställning, så de två listorna kan aldrig visa olika ordning. Sparade grupper ligger alltid
+  först, i namnområdning.
 
 ### Xtream Codes
 
@@ -353,7 +357,7 @@ app/src/main/java/com/northstream/tv/
     │   ├── SeriesDetailScreen.kt    Säsonger, avsnitt, resume-markering, autoplay
     │   ├── SearchPane.kt            Gemensam sökning (kanal/film/serie/program)
     │   ├── HomePane.kt              Hem-rader, fortsätt titta, favoriter, genvägar
-    │   ├── FavoritesPane.kt         Alla favoriter med filter
+    │   ├── FavoritesPane.kt         Alla favoriter med filter + katalogens sortering
     │   ├── SettingsPane.kt          Konto, lagring, rensning
     │   └── MediaMeta.kt             Formatering av speltid/betyg (aldrig påhittat)
     ├── browse/                      Kanalvy för M3U/demo med favoritfilter
@@ -382,7 +386,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **271 tester, 0 fel, 0 överhoppade** i 35 testklasser. Nytt/uppdaterat för 2.0:
+- **273 tester, 0 fel, 0 överhoppade** i 35 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -409,9 +413,11 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
     *Hämta nu* går förbi cachen, valt intervall styr färskheten, trasig hämtning faller tillbaka
     på disken, tabbar/radbrytningar i titlar överlever, annat konto används aldrig, tomt svar
     sparas inte)
-  - `CatalogSortTest` 8 (standardordning orörd, svensk A–Ö/Ö–A, senast inlagda, betyg och år
-    med saknade värden sist, stabil ordning vid lika värden, betyg i tre format)
-  - `LibraryScreenTest` 13 (bl.a. intervallvalet i Inställningar, sorteringsvalet och *Hämta nu*),
+  - `CatalogSortTest` 9 (standardordning orörd, svensk A–Ö/Ö–A, senast inlagda, betyg och år
+    med saknade värden sist, stabil ordning vid lika värden, betyg i tre format, rätt fält för
+    film/serie/kanal)
+  - `LibraryScreenTest` 14 (bl.a. intervallvalet i Inställningar, sorteringsvalet,
+    favoritlistans följsamhet och *Hämta nu*),
     `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
     `XtreamLoginDialogTest` 8, `FavoritesStoreTest` 7, `SourceStoreTest` 6,
     `PlaybackRequestsTest` 7, `RedactionTest` 4

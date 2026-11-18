@@ -419,6 +419,33 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `favorites follow the order chosen in the catalogs`() {
+        setLibrary(repository())
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+        compose.onNodeWithTag("movie_sort").performTouchInput { click() }
+        compose.onNodeWithTag("movie_sort_TITLE_ASC").performTouchInput { click() }
+        waitForText("Sortering: A–Ö")
+
+        compose.onNodeWithTag("rail_favorites").performTouchInput { click() }
+        // Kanaler keeps the live order; filmer show the order picked in Filmer.
+        waitForText("Sortering: Standard")
+        compose.onNodeWithTag("favorites_filter_vod").performTouchInput { click() }
+        waitForText("Sortering: A–Ö")
+
+        // Changing it here is the same setting, so Filmer follows too.
+        compose.onNodeWithTag("favorites_sort").performTouchInput { click() }
+        compose.onNodeWithTag("favorites_sort_RATING").performTouchInput { click() }
+        waitForText("Sortering: Betyg")
+        compose.runOnIdle {
+            val settings = CatalogSettings(ApplicationProvider.getApplicationContext())
+            assertEquals(ContentSort.RATING, settings.movieSort)
+        }
+    }
+
+    @Test
     fun `hämta nu downloads the catalogs again on demand`() {
         val repository = repository().apply { fetchedAt = 1_700_000_000_000 }
         setLibrary(repository)

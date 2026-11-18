@@ -1,6 +1,9 @@
 package com.northstream.tv.ui.library
 
+import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.ContentSort
+import com.northstream.tv.data.model.Movie
+import com.northstream.tv.data.model.SeriesSummary
 import java.text.Collator
 import java.util.Locale
 
@@ -58,3 +61,30 @@ class CatalogSort<T>(
         else -> b.compareTo(a)
     }
 }
+
+/**
+ * The orders a live channel list can use. Channels carry no added date, rating or year, so they
+ * are offered by title only on top of the provider order.
+ */
+fun channelSort(chosen: ContentSort): CatalogSort<Channel> =
+    CatalogSort(chosen, ContentSort.channelOptions, title = { it.name })
+
+/** Filmer, ordered by the metadata the panel publishes for them. */
+fun movieSort(chosen: ContentSort): CatalogSort<Movie> = CatalogSort(
+    selected = chosen,
+    options = ContentSort.contentOptions,
+    title = { it.name },
+    addedAt = { it.addedAtSeconds },
+    rating = { ratingValue(it.rating) },
+    year = { it.year?.take(4)?.toIntOrNull() },
+)
+
+/** Serier, ordered by the metadata the panel publishes for them. */
+fun seriesSort(chosen: ContentSort): CatalogSort<SeriesSummary> = CatalogSort(
+    selected = chosen,
+    options = ContentSort.contentOptions,
+    title = { it.name },
+    addedAt = { it.addedAtSeconds },
+    rating = { ratingValue(it.rating) },
+    year = { it.year?.take(4)?.toIntOrNull() },
+)

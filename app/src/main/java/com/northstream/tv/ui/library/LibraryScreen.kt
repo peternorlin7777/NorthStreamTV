@@ -34,8 +34,8 @@ import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.local.GroupScope
+import com.northstream.tv.data.local.FavoriteKind
 import com.northstream.tv.data.model.Channel
-import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
@@ -335,11 +335,7 @@ fun LibraryScreen(
                         },
                         focusRestore = restore,
                         refresh = catalogRefresh,
-                        sort = CatalogSort(
-                            selected = liveFilter.sort,
-                            options = ContentSort.channelOptions,
-                            title = { it.name },
-                        ),
+                        sort = channelSort(liveFilter.sort),
                         onSortChange = { chosen ->
                             liveFilter = liveFilter.copy(sort = chosen)
                             settings.liveSort = chosen
@@ -374,14 +370,7 @@ fun LibraryScreen(
                         testTagPrefix = "movie",
                         focusRestore = restore,
                         refresh = catalogRefresh,
-                        sort = CatalogSort(
-                            selected = movieFilter.sort,
-                            options = ContentSort.contentOptions,
-                            title = { it.name },
-                            addedAt = { it.addedAtSeconds },
-                            rating = { ratingValue(it.rating) },
-                            year = { it.year?.take(4)?.toIntOrNull() },
-                        ),
+                        sort = movieSort(movieFilter.sort),
                         onSortChange = { chosen ->
                             movieFilter = movieFilter.copy(sort = chosen)
                             settings.movieSort = chosen
@@ -416,14 +405,7 @@ fun LibraryScreen(
                         testTagPrefix = "series",
                         focusRestore = restore,
                         refresh = catalogRefresh,
-                        sort = CatalogSort(
-                            selected = seriesFilter.sort,
-                            options = ContentSort.contentOptions,
-                            title = { it.name },
-                            addedAt = { it.addedAtSeconds },
-                            rating = { ratingValue(it.rating) },
-                            year = { it.year?.take(4)?.toIntOrNull() },
-                        ),
+                        sort = seriesSort(seriesFilter.sort),
                         onSortChange = { chosen ->
                             seriesFilter = seriesFilter.copy(sort = chosen)
                             settings.seriesSort = chosen
@@ -459,6 +441,28 @@ fun LibraryScreen(
                         onOpenSection = {
                             section = it
                             restore = FocusRestoreRequest()
+                        },
+                        liveOrder = liveFilter.sort,
+                        movieOrder = movieFilter.sort,
+                        seriesOrder = seriesFilter.sort,
+                        // Changing the order here is the same setting the catalog uses, so the two
+                        // lists can never disagree.
+                        onSortChange = { kind, chosen ->
+                            when (kind) {
+                                FavoriteKind.CHANNEL -> {
+                                    liveFilter = liveFilter.copy(sort = chosen)
+                                    settings.liveSort = chosen
+                                }
+                                FavoriteKind.MOVIE -> {
+                                    movieFilter = movieFilter.copy(sort = chosen)
+                                    settings.movieSort = chosen
+                                }
+                                FavoriteKind.SERIES -> {
+                                    seriesFilter = seriesFilter.copy(sort = chosen)
+                                    settings.seriesSort = chosen
+                                }
+                                FavoriteKind.GROUP -> Unit
+                            }
                         },
                     )
 
