@@ -12,18 +12,23 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 
 ### Live-TV
 
-- Egen Live-vy med **kanalgrupper**, **kanallista**, **kanalnummer** (leverantörens `num` /
-  `tvg-chno`, annars listposition) och logotyper.
-- **Mini-EPG** i kanalraden: aktuellt program med tid och progress, samt vad som är på härnäst.
-- **Kanalinformationspanel** med logotyp, kanalnummer, grupp, pågående program, beskrivning,
-  nästa program och direktknappar för *Spela*, *Kanal upp*, *Kanal ner*, *Favorit* och *TV-guide*.
-- **Visa/Dölj info** fäller ihop programinformationen så listan får mer plats.
-- **Snabb kanalväxling**: knapparna *Kanal upp/ner* och fjärrkontrollens egna kanalknappar
-  (`CHANNEL_UP`/`CHANNEL_DOWN`, `PAGE_UP`/`PAGE_DOWN`) byter kanal i leverantörens ordning och
-  radbryter vid slutet. Kanalbytet sker på **samma spelarinstans** – strömmen byts, spelaren
-  skapas inte om.
-- Favoritstjärna per kanal (egen fokuserbar knapp), favoritfilter och genväg till hela TV-guiden.
-- Egen sökning i kanalnamn och grupp.
+- **Trespaltsvy som i en mottagare**: sektionsrail, **kanalgrupper** i en textkolumn och en
+  innehållsyta med **kanalinformation överst** och ett **EPG-rutnät under**.
+- **Kanalinformationen** visar logotypen på svart, valt programs titel, tidsspann, progress,
+  **kvarvarande minuter**, beskrivning, vad som är härnäst, kanalnamn och **favoritstjärna**.
+- **EPG-rutnätet** har kanalnummer (leverantörens `num` / `tvg-chno`, annars listposition),
+  logotyp och namn i vänsterkolumnen samt programblock på en halvtimmeslinje med datum, klocka
+  och en markerad **nu-linje**. Fokuserade program scrollas automatiskt in i vyn.
+- **Visa/Dölj info** fäller ihop kanalinformationen så rutnätet får mer plats.
+- **Snabb kanalväxling**: knapparna *Kanal upp/ner* i gruppkolumnen och fjärrkontrollens egna
+  kanalknappar (`CHANNEL_UP`/`CHANNEL_DOWN`, `PAGE_UP`/`PAGE_DOWN`) byter kanal i leverantörens
+  ordning och radbryter vid slutet. Kanalbytet sker på **samma spelarinstans** – strömmen byts,
+  spelaren skapas inte om.
+- Favoritstjärna per kanal (i kanalraden och i informationsblocket), favoritfilter och genväg till
+  hela TV-guiden.
+- Egen sökning i kanalnamn, gruppfilter, sortering och *Hämta nu* i gruppkolumnen.
+- Kanaler utan programdata får tomma rutnätsrader och en tydlig förklaring – ingen
+  programinformation hittas på.
 
 ### TV-guide (EPG)
 
@@ -45,7 +50,13 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 
 ### Filmer
 
-- Kategorirad, sökning, favoritfilter och lazy-rutnät med 2:3-affischer.
+- **Trespaltsvy som i en mottagare**: sektionsrail, kategorikolumn och en innehållsyta med
+  **hero** och **affischrad**. Den fokuserade filmen visas stort ovanför raden – backdrop tonad
+  mot mörkret, titel, betyg, år, speltid, genre och handling – medan raden visar gruppens 2:3-
+  affischer med betyg i hörnet och titel under.
+- Sökning, sortering, favoritfilter och *Hämta nu* ligger som kompakta kontroller ovanför
+  kategorilistan, så innehållsytan bara är bild och text. Kategorierna är en vanlig textlista
+  med en mjuk grå markeringsrad i stället för en pill per rad.
 - **Filminformationsvy** med titel, beskrivning, år, genre, speltid och betyg – endast metadata
   som leverantören faktiskt skickade. Saknas något visas en förklaring i stället för hittepå.
 - **Spela** direkt från informationsvyn, **Fortsätt från mm:ss** när en position finns sparad,
@@ -56,7 +67,8 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 
 ### Serier
 
-- Seriekatalog (affischer, kategorier, sökning, favoriter) → **serieinformationsvy** →
+- Seriekatalogen använder **samma hero + affischrad** som filmerna (betyg och år när
+  leverantören skickar dem) → **serieinformationsvy** →
   **säsongsväljare** → **avsnittslista** → uppspelning.
 - Avsnittsrader med `S1 A4`, titel, speltid, beskrivning och progressbar där data finns.
 - **SENAST SEDD** / **PÅBÖRJAD** markerar avsnitt med sparad position, och *Fortsätt 1x3*
@@ -101,22 +113,28 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 
 ### Gränssnitt och fjärrkontroll
 
-- Mottagarutseende: djup marinblå bakgrund, tunna linjeikoner i en bred sektionsrail och en
-  **vit pill** med mörk text för aktivt eller fokuserat val – samma markeringsspråk i menyn,
-  kanalgrupperna och kategorilistorna.
+- Mottagarutseende: djup marinblå bakgrund och en tunn **ikonrail** som fäller ut
+  sektionsnamnen när den har fokus och annars bara visar ikonerna, så katalogen får bredden.
+  Fokuserat val är en **vit pill** med mörk text i railen; kategorikolumnen använder en mjuk grå
+  rad i stället så att två val aldrig ser lika starka ut.
+- **Filmer och Serier** är trepanelsvyer: rail, kategorikolumn och en innehållsyta där den
+  fokuserade titeln visas i en **hero** med backdrop, metadata och handling ovanför gruppens
+  **affischrad**. När fokus flyttas mellan affischerna byts heron till den film/serie som är på
+  väg att väljas, och OK öppnar informationsvyn.
 - **Hem** ligger på en helskärmsbakgrund: hemmets första tillgängliga bild (fortsätt titta,
   favorit eller nytt) tonas ut mot höger och nedåt så att rail, rubrik och kortrader förblir
   läsbara. Saknas bild återstår bara gradienten – inget påhittat omslag.
-- **Live-TV** är en trepanelsvy som i en mottagare: grupper (med *Alla grupper* och *Favoriter*)
-  till vänster, kanallista med nummer, logotyp och mini-EPG i mitten, samt informationspanel med
-  kanalbild, nu/härnäst, beskrivningar och åtgärder till höger.
+- **Live-TV** är en trespaltsvy som i en mottagare: grupper (med *Alla grupper* och *Favoriter*)
+  till vänster, och till höger kanalinformation (logotyp, program, tid, kvarvarande minuter,
+  kanalnamn och favorit) ovanför ett EPG-rutnät där kanalraden är kanallistan.
 - Korten är genomskinliga med vit fokusring så att affischerna bär layouten; paneler, chips och
   progresslinjer använder samma accentfärg.
 - Alla ikoner ritas med Canvas (`NavIcons.kt`), så appen slipper ett ikonbibliotek.
 - D-pad, OK och Back fungerar i varje vy. Katalognas filter och fokus bevaras när spelaren eller
   en detaljvy öppnas, eftersom spelaren läggs ovanpå arbetsytan i stället för att ersätta den.
 - Lazy rendering (`LazyColumn`, `LazyRow`, `LazyVerticalGrid`): en katalog med tiotusentals filmer
-  kopieras eller filtreras inte om vid fokusförflyttning.
+  kopieras eller filtreras inte om vid fokusförflyttning, och bara de affischer som syns på raden
+  komponeras.
 - **Kanal upp/ner** på fjärrkontrollen byter kanal direkt i Live-TV (och i spelaren), i
   leverantörens ordning, så informationspanelen behöver inte öppnas för att zappa.
 - **Skriv för att söka**: en bokstav eller siffra var som helst i arbetsytan öppnar *Sök* med
@@ -376,9 +394,9 @@ app/src/main/java/com/northstream/tv/
     │   ├── LibraryScreen.kt         Arbetsyta, bakgrundsbild, fokus- och filterminne
     │   ├── SideNav.kt               Sektionsrail med ordmärke, ikoner och vit pill
     │   ├── LibraryViewModel.kt      Laddar sektionerna och guiden per profil
-    │   ├── LivePane.kt              Live-TV: grupper, nummer, mini-EPG, info, zapping
+    │   ├── LivePane.kt              Live-TV: grupper, kanalinfo, EPG-rutnät, zapping
     │   ├── GuidePane.kt             EPG-rutnät, bläddring, programdetaljer, fallback
-    │   ├── CatalogPane.kt           Kategori + sökning + lazy-rutnät (filmer/serier)
+    │   ├── CatalogPane.kt           Kategori, hero med backdrop och affischrad (filmer/serier)
     │   ├── CatalogSort.kt           Sortering: standard, senast, A–Ö/Ö–A, betyg, år
     │   ├── SortButton.kt            Rubrikens sorteringsmeny (dialog)
     │   ├── CategoryFilter.kt        Filterfält för kategorilistan
@@ -416,8 +434,9 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
 - **283 tester, 0 fel, 0 överhoppade** i 36 testklasser. Nytt/uppdaterat för 2.0:
-  - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
-    kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
+  - `LiveTelevisionTest` 9 (kanalnummer och programrutor, information överst, visa/dölj info,
+    favorit i rad och info, kanal upp/ner med radbrytning, kanalval till spelaren, guide-genväg,
+    kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
     favorit, resume, back med bevarat filter och fokus)
   - `SeriesFlowTest` 7 (säsonger/avsnitt, säsongsväljare, metadata/favorit, SENAST SEDD +
@@ -469,8 +488,8 @@ Media3-spelare för att verifiera stängnings- och kanalbyteslogiken, men en man
 
 ## Manuellt att testa på fysisk Google TV
 
-1. **Live-TV** – att kanalnummer och logotyper stämmer, att mini-EPG visar rätt program och att
-   `Visa/Dölj info` ger plats åt fler kanaler.
+1. **Live-TV** – att kanalnummer och logotyper stämmer, att programrutnätet visar rätt program och
+   nu-linje, samt att `Visa/Dölj info` ger rutnätet mer plats.
 2. **Kanalväxling** – `Kanal upp/ner` i panelen och fjärrkontrollens `CHANNEL_UP/DOWN` under
    uppspelning. Kontrollera att ljudet byts direkt, att inget dubbelt ljud hörs och att
    leverantörens anslutningsgräns inte slår till vid snabba byten.

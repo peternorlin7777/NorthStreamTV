@@ -250,12 +250,9 @@ class LiveTelevisionTest {
         compose.onNodeWithTag("live_toggle_info").performTouchInput { click() }
 
         compose.onNodeWithTag("live_info").assertDoesNotExist()
-        // The mini EPG is part of the channel information, so it goes away with the panel.
-        assertTrue(
-            compose.onAllNodesWithText("Nästa sport", substring = true)
-                .fetchSemanticsNodes()
-                .isEmpty(),
-        )
+        // The programme grid is its own view now, so hiding the channel information leaves the
+        // schedule on screen and gives the rows the height back.
+        compose.onNodeWithTag("live_programme_p_sport_next").assertExists()
 
         compose.onNodeWithTag("live_toggle_info").performTouchInput { click() }
         compose.onNodeWithTag("live_info").assertExists()

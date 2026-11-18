@@ -76,6 +76,8 @@
     <string name="catalog_filter_groups">Filtrera grupper…</string>
     <string name="catalog_all_groups">Alla</string>
     <string name="catalog_no_groups">Inga grupper matchar</string>
+    <string name="group_save">Spara gruppen</string>
+    <string name="group_remove">Ta bort gruppen</string>
     <string name="catalog_favorites_on">★ Favoriter</string>
     <string name="catalog_favorites_off">☆ Favoriter</string>
     <string name="catalog_fetched_at">hämtad %1$s</string>
@@ -356,6 +358,8 @@
     <string name="live_channel_down">▼ Kanal ner</string>
     <string name="live_no_epg">Leverantören skickar ingen programinformation för den här kanalen.</string>
     <string name="live_now">NU · %1$s–%2$s</string>
+    <string name="live_time_range">%1$s – %2$s</string>
+    <string name="live_minutes_left">%1$d min kvar</string>
     <string name="live_next_program">HÄRNÄST · %1$s–%2$s</string>
 
     <!-- Settings -->

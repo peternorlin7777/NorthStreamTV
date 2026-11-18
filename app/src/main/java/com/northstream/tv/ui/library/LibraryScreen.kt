@@ -285,7 +285,7 @@ fun LibraryScreen(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 22.dp),
+                .padding(start = 0.dp, end = 24.dp, top = 20.dp, bottom = 20.dp),
         ) {
             if (!detailOpen) {
                 SideNav(
@@ -298,13 +298,7 @@ fun LibraryScreen(
                     },
                     onBack = onBack,
                 )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(Color(0x1FFFFFFF)),
-                )
-                Spacer(modifier = Modifier.width(27.dp))
+                Spacer(modifier = Modifier.width(18.dp))
             }
 
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -413,10 +407,14 @@ fun LibraryScreen(
                         },
                         itemImage = { it.logoUrl },
                         itemGroup = { it.groupTitle },
+                        itemRating = { movie: Movie -> formatRating(movie.rating) },
+                        itemPlot = { movie: Movie -> movie.plot },
+                        itemMeta = { movie: Movie ->
+                            listOf(movie.year, formatRuntimeLabel(movie.duration), movie.genre)
+                        },
                         onItemClick = { movie: Movie -> openMovieDetail(movie) },
                         uiState = movieFilter,
                         onUiStateChange = { movieFilter = it },
-                        poster = true,
                         searchHint = stringResource(R.string.catalog_search_movies),
                         testTagPrefix = "movie",
                         focusRestore = restore,
@@ -448,10 +446,12 @@ fun LibraryScreen(
                         },
                         itemImage = { it.coverUrl },
                         itemGroup = { it.groupTitle },
+                        itemRating = { summary: SeriesSummary -> formatRating(summary.rating) },
+                        itemPlot = { summary: SeriesSummary -> summary.plot },
+                        itemMeta = { summary: SeriesSummary -> listOf(summary.year) },
                         onItemClick = { summary: SeriesSummary -> openSeriesDetail(summary, null) },
                         uiState = seriesFilter,
                         onUiStateChange = { seriesFilter = it },
-                        poster = true,
                         searchHint = stringResource(R.string.catalog_search_series),
                         testTagPrefix = "series",
                         focusRestore = restore,

@@ -46,6 +46,7 @@ fun SortButton(
     title: String,
     testTagPrefix: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
 
@@ -53,6 +54,7 @@ fun SortButton(
         label = stringResource(R.string.sort_button, stringResource(sort.selected.shortLabelRes)),
         onClick = { open = true },
         selected = sort.selected != ContentSort.DEFAULT,
+        compact = compact,
         modifier = modifier.testTag("${testTagPrefix}_sort"),
     )
 
