@@ -201,6 +201,27 @@ fun LibraryScreen(
         restore = FocusRestoreRequest()
     }
 
+    // Only the section being looked at is read: a catalog the viewer never opens is never parsed.
+    // Favoriter starts on its Kanaler chip and asks for Filmer or Serier when that chip is picked.
+    LaunchedEffect(section) {
+        when (section) {
+            LibrarySection.HOME -> {
+                viewModel.ensureLive()
+                viewModel.ensureMovies()
+                viewModel.ensureSeries()
+            }
+            LibrarySection.LIVE, LibrarySection.FAVORITES, LibrarySection.GUIDE -> viewModel.ensureLive()
+            LibrarySection.MOVIES -> viewModel.ensureMovies()
+            LibrarySection.SERIES -> viewModel.ensureSeries()
+            LibrarySection.SEARCH -> {
+                viewModel.ensureLive()
+                viewModel.ensureMovies()
+                viewModel.ensureSeries()
+            }
+            LibrarySection.SETTINGS -> Unit
+        }
+    }
+
     // The guide feeds both the grid and the Live-TV mini EPG; it is loaded once per profile.
     LaunchedEffect(section, live) {
         if (section == LibrarySection.GUIDE || section == LibrarySection.LIVE || section == LibrarySection.SEARCH) {
@@ -469,6 +490,14 @@ fun LibraryScreen(
                         onOpenSection = {
                             section = it
                             restore = FocusRestoreRequest()
+                        },
+                        onKindSelected = { kind ->
+                            when (kind) {
+                                FavoriteKind.CHANNEL -> viewModel.ensureLive()
+                                FavoriteKind.MOVIE -> viewModel.ensureMovies()
+                                FavoriteKind.SERIES -> viewModel.ensureSeries()
+                                FavoriteKind.GROUP -> Unit
+                            }
                         },
                         liveOrder = liveFilter.sort,
                         movieOrder = movieFilter.sort,

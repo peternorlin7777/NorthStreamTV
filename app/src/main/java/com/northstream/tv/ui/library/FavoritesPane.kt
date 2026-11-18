@@ -104,6 +104,7 @@ fun FavoritesPane(
     onOpenSeries: (SeriesSummary) -> Unit,
     onOpenGroup: (GroupScope, String) -> Unit,
     onOpenSection: (LibrarySection) -> Unit,
+    onKindSelected: (FavoriteKind) -> Unit = {},
     liveOrder: ContentSort = ContentSort.DEFAULT,
     movieOrder: ContentSort = ContentSort.DEFAULT,
     seriesOrder: ContentSort = ContentSort.DEFAULT,
@@ -167,7 +168,14 @@ fun FavoritesPane(
     val stranded = remember(kind, favorites, entries) {
         starredKeys(favorites, kind).size - entries.count { it is FavoritesEntry.Item }
     }
-    val loading = live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
+    // Only the chosen chip's catalog matters: Serier is not loaded until its chip is opened, and
+    // that must not look like the whole view is still loading.
+    val loading = when (kind) {
+        FavoriteKind.CHANNEL -> live is Loadable.Loading
+        FavoriteKind.MOVIE -> movies is Loadable.Loading
+        FavoriteKind.SERIES -> series is Loadable.Loading
+        FavoriteKind.GROUP -> false
+    }
 
     // Switching category moves the focus onto the first card of the new list.
     LaunchedEffect(kind) { focusGranted = false }
@@ -200,9 +208,22 @@ fun FavoritesPane(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             categoryOrder.forEach { category ->
+                val ready = when (category) {
+                    FavoriteKind.CHANNEL -> live is Loadable.Ready
+                    FavoriteKind.MOVIE -> movies is Loadable.Ready
+                    FavoriteKind.SERIES -> series is Loadable.Ready
+                    FavoriteKind.GROUP -> true
+                }
                 TvButton(
-                    label = "${category.label} (${counts[category] ?: 0})",
-                    onClick = { kind = category },
+                    label = if (ready) {
+                        "${category.label} (${counts[category] ?: 0})"
+                    } else {
+                        "${category.label} (…)"
+                    },
+                    onClick = {
+                        kind = category
+                        onKindSelected(category)
+                    },
                     selected = kind == category,
                     modifier = Modifier.testTag("favorites_filter_${category.prefix}"),
                 )

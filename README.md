@@ -115,8 +115,19 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Alla ikoner ritas med Canvas (`NavIcons.kt`), så appen slipper ett ikonbibliotek.
 - D-pad, OK och Back fungerar i varje vy. Katalognas filter och fokus bevaras när spelaren eller
   en detaljvy öppnas, eftersom spelaren läggs ovanpå arbetsytan i stället för att ersätta den.
-- Lazy rendering (`LazyColumn`, `LazyRow`, `LazyVerticalGrid`) och memoiserad filtrering: en
-  katalog med tiotusentals filmer kopieras eller filtreras inte om vid fokusförflyttning.
+- Lazy rendering (`LazyColumn`, `LazyRow`, `LazyVerticalGrid`): en katalog med tiotusentals filmer
+  kopieras eller filtreras inte om vid fokusförflyttning.
+- **Kanal upp/ner** på fjärrkontrollen byter kanal direkt i Live-TV (och i spelaren), i
+  leverantörens ordning, så informationspanelen behöver inte öppnas för att zappa.
+- **Skriv för att söka**: en bokstav eller siffra var som helst i arbetsytan öppnar *Sök* med
+  tecknet redan inskrivet. Händelsen fångas på bubblingspasset, så aktiva textfält behåller sina
+  egna tecken och D-paden flyttar fokus som vanligt.
+- **Filtrera grupper**: ett litet fält ovanför kategorilistan i Live-TV, Filmer och Serier
+  begränsar hundratals leverantörsgrupper till de som matchar, utan att listans ordning ändras
+  när fältet är tomt.
+- **Filtrering och sortering körs på `Dispatchers.Default`** bakom en kort debounce (120 ms):
+  föregående resultat ligger kvar på skärmen medan nästa räknas, så rutnätet varken hackar eller
+  blinkar med en katalog på 200 000 titlar. Sökningen gör samma sak.
 - Coil-cachen är begränsad till `min(heap/8, 24 MB)`. Guiden håller max 20 000 program och ett
   dygn, och cachas i 10 minuter per profil.
 
@@ -135,6 +146,10 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Misslyckas hämtningen behålls den sparade katalogen, så en leverantör som ligger nere tömmer
   aldrig en sektion. Ett tomt svar sparas inte, och en katalog som hör till ett annat konto (eller
   en annan serveradress) används aldrig.
+- Katalogerna läses **när sektionen öppnas**: Live-TV vid start, Filmer och Serier först när de
+  öppnas (eller när deras flik i Favoriter väljs). En katalog som aldrig öppnas parsas aldrig, så
+  starten väntar inte på ett filmbibliotek med 200 000 titlar. Fliken visar `(…)` tills dess
+  katalog är inläst i stället för en missvisande nolla.
 - När en profil tas bort försvinner även dess katalogfiler.
 
 ### Sortering
@@ -353,6 +368,7 @@ app/src/main/java/com/northstream/tv/
     │   ├── CatalogPane.kt           Kategori + sökning + lazy-rutnät (filmer/serier)
     │   ├── CatalogSort.kt           Sortering: standard, senast, A–Ö/Ö–A, betyg, år
     │   ├── SortButton.kt            Rubrikens sorteringsmeny (dialog)
+    │   ├── CategoryFilter.kt        Filterfält för kategorilistan
     │   ├── MovieDetailPane.kt       Filminformation, metadata, resume, favorit
     │   ├── SeriesDetailScreen.kt    Säsonger, avsnitt, resume-markering, autoplay
     │   ├── SearchPane.kt            Gemensam sökning (kanal/film/serie/program)
@@ -386,7 +402,7 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
 
 - `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **273 tester, 0 fel, 0 överhoppade** i 35 testklasser. Nytt/uppdaterat för 2.0:
+- **278 tester, 0 fel, 0 överhoppade** i 35 testklasser. Nytt/uppdaterat för 2.0:
   - `LiveTelevisionTest` 9 (kanalnummer, mini-EPG, info-panel, visa/dölj info, favorit,
     kanal upp/ner med radbrytning, kanallista till spelaren, guide-genväg, kanal utan EPG)
   - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
@@ -416,8 +432,9 @@ Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
   - `CatalogSortTest` 9 (standardordning orörd, svensk A–Ö/Ö–A, senast inlagda, betyg och år
     med saknade värden sist, stabil ordning vid lika värden, betyg i tre format, rätt fält för
     film/serie/kanal)
-  - `LibraryScreenTest` 14 (bl.a. intervallvalet i Inställningar, sorteringsvalet,
-    favoritlistans följsamhet och *Hämta nu*),
+  - `LibraryScreenTest` 19 (bl.a. intervallvalet i Inställningar, sorteringsvalet,
+    favoritlistans följsamhet, kanalknapparna, skriv-för-att-söka, gruppfiltret,
+    filtrering utanför UI-tråden, lat katalogläsning och *Hämta nu*),
     `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
     `XtreamLoginDialogTest` 8, `FavoritesStoreTest` 7, `SourceStoreTest` 6,
     `PlaybackRequestsTest` 7, `RedactionTest` 4

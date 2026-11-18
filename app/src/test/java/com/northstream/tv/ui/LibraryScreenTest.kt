@@ -476,6 +476,20 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `a catalog is only read when its section is opened`() {
+        val repository = repository()
+        setLibrary(repository)
+
+        compose.waitUntil(timeoutMillis = 10_000) { repository.liveCalls == 1 }
+        compose.waitForIdle()
+        assertEquals("Filmer must not be read on start", 0, repository.movieCalls)
+
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+        assertEquals(1, repository.movieCalls)
+    }
+
+    @Test
     fun `filtering a movie catalog updates the grid and the count`() {
         setLibrary(repository())
         waitForText("Hem")

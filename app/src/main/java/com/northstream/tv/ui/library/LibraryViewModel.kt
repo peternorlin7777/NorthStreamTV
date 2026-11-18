@@ -17,8 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -68,18 +69,44 @@ class LibraryViewModel(
     private val _epg = MutableStateFlow<Loadable<EpgData>?>(null)
     val epg: StateFlow<Loadable<EpgData>?> = _epg.asStateFlow()
 
-    /** True while any of the three catalogs is being downloaded. */
-    val catalogsLoading: StateFlow<Boolean> =
-        combine(_live, _movies, _series) { live, movies, series ->
-            live is Loadable.Loading || movies is Loadable.Loading || series is Loadable.Loading
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    /** How many catalogs are being read or downloaded right now. */
+    private val activeCatalogLoads = MutableStateFlow(0)
 
+    /** True while a catalog the viewer asked for is being loaded. */
+    val catalogsLoading: StateFlow<Boolean> = activeCatalogLoads
+        .map { it > 0 }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private var liveStarted = false
+    private var moviesStarted = false
+    private var seriesStarted = false
+
+    // Live-TV is what the workspace shows first and what every profile has, so only its catalog
+    // (and the cheap account call) is read at startup. Filmer and Serier are read when the viewer
+    // opens them, which keeps a two hundred thousand title catalog out of the start-up path.
     init {
         viewModelScope.launch { _catalogFetchedAt.value = maintenance?.lastFetchedAt(source) }
-        loadLive()
-        loadMovies()
-        loadSeries()
+        ensureLive()
         loadAccount()
+    }
+
+    /** Reads the live catalog the first time it is needed; later calls do nothing. */
+    fun ensureLive() {
+        if (liveStarted) return
+        liveStarted = true
+        loadLive()
+    }
+
+    fun ensureMovies() {
+        if (moviesStarted) return
+        moviesStarted = true
+        loadMovies()
+    }
+
+    fun ensureSeries() {
+        if (seriesStarted) return
+        seriesStarted = true
+        loadSeries()
     }
 
     /**
@@ -90,6 +117,9 @@ class LibraryViewModel(
         viewModelScope.launch {
             maintenance?.expire(source)
             _catalogFetchedAt.value = maintenance?.lastFetchedAt(source)
+            liveStarted = true
+            moviesStarted = true
+            seriesStarted = true
             loadLive()
             loadMovies()
             loadSeries()
@@ -107,11 +137,20 @@ class LibraryViewModel(
         }
     }
 
-    fun retryLive() = loadLive()
+    fun retryLive() {
+        liveStarted = true
+        loadLive()
+    }
 
-    fun retryMovies() = loadMovies()
+    fun retryMovies() {
+        moviesStarted = true
+        loadMovies()
+    }
 
-    fun retrySeries() = loadSeries()
+    fun retrySeries() {
+        seriesStarted = true
+        loadSeries()
+    }
 
     fun retryAccount() = loadAccount()
 
@@ -159,17 +198,17 @@ class LibraryViewModel(
         _guideChannel.value?.let { loadEpg(it) }
     }
 
-    private fun loadLive() = launchLoad(_live) {
+    private fun loadLive() = launchCatalog(_live) {
         val playlist = repository.live(source)
         CatalogData(categories = playlist.categories, items = playlist.channels)
     }
 
-    private fun loadMovies() = launchLoad(_movies) {
+    private fun loadMovies() = launchCatalog(_movies) {
         val catalog = repository.movies(source)
         CatalogData(categories = catalog.categories, items = catalog.items)
     }
 
-    private fun loadSeries() = launchLoad(_series) {
+    private fun loadSeries() = launchCatalog(_series) {
         val catalog = repository.series(source)
         CatalogData(categories = catalog.categories, items = catalog.items)
     }
@@ -189,6 +228,36 @@ class LibraryViewModel(
                 Loadable.Failed(userMessage(error))
             }
         }
+    }
+
+    /**
+     * A catalog load, counted so the refresh button shows *Hämtar…* only while something really
+     * runs — a catalog that has not been asked for is not a catalog that is loading.
+     */
+    private fun <T> launchCatalog(target: MutableStateFlow<Loadable<T>>, block: suspend () -> T) {
+        target.value = Loadable.Loading
+        activeCatalogLoads.update { it + 1 }
+        viewModelScope.launch {
+            try {
+                target.value = load(block)
+            } finally {
+                activeCatalogLoads.update { it - 1 }
+            }
+        }
+    }
+
+    private suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
+        val value = block()
+        _catalogFetchedAt.value = maintenance?.lastFetchedAt(source)
+        Loadable.Ready(value)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (outOfMemory: OutOfMemoryError) {
+        // The catalog was too large for this device. Report it as a memory problem, not as a
+        // broken Xtream answer, and leave the other sections usable.
+        Loadable.Failed(OUT_OF_MEMORY_MESSAGE)
+    } catch (error: Exception) {
+        Loadable.Failed(userMessage(error))
     }
 
     private fun <T> launchLoad(target: MutableStateFlow<Loadable<T>>, block: suspend () -> T) {
