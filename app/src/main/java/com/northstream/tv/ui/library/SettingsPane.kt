@@ -61,6 +61,8 @@ fun SettingsPane(
     refreshIntervalHours: Int,
     onRefreshIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** The phone shell already puts the section name in its app bar. */
+    showTitle: Boolean = true,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -70,10 +72,12 @@ fun SettingsPane(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-        )
+        if (showTitle) {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+            )
+        }
 
         Section(stringResource(R.string.settings_profile)) {
             InfoRow(stringResource(R.string.settings_name), source.name)

@@ -96,6 +96,11 @@ fun PlayerScreen(
     onZap: ((direction: Int) -> Unit)? = null,
     playerFactory: (Context) -> Player = { context -> ExoPlayer.Builder(context).build() },
     videoSurface: @Composable BoxScope.(Player) -> Unit = { player -> DefaultVideoSurface(player) },
+    /**
+     * Phone playback has no remote to wake the overlay: keep the controls on screen instead of
+     * hiding them after the TV timeout.
+     */
+    touchFirst: Boolean = false,
 ) {
     val context = LocalContext.current
     // One player for the whole screen: switching channels replaces the media item instead of
@@ -249,11 +254,14 @@ fun PlayerScreen(
         player.play()
     }
 
-    // Auto-hide the controls after a few seconds; any remote key brings them back.
-    LaunchedEffect(interactionToken) {
+    // Auto-hide the controls after a few seconds; any remote key brings them back. A phone has
+    // no remote, so its controls stay visible until the viewer leaves playback.
+    LaunchedEffect(interactionToken, touchFirst) {
         controlsVisible = true
-        delay(CONTROLS_HIDE_MS)
-        controlsVisible = false
+        if (!touchFirst) {
+            delay(CONTROLS_HIDE_MS)
+            controlsVisible = false
+        }
     }
 
     LaunchedEffect(request.title) {

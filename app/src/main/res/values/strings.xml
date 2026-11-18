@@ -148,6 +148,7 @@
     <string name="search_stats">Searching %1$d channels · %2$d movies · %3$d series</string>
     <string name="search_prompt">Search the whole catalog</string>
     <string name="search_prompt_hint">Type at least %1$d characters to search channels, movies, series and programs. Use the remote and press OK to open a result.</string>
+    <string name="search_prompt_hint_mobile">Type at least %1$d characters to search channels, movies and series.</string>
     <string name="search_loading">Fetching the catalogs…</string>
     <string name="search_no_hits">No results for “%1$s”</string>
     <string name="search_no_hits_hint">Try a shorter search or check the spelling.</string>

@@ -2,6 +2,8 @@ package com.northstream.tv.ui.sources
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -9,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +60,7 @@ import kotlinx.coroutines.launch
 private enum class SourceDialog { M3U, XTREAM }
 
 /** Start screen: saved profiles, demo content and the two add-source forms. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SourcesScreen(
     sources: List<PlaylistSource>,
@@ -77,14 +81,24 @@ fun SourcesScreen(
         }
     }
 
+    // The same start screen serves a phone in portrait and a 10-foot TV. The paddings, title size
+    // and the action row follow the available width instead of assuming a receiver.
+    val compact = LocalConfiguration.current.screenWidthDp < 600
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 48.dp, vertical = 30.dp),
+            .padding(
+                horizontal = if (compact) 20.dp else 48.dp,
+                vertical = if (compact) 20.dp else 30.dp,
+            ),
     ) {
         Text(
             text = stringResource(R.string.app_name),
-            style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+            style = TextStyle(
+                fontSize = if (compact) 30.sp else 40.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+            ),
         )
         Text(
             text = stringResource(R.string.sources_subtitle),
@@ -93,7 +107,10 @@ fun SourcesScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             TvButton(
                 label = stringResource(R.string.sources_add_xtream),
                 onClick = { dialog = SourceDialog.XTREAM },
@@ -256,7 +273,8 @@ private fun M3uSourceDialog(
                 contentColor = TextPrimary,
             ),
             modifier = Modifier
-                .width(640.dp)
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 640.dp)
                 .fillMaxHeight(0.9f),
         ) {
             Column(

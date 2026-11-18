@@ -12,11 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.northstream.tv.core.AppContainer
 import com.northstream.tv.data.DemoPlaylist
-import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
-import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
 import com.northstream.tv.ui.browse.BrowseScreen
 import com.northstream.tv.ui.library.LibraryScreen
@@ -136,7 +134,7 @@ fun NorthStreamApp(container: AppContainer) {
                     session.request.contentKey,
                 ),
                 onProgress = { positionMs, durationMs ->
-                    saveProgress(
+                    savePlaybackProgress(
                         store = continueWatchingStore,
                         session = session,
                         positionMs = positionMs,
@@ -165,33 +163,3 @@ fun NorthStreamApp(container: AppContainer) {
     }
 }
 
-/**
- * Persists position + metadata for a film, episode or last-watched channel. URLs are never
- * stored: the entry only carries the content key and labels, and playback is rebuilt from the
- * catalog.
- */
-private fun saveProgress(
-    store: com.northstream.tv.data.local.ContinueWatchingStore,
-    session: PlaybackSession,
-    positionMs: Long,
-    durationMs: Long,
-) {
-    val request: PlaybackRequest = session.request
-    val key = request.contentKey ?: return
-    store.record(
-        session.sourceId,
-        ContinueWatchingEntry(
-            key = key,
-            title = request.title,
-            subtitle = request.subtitle,
-            imageUrl = request.posterUrl,
-            positionMs = positionMs,
-            durationMs = durationMs,
-            seriesProviderId = request.seriesProviderId,
-            seriesName = request.seriesName,
-            seasonNumber = request.seasonNumber,
-            episodeNumber = request.episodeNumber,
-            episodeTitle = request.episodeTitle,
-        ),
-    )
-}

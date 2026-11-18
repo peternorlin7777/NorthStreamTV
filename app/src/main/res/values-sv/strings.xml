@@ -147,6 +147,7 @@
     <string name="search_stats">Söker i %1$d kanaler · %2$d filmer · %3$d serier</string>
     <string name="search_prompt">Sök i hela utbudet</string>
     <string name="search_prompt_hint">Skriv minst %1$d tecken för att söka bland kanaler, filmer, serier och program. Använd fjärrkontrollen och tryck OK för att öppna en träff.</string>
+    <string name="search_prompt_hint_mobile">Skriv minst %1$d tecken för att söka bland kanaler, filmer och serier.</string>
     <string name="search_loading">Hämtar katalogerna…</string>
     <string name="search_no_hits">Inga träffar på ”%1$s”</string>
     <string name="search_no_hits_hint">Prova en kortare sökning eller kontrollera stavningen.</string>
