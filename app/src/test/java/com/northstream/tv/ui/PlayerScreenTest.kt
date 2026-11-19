@@ -8,11 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.media3.common.MediaItem
@@ -30,12 +32,14 @@ import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
 import com.northstream.tv.ui.player.PlayerScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -332,6 +336,91 @@ class PlayerScreenTest {
 
         compose.onNodeWithTag("btn_channel_next").assertDoesNotExist()
         compose.onNodeWithTag("btn_channel_prev").assertDoesNotExist()
+    }
+
+    /**
+     * Moves both clocks the player overlay depends on, without sleeping in real time: the Compose
+     * frame clock drives the fade animation and Robolectric's main looper drives the hide delay.
+     */
+    private fun advanceOverlayClock(millis: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+        compose.mainClock.advanceTimeBy(millis)
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "sv-w411dp-h891dp")
+    fun `phone playback hides the overlay after the delay and a tap restarts it`() {
+        compose.setContent {
+            NorthStreamTheme {
+                PlayerScreen(
+                    request = PlaybackRequests.live(source, channel),
+                    onBack = {},
+                    playerFactory = { RecordingPlayer(Looper.getMainLooper()) },
+                    videoSurface = { },
+                    touchFirst = true,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Sportkanalen").assertExists()
+
+        // Just before the hide delay ends, the overlay must still be fully there.
+        advanceOverlayClock(5_000)
+        compose.onNodeWithText("Sportkanalen").assertExists()
+        compose.onNodeWithTag("btn_play_pause").assertExists()
+
+        // After the delay passes without interaction the whole overlay leaves the composition.
+        advanceOverlayClock(1_500)
+        compose.onNodeWithText("Sportkanalen").assertDoesNotExist()
+        compose.onNodeWithTag("btn_close_player").assertDoesNotExist()
+        compose.onNodeWithTag("btn_play_pause").assertDoesNotExist()
+
+        // A tap brings the overlay back ...
+        compose.onNodeWithTag("player_surface").performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Sportkanalen").assertExists()
+        compose.onNodeWithTag("btn_play_pause").assertExists()
+
+        // ... and re-arms the full delay instead of hiding straight away.
+        advanceOverlayClock(5_000)
+        compose.onNodeWithText("Sportkanalen").assertExists()
+
+        advanceOverlayClock(1_500)
+        compose.onNodeWithText("Sportkanalen").assertDoesNotExist()
+        compose.onNodeWithTag("btn_close_player").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "sv-w411dp-h891dp")
+    fun `phone playback hides the overlay on tap and shows it again`() {
+        compose.setContent {
+            NorthStreamTheme {
+                PlayerScreen(
+                    request = PlaybackRequests.live(source, channel),
+                    onBack = {},
+                    playerFactory = { RecordingPlayer(Looper.getMainLooper()) },
+                    videoSurface = { },
+                    touchFirst = true,
+                )
+            }
+        }
+
+        compose.onNodeWithText("Sportkanalen").assertExists()
+        compose.onNodeWithTag("btn_close_player").assertExists()
+
+        compose.onNodeWithTag("player_surface").performTouchInput { click() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Sportkanalen").assertDoesNotExist()
+        compose.onNodeWithTag("btn_close_player").assertDoesNotExist()
+        compose.onNodeWithTag("btn_play_pause").assertDoesNotExist()
+
+        compose.onNodeWithTag("player_surface").performTouchInput { click() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Sportkanalen").assertExists()
+        compose.onNodeWithTag("btn_close_player").assertExists()
     }
 
     @Test

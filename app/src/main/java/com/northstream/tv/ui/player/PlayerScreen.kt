@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -47,6 +48,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -97,8 +99,8 @@ fun PlayerScreen(
     playerFactory: (Context) -> Player = { context -> ExoPlayer.Builder(context).build() },
     videoSurface: @Composable BoxScope.(Player) -> Unit = { player -> DefaultVideoSurface(player) },
     /**
-     * Phone playback has no remote to wake the overlay: keep the controls on screen instead of
-     * hiding them after the TV timeout.
+     * Phone playback has no remote: a tap on the video is what brings the overlay back, so the
+     * overlay hides itself and the whole screen can be video only. On TV the remote does that.
      */
     touchFirst: Boolean = false,
 ) {
@@ -254,14 +256,19 @@ fun PlayerScreen(
         player.play()
     }
 
-    // Auto-hide the controls after a few seconds; any remote key brings them back. A phone has
-    // no remote, so its controls stay visible until the viewer leaves playback.
+    // Auto-hide the overlay after a few seconds. A remote key brings it back on TV; on a phone a
+    // tap on the video does the same through [toggleControls].
     LaunchedEffect(interactionToken, touchFirst) {
         controlsVisible = true
-        if (!touchFirst) {
-            delay(CONTROLS_HIDE_MS)
-            controlsVisible = false
-        }
+        delay(CONTROLS_HIDE_MS)
+        controlsVisible = false
+    }
+
+    // A tap anywhere on the video hides the overlay, and the next tap shows it again.
+    fun toggleControls() {
+        val show = !controlsVisible
+        controlsVisible = show
+        if (show) interactionToken++
     }
 
     LaunchedEffect(request.title) {
@@ -304,6 +311,13 @@ fun PlayerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
+            .testTag("player_surface")
+            .pointerInput(touchFirst) {
+                if (!touchFirst) return@pointerInput
+                detectTapGestures {
+                    if (errorMessage == null) toggleControls()
+                }
+            }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 interactionToken++
@@ -355,15 +369,19 @@ fun PlayerScreen(
             }
         }
 
-        CloseButton(
-            onClick = { closePlayer() },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 16.dp, end = 20.dp)
-                .focusRequester(closeFocus)
-                .then(if (errorMessage == null) Modifier.focusProperties { down = playFocus } else Modifier)
-                .testTag("btn_close_player"),
-        )
+        // The X follows the overlay on a phone so the video can play clean; on TV it stays
+        // visible for the remote.
+        OverlayAlpha(visible = controlsVisible || !touchFirst) {
+            CloseButton(
+                onClick = { closePlayer() },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 16.dp, end = 20.dp)
+                    .focusRequester(closeFocus)
+                    .then(if (errorMessage == null) Modifier.focusProperties { down = playFocus } else Modifier)
+                    .testTag("btn_close_player"),
+            )
+        }
 
         if (buffering && errorMessage == null) {
             Text(
@@ -478,12 +496,16 @@ private fun OverlayAlpha(visible: Boolean, content: @Composable BoxScope.() -> U
         targetValue = if (visible) 1f else 0f,
         label = "playerOverlayAlpha",
     )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { this.alpha = alpha },
-        content = content,
-    )
+    // A fully transparent overlay must not stay in the tree: its buttons would still be touch
+    // targets on a hidden phone overlay.
+    if (alpha > 0.01f) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { this.alpha = alpha },
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -602,6 +624,9 @@ private fun BoxScope.DefaultVideoSurface(player: Player) {
         factory = { viewContext ->
             PlayerView(viewContext).apply {
                 useController = false
+                // The video view must not swallow taps: on a phone the tap on the video is what
+                // toggles the overlay.
+                isClickable = false
                 setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
             }
         },
