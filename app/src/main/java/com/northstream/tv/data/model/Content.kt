@@ -26,6 +26,11 @@ data class Movie(
     val sourceId: String = "",
     /** Provider's `added` timestamp in epoch seconds, when the panel sends one. */
     val addedAtSeconds: Long? = null,
+    /**
+     * The provider's own `stream_id`. Never shown; it exists so the stream URL can be built from
+     * the saved profile instead of being written to the catalog cache.
+     */
+    val providerId: String = "",
 )
 
 /** A series as returned by `get_series` (episodes are loaded separately). */

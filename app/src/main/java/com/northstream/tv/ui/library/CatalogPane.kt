@@ -1,6 +1,7 @@
 package com.northstream.tv.ui.library
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,21 +56,30 @@ import com.northstream.tv.core.text
 import com.northstream.tv.data.local.GroupKey
 import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.ContentSort
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusRestoreRequest
 import com.northstream.tv.ui.components.GroupSavePill
 import com.northstream.tv.ui.components.LoadingPane
+import com.northstream.tv.ui.components.MetaChipRow
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.Background
+import com.northstream.tv.ui.theme.Motion
+import com.northstream.tv.ui.theme.PanelEdge
 import com.northstream.tv.ui.theme.Pill
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Rating
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.SurfaceDark
+import com.northstream.tv.ui.theme.SurfaceRaised
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 import com.northstream.tv.ui.theme.TextSecondary
+import com.northstream.tv.ui.theme.Type
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -97,7 +107,7 @@ fun <T> CatalogPane(
     emptyMessage: String,
     favoriteScope: String,
     groupScope: GroupScope,
-    favorites: Set<String>,
+    favorites: FavoriteKeys,
     onToggleFavorite: (String) -> Unit,
     onRetry: () -> Unit,
     itemKey: (T) -> String,
@@ -143,21 +153,36 @@ fun <T> CatalogPane(
     // computed, so the rail never blanks out between keystrokes, and with no filter and the
     // provider's order the list is used as it is.
     var visible by remember(allItems) { mutableStateOf(allItems) }
-    LaunchedEffect(allItems, query, selectedCategory, onlyFavorites, favorites, sorter?.selected) {
+    // Favourites only change what the filter produces while the favourite filter is on. Starring
+    // anything anywhere in the workspace used to restart this effect, so a catalog with an active
+    // search or sort was re-filtered and re-sorted for a star that the current result never
+    // depends on. The null key keeps the effect (and its debounce) asleep in that case.
+    val favouriteFilterKey = if (onlyFavorites) favorites else null
+    LaunchedEffect(
+        allItems,
+        query,
+        selectedCategory,
+        onlyFavorites,
+        favouriteFilterKey,
+        sorter?.selected,
+    ) {
         visible = if (!needsFilter && !needsSort) {
             allItems
         } else {
             withContext(Dispatchers.Default) {
                 delay(FILTER_DEBOUNCE_MILLIS)
                 val matching = if (!needsFilter) {
+                    // No filter at all: hand the loaded list straight through instead of building
+                    // an identical copy of it.
                     allItems
                 } else {
+                    val trimmedQuery = query.trim()
                     allItems.filter { item ->
                         val key = itemKey(item)
                         val matchesCategory =
                             selectedCategory == null || itemGroup(item) == selectedCategory
-                        val matchesQuery = query.isBlank() ||
-                            itemTitle(item).contains(query.trim(), ignoreCase = true)
+                        val matchesQuery = trimmedQuery.isEmpty() ||
+                            itemTitle(item).contains(trimmedQuery, ignoreCase = true)
                         val matchesFavorite = !onlyFavorites || favorites.contains("$favoriteScope:$key")
                         matchesCategory && matchesQuery && matchesFavorite
                     }
@@ -172,7 +197,7 @@ fun <T> CatalogPane(
             Loadable.Loading -> {
                 Text(
                     text = stringResource(R.string.catalog_loading_short),
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    style = Type.caption,
                 )
                 LoadingPane(
                     message = stringResource(R.string.catalog_loading, title),
@@ -257,8 +282,16 @@ fun <T> CatalogPane(
 
 private const val FILTER_DEBOUNCE_MILLIS = 120L
 
+/**
+ * The number of titles in the current selection, shown next to the rail heading.
+ *
+ * Short and language-free on purpose: it is a count, not a sentence, so it needs no new string and
+ * reads the same in every language.
+ */
+private fun cursorCount(size: Int): String = size.toString()
+
 /** Poster rail height follows the fixed 2:3 artwork plus a one-line caption. */
-private val PosterWidth = 132.dp
+private val PosterWidth = 164.dp
 
 @Composable
 private fun <T> CatalogContent(
@@ -270,7 +303,7 @@ private fun <T> CatalogContent(
     itemRating: (T) -> String?,
     itemPlot: (T) -> String?,
     itemMeta: (@Composable (T) -> List<String?>) ?,
-    favorites: Set<String>,
+    favorites: FavoriteKeys,
     favoriteScope: String,
     onToggleFavorite: (String) -> Unit,
     onItemClick: (T) -> Unit,
@@ -330,17 +363,24 @@ private fun <T> CatalogContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text(
-            text = heading,
-            style = TextStyle(
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = heading,
+                style = Type.section,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = cursorCount(visible.size),
+                style = Type.numeric,
+            )
+        }
 
         LazyRow(
             state = rowState,
@@ -386,14 +426,13 @@ private fun CatalogHero(
     imageUrl: String?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    val metaLine = meta.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
-        .joinToString("  ·  ")
+    val shape = RoundedCornerShape(Radius.lg)
 
     Box(
         modifier = modifier
             .clip(shape)
-            .background(SurfaceDark.copy(alpha = 0.45f))
+            .background(SurfaceDark.copy(alpha = 0.4f))
+            .border(1.dp, PanelEdge, shape)
             .testTag("catalog_hero"),
     ) {
         if (!imageUrl.isNullOrBlank()) {
@@ -440,60 +479,48 @@ private fun CatalogHero(
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxWidth(0.66f)
-                .heightIn(max = 320.dp)
-                .padding(start = 26.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
+                .fillMaxWidth(0.68f)
+                .heightIn(max = 330.dp)
+                .padding(start = Space.xl, end = Space.lg, top = Space.lg, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             Text(
                 text = title,
-                style = TextStyle(
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                ),
+                style = Type.title,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 rating?.let { value ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xCC1A2E3E))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                            .clip(RoundedCornerShape(Radius.xs))
+                            .background(Rating.copy(alpha = 0.16f))
+                            .border(1.dp, Rating.copy(alpha = 0.4f), RoundedCornerShape(Radius.xs))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = value,
-                            style = TextStyle(
+                            text = "★ $value",
+                            style = Type.caption.copy(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary,
+                                color = Rating,
                             ),
                             maxLines = 1,
                         )
                     }
                 }
-                if (metaLine.isNotBlank()) {
-                    Text(
-                        text = metaLine,
-                        style = TextStyle(fontSize = 15.sp, color = TextSecondary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                MetaChipRow(values = meta)
             }
 
             plot?.trim()?.takeIf { it.isNotEmpty() }?.let { description ->
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = description,
-                    style = TextStyle(fontSize = 14.sp, color = TextSecondary),
+                    style = Type.body,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("catalog_hero_plot"),
@@ -519,8 +546,12 @@ private fun PosterTile(
     testTag: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "posterScale")
-    val shape = RoundedCornerShape(8.dp)
+    val scale by animateFloatAsState(
+        targetValue = if (focused) Motion.FOCUS_SCALE else 1f,
+        animationSpec = tween(Motion.FOCUS_MS),
+        label = "posterScale",
+    )
+    val shape = RoundedCornerShape(Radius.md)
 
     Column(
         modifier = modifier
@@ -528,14 +559,13 @@ private fun PosterTile(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(10.dp))
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
             }
             .clickable(onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .padding(3.dp),
+            .padding(4.dp),
     ) {
         Box(
             modifier = Modifier
@@ -544,8 +574,8 @@ private fun PosterTile(
                 .clip(shape)
                 .background(SurfaceDark)
                 .border(
-                    width = if (focused) 3.dp else 0.dp,
-                    color = if (focused) Pill else Color.Transparent,
+                    width = if (focused) 2.dp else 1.dp,
+                    color = if (focused) Pill else PanelEdge,
                     shape = shape,
                 ),
         ) {
@@ -560,27 +590,38 @@ private fun PosterTile(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(SurfaceDark),
+                        .background(
+                            Brush.verticalGradient(listOf(SurfaceRaised, SurfaceDark)),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = title.take(2).uppercase(),
-                        style = TextStyle(
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextMuted,
-                        ),
+                        style = Type.title.copy(color = TextMuted),
                     )
                 }
             }
 
+            // A short scrim at the bottom keeps the rating readable on a bright cover without
+            // dimming the artwork itself.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.62f to Color.Transparent,
+                            1f to Color(0x99060A11),
+                        ),
+                    ),
+            )
+
             if (favorite) {
                 Text(
                     text = "★",
-                    style = TextStyle(fontSize = 13.sp, color = Accent),
+                    style = Type.caption.copy(fontSize = 13.sp, color = Accent),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp),
+                        .padding(7.dp),
                 )
             }
 
@@ -588,34 +629,29 @@ private fun PosterTile(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xB3000000))
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(Radius.xs))
+                        .background(Color(0xB3060A11))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Text(
                         text = value,
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimary,
-                        ),
+                        style = Type.numeric.copy(fontSize = 11.sp, color = Rating, fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(Space.sm))
 
         Text(
             text = title,
-            style = TextStyle(
-                fontSize = 12.sp,
-                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
+            style = Type.cardTitle.copy(
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (focused) TextPrimary else TextSecondary,
             ),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -634,7 +670,7 @@ private fun CategoryColumn(
     selected: String?,
     onSelect: (String?) -> Unit,
     groupScope: GroupScope,
-    favorites: Set<String>,
+    favorites: FavoriteKeys,
     onToggleGroupFavorite: (String) -> Unit,
     count: Int,
     total: Int,
@@ -685,7 +721,7 @@ private fun CategoryColumn(
     ) {
         Text(
             text = countText,
-            style = TextStyle(fontSize = 12.sp, color = TextMuted),
+            style = Type.numeric,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -723,6 +759,7 @@ private fun CategoryColumn(
                 ),
                 onClick = onToggleFavorites,
                 compact = true,
+                variant = ButtonVariant.GHOST,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("btn_fav_filter"),
@@ -735,6 +772,7 @@ private fun CategoryColumn(
                     onClick = refresh.onRefresh,
                     enabled = !refresh.busy,
                     compact = true,
+                    variant = ButtonVariant.GHOST,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("btn_refresh_catalog"),
@@ -820,7 +858,13 @@ private fun CategoryColumn(
     }
 }
 
-/** Plain text row used by the group column (no pill, unlike the section rail). */
+/**
+ * Plain text row used by the group column (no pill, unlike the section rail).
+ *
+ * Selection is shown as a tinted band plus a short accent bar on the left edge, which keeps the
+ * active group readable even when the focus is somewhere else in the column. Shared with Live-TV's
+ * group list, so both catalogs descend from one visual language.
+ */
 @Composable
 internal fun CategoryRow(
     label: String,
@@ -830,31 +874,47 @@ internal fun CategoryRow(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(Radius.sm)
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.01f else 1f,
+        animationSpec = tween(Motion.FOCUS_MS),
+        label = "categoryRowScale",
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .heightIn(min = 44.dp)
             .clip(shape)
             .background(
                 when {
-                    focused -> Color(0x66FFFFFF)
-                    selected -> Color(0x33FFFFFF)
+                    focused -> Pill.copy(alpha = 0.16f)
+                    selected -> Accent.copy(alpha = 0.10f)
                     else -> Color.Transparent
                 },
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = Space.md, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(16.dp)
+                .clip(RoundedCornerShape(Radius.pill))
+                .background(if (selected || focused) Accent else Color.Transparent),
+        )
         Text(
             text = label,
-            style = TextStyle(
-                fontSize = 16.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) TextPrimary else TextSecondary,
+            style = Type.button.copy(
+                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected || focused) TextPrimary else TextSecondary,
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -863,7 +923,7 @@ internal fun CategoryRow(
         if (starred) {
             Text(
                 text = "★",
-                style = TextStyle(fontSize = 12.sp, color = Accent),
+                style = Type.caption.copy(fontSize = 12.sp, color = Accent),
                 maxLines = 1,
             )
         }

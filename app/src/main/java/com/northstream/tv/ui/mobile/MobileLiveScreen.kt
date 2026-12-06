@@ -1,6 +1,8 @@
 package com.northstream.tv.ui.mobile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,26 +11,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.core.text
 import com.northstream.tv.data.epg.GuideResult
@@ -43,16 +42,20 @@ import com.northstream.tv.ui.library.CatalogRefresh
 import com.northstream.tv.ui.library.CatalogUiState
 import com.northstream.tv.ui.library.Loadable
 import com.northstream.tv.ui.library.valueOrNull
-import com.northstream.tv.ui.theme.TextMuted
+import com.northstream.tv.ui.theme.Divider
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.Type
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
- * Phone Live TV: a vertically scrolling channel list instead of the TV's EPG grid. Each row
- * carries the logo, channel number and name, the programme that is on now with its progress, and
- * the favourite star; tapping the row zaps straight into the player.
+ * Phone Live TV: a vertically scrolling channel list instead of the TV's EPG grid.
+ *
+ * Each row carries the logo, channel number and name, the programme that is on now with its
+ * progress, and the favourite star; tapping the row zaps straight into the player. Rows are 72 dp
+ * and separated by a hairline, so a long channel list stays scannable with a thumb.
  */
 @Composable
 fun MobileLiveScreen(
@@ -65,6 +68,8 @@ fun MobileLiveScreen(
     onPlay: (Channel) -> Unit,
     onRetry: () -> Unit,
     refresh: CatalogRefresh = CatalogRefresh(),
+    /** Low windows put the search field beside the title; see [mobileLayoutFor]. */
+    compactHeader: Boolean = false,
 ) {
     val channels = state.valueOrNull()?.items.orEmpty()
     val categories = remember(state) {
@@ -98,73 +103,102 @@ fun MobileLiveScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().testTag("mobile_live")) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = Space.lg)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                Text(
-                    text = stringResource(R.string.live_count, visible.size, channels.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                if (refresh.available) {
-                    TextButton(
-                        onClick = refresh.onRefresh,
-                        enabled = !refresh.busy,
+                Column(modifier = Modifier.weight(1f)) {
+                    // One line each with an ellipsis: a window only a few characters wide must
+                    // not turn the heading into a column of single words.
+                    Text(
+                        text = stringResource(R.string.nav_live).uppercase(),
+                        style = Type.eyebrow,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.live_count, visible.size, channels.size),
+                        style = Type.caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (compactHeader) {
+                    // The field shares the row with the title instead of claiming a fixed 280 dp:
+                    // in a very narrow window both shrink, where the fixed width used to take the
+                    // whole row and leave the title zero wide (M-07). Right aligned, so a wide
+                    // landscape phone puts the field exactly where it has always been.
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterEnd,
                     ) {
-                        Text(
-                            stringResource(
-                                if (refresh.busy) R.string.updating else R.string.update_now,
-                            ),
+                        MobileSearchField(
+                            value = query,
+                            onValueChange = { onUiStateChange(uiState.copy(query = it)) },
+                            placeholder = stringResource(R.string.live_search_hint),
+                            modifier = Modifier
+                                .widthIn(max = 280.dp)
+                                .testTag("mobile_live_search"),
                         )
                     }
                 }
+                if (refresh.available) {
+                    MobileTextAction(
+                        label = stringResource(
+                            if (refresh.busy) R.string.updating else R.string.update_now,
+                        ),
+                        onClick = refresh.onRefresh,
+                        enabled = !refresh.busy,
+                    )
+                }
             }
 
-            OutlinedTextField(
-                value = query,
-                onValueChange = { onUiStateChange(uiState.copy(query = it)) },
-                placeholder = { Text(stringResource(R.string.live_search_hint)) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("mobile_live_search"),
-            )
+            if (!compactHeader) {
+                Spacer(modifier = Modifier.height(Space.md))
 
-            Spacer(modifier = Modifier.height(8.dp))
+                MobileSearchField(
+                    value = query,
+                    onValueChange = { onUiStateChange(uiState.copy(query = it)) },
+                    placeholder = stringResource(R.string.live_search_hint),
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .testTag("mobile_live_search"),
+                )
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(modifier = Modifier.height(Space.md))
+            } else {
+                Spacer(modifier = Modifier.height(Space.sm))
+            }
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 item(key = "all") {
-                    FilterChip(
+                    MobileFilterChip(
                         selected = selectedCategory == null,
+                        label = stringResource(R.string.catalog_all_groups),
                         onClick = { onUiStateChange(uiState.copy(category = null)) },
-                        label = { Text(stringResource(R.string.catalog_all_groups)) },
                     )
                 }
                 item(key = "favourites") {
-                    FilterChip(
+                    MobileFilterChip(
                         selected = onlyFavorites,
+                        label = stringResource(
+                            if (onlyFavorites) {
+                                R.string.catalog_favorites_on
+                            } else {
+                                R.string.catalog_favorites_off
+                            },
+                        ),
                         onClick = {
                             onUiStateChange(uiState.copy(onlyFavorites = !onlyFavorites))
-                        },
-                        label = {
-                            Text(
-                                stringResource(
-                                    if (onlyFavorites) {
-                                        R.string.catalog_favorites_on
-                                    } else {
-                                        R.string.catalog_favorites_off
-                                    },
-                                ),
-                            )
                         },
                     )
                 }
                 items(categories, key = { it }) { category ->
-                    FilterChip(
+                    MobileFilterChip(
                         selected = selectedCategory == category,
+                        label = category,
                         onClick = {
                             onUiStateChange(
                                 uiState.copy(
@@ -172,12 +206,11 @@ fun MobileLiveScreen(
                                 ),
                             )
                         },
-                        label = { Text(category) },
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.md))
         }
 
         when (state) {
@@ -210,7 +243,7 @@ fun MobileLiveScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        contentPadding = PaddingValues(bottom = Space.xl),
                     ) {
                         items(visible, key = { it.id }) { channel ->
                             val current = miniEpg[channel.id]
@@ -222,6 +255,13 @@ fun MobileLiveScreen(
                                 progress = current.progressAt(now),
                                 onClick = { onPlay(channel) },
                                 onToggleFavorite = { onToggleFavorite("live:${channel.id}") },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 86.dp, end = Space.lg)
+                                    .height(1.dp)
+                                    .background(Divider),
                             )
                         }
                     }

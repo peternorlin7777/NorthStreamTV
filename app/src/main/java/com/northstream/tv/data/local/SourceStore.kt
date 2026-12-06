@@ -13,6 +13,12 @@ import kotlinx.serialization.json.Json
  * Passwords are encrypted with [CredentialCipher] (Android Keystore) before they are written;
  * older plain-text entries are migrated automatically the first time they are read. Usernames
  * and server addresses are kept as-is because they are needed to render the profile list.
+ *
+ * [save] treats the password as a three-state value, because a profile whose password could not be
+ * decrypted (a reset keystore) is a real case: `null` means "this update carries no password, keep
+ * the stored one", `""` means "remove the stored password" and any other value replaces it. Saving
+ * a null password therefore never destroys a credential by accident, and clearing one is an
+ * explicit, deliberate call rather than a side effect of an unrelated edit.
  */
 class SourceStore(
     context: Context,
@@ -23,20 +29,23 @@ class SourceStore(
         context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun load(): List<PlaylistSource> {
+    fun load(): List<PlaylistSource> = synchronized(STORE_LOCK) {
         val stored = loadStored()
-        val migrated = migrateLegacyPasswords(stored)
-        return migrated.map { it.toDomain() }
+        migrateLegacyPasswords(stored).map { it.toDomain() }
     }
 
-    fun save(source: PlaylistSource): List<PlaylistSource> {
-        val encrypted = if (source.password.isNullOrEmpty()) {
-            ""
-        } else {
-            cipher.encrypt(source.password)
+    fun save(source: PlaylistSource): List<PlaylistSource> = synchronized(STORE_LOCK) {
+        // Legacy clear-text entries are migrated before they are touched, so "keep the stored
+        // password" below can never keep the old plain-text field by mistake.
+        val stored = migrateLegacyPasswords(loadStored())
+        val existing = stored.firstOrNull { it.id == source.id }
+        val encrypted = when {
+            source.password == null -> existing?.encryptedPassword.orEmpty()
+            source.password.isEmpty() -> ""
+            else -> cipher.encrypt(source.password)
         }
 
-        val updated = loadStored().filterNot { it.id == source.id } + StoredSource(
+        val updated = stored.filterNot { it.id == source.id } + StoredSource(
             id = source.id,
             name = source.name,
             type = source.type,
@@ -46,13 +55,13 @@ class SourceStore(
             outputFormats = source.outputFormats,
         )
         persist(updated)
-        return updated.map { it.toDomain() }
+        updated.map { it.toDomain() }
     }
 
-    fun delete(sourceId: String): List<PlaylistSource> {
+    fun delete(sourceId: String): List<PlaylistSource> = synchronized(STORE_LOCK) {
         val updated = loadStored().filterNot { it.id == sourceId }
         persist(updated)
-        return updated.map { it.toDomain() }
+        updated.map { it.toDomain() }
     }
 
     private fun loadStored(): List<StoredSource> {
@@ -120,5 +129,16 @@ class SourceStore(
     private companion object {
         const val PREFERENCES_NAME = "northstream_sources"
         const val KEY_SOURCES = "sources_json"
+
+        /**
+         * One lock for every [SourceStore] instance.
+         *
+         * The list is stored as a single JSON string, so `save` and `delete` are read-modify-write
+         * operations: without a shared lock two concurrent changes both start from the same list
+         * and the last writer silently drops the other's profile. SharedPreferences is process-wide,
+         * so the lock that guards it must be too, which is why it lives on the companion rather than
+         * on the instance.
+         */
+        private val STORE_LOCK = Any()
     }
 }

@@ -125,6 +125,72 @@ class SourceStoreTest {
     }
 
     @Test
+    fun `saving without a password keeps the stored one`() {
+        store.save(source())
+
+        // A profile whose password could not be decrypted loads with a null password; updating it
+        // must not turn that into a deletion.
+        store.save(source(password = null))
+
+        val reloaded = SourceStore(context, FakeCipher()).load().single()
+        assertEquals("synthetic-pass", reloaded.password)
+    }
+
+    @Test
+    fun `an empty password removes the stored one`() {
+        store.save(source())
+
+        store.save(source(password = ""))
+
+        assertNull(SourceStore(context, FakeCipher()).load().single().password)
+        assertFalse(rawSources().orEmpty().contains("enc:"))
+    }
+
+    @Test
+    fun `a new profile without a password stores no credential`() {
+        store.save(
+            PlaylistSource(
+                id = "m3u-1",
+                name = "Lista",
+                type = SourceType.M3U,
+                url = "https://example.com/list.m3u",
+            ),
+        )
+
+        val stored = SourceStore(context, FakeCipher()).load().single()
+        assertNull(stored.password)
+        assertFalse(rawSources().orEmpty().contains("enc:"))
+    }
+
+    @Test
+    fun `an update replaces the supplied password and leaves no old one behind`() {
+        store.save(source())
+
+        store.save(source(password = "new-pass"))
+
+        val reloaded = SourceStore(context, FakeCipher()).load().single()
+        assertEquals("new-pass", reloaded.password)
+        val raw = rawSources().orEmpty()
+        assertTrue(raw.contains("enc:" + "new-pass".reversed()))
+        assertFalse(raw.contains("enc:" + "synthetic-pass".reversed()))
+    }
+
+    @Test
+    fun `a legacy password survives an update that carries no password`() {
+        val legacy = """[{"id":"profile-1","name":"Gammal","type":"XTREAM",""" +
+            """"url":"http://panel.example:8080","username":"testuser",""" +
+            """"password":"legacy-secret"}]"""
+        context.getSharedPreferences("northstream_sources", Context.MODE_PRIVATE)
+            .edit().putString("sources_json", legacy).commit()
+
+        store.save(source(name = "Gammal", password = null))
+
+        val reloaded = SourceStore(context, FakeCipher()).load().single()
+        assertEquals("legacy-secret", reloaded.password)
+        assertFalse(rawSources().orEmpty().contains("legacy-secret"))
+    }
+
+    @Test
     fun `favorites are stored and isolated per profile`() {
         val favorites = FavoritesStore(context)
 

@@ -1,6 +1,7 @@
 package com.northstream.tv.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,17 +24,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Motion
 import com.northstream.tv.ui.theme.OnPill
 import com.northstream.tv.ui.theme.Pill
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /**
  * Navigation row in the receiver style: the active or focused entry becomes a solid white pill
@@ -60,11 +64,16 @@ fun NavPill(
     starred: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.02f else 1f, label = "navPillScale")
+    val scale = focusScale(focused, Motion.BUTTON_FOCUS_SCALE)
     val highlighted = focused || selected
     val contentColor = if (highlighted) OnPill else TextPrimary
-    val mutedColor = if (highlighted) OnPill.copy(alpha = 0.72f) else TextMuted
-    val shape = RoundedCornerShape(10.dp)
+    val mutedColor = if (highlighted) OnPill.copy(alpha = 0.7f) else TextMuted
+    val shape = RoundedCornerShape(Radius.sm)
+    val background by animateColorAsState(
+        targetValue = if (highlighted) Pill else Color.Transparent,
+        animationSpec = tween(Motion.QUICK_MS),
+        label = "navPillBackground",
+    )
 
     Row(
         modifier = modifier
@@ -74,24 +83,24 @@ fun NavPill(
                 scaleY = scale
             }
             .clip(shape)
-            .background(if (highlighted) Pill else Color.Transparent)
+            .background(background)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .defaultMinSize(minHeight = 44.dp)
             .padding(horizontal = contentPaddingHorizontal.dp, vertical = contentPaddingVertical.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         icon?.let { kind ->
             NavIcon(kind = kind, tint = contentColor, modifier = Modifier.size(20.dp))
         }
         Text(
             text = label,
-            style = TextStyle(
+            style = Type.button.copy(
                 fontSize = labelSize.sp,
                 fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
-                color = contentColor,
             ),
+            color = contentColor,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = icon != null || badge != null || trailing != null),
@@ -99,17 +108,16 @@ fun NavPill(
         if (starred) {
             Text(
                 text = "★",
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    color = if (highlighted) OnPill else Accent,
-                ),
+                style = Type.caption.copy(fontSize = 13.sp),
+                color = if (highlighted) OnPill else Accent,
                 maxLines = 1,
             )
         }
         trailing?.let {
             Text(
                 text = it,
-                style = TextStyle(fontSize = 11.sp, color = mutedColor),
+                style = Type.numeric,
+                color = mutedColor,
                 maxLines = 1,
             )
         }
@@ -117,20 +125,16 @@ fun NavPill(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (highlighted) OnPill else Color(0xFFE53935))
+                    .background(if (highlighted) OnPill else Accent)
                     .padding(horizontal = 7.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = it,
-                    style = TextStyle(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (highlighted) Pill else Color.White,
-                    ),
+                    style = Type.numeric.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    color = if (highlighted) Pill else OnPill,
                 )
             }
         }
     }
 }
-

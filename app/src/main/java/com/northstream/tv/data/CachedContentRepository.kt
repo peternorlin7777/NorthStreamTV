@@ -9,7 +9,9 @@ import com.northstream.tv.data.model.Playlist
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
+import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.model.StreamKind
+import com.northstream.tv.data.xtream.XtreamUrls
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -32,6 +34,9 @@ interface CatalogMaintenance {
  *
  * A failed download falls back to the stored catalog, so a provider that is briefly unreachable
  * never empties a section or loses the profile's favourites.
+ *
+ * Nothing on disk carries the profile's credentials: a row stores the provider's own stream id and
+ * the authenticated URL is assembled again, in memory, from the saved profile through [XtreamUrls].
  */
 class CachedContentRepository(
     private val delegate: ContentRepository,
@@ -44,8 +49,8 @@ class CachedContentRepository(
         val catalog = catalog(
             source = source,
             section = CatalogSection.LIVE,
-            decode = { fields -> decodeChannel(fields) },
-            encode = ::encodeChannel,
+            decode = { fields -> decodeChannel(source, fields) },
+            encode = { channel -> encodeChannel(source, channel) },
         ) {
             val playlist = delegate.live(source)
             Catalog(categories = playlist.categories, items = playlist.channels)
@@ -60,7 +65,7 @@ class CachedContentRepository(
     override suspend fun movies(source: PlaylistSource): Catalog<Movie> = catalog(
         source = source,
         section = CatalogSection.MOVIES,
-        decode = ::decodeMovie,
+        decode = { fields -> decodeMovie(source, fields) },
         encode = ::encodeMovie,
     ) { delegate.movies(source) }
 
@@ -131,10 +136,14 @@ class CachedContentRepository(
 
 private fun String.takeIfNotBlank(): String? = takeIf { it.isNotEmpty() }
 
-private fun encodeChannel(channel: Channel): List<String?> = listOf(
+/**
+ * A stored channel. The stream column holds the provider's stream id instead of a URL: the
+ * authenticated URL is rebuilt from the saved profile when the catalog is read (see [liveStreamUrl]).
+ */
+private fun encodeChannel(source: PlaylistSource, channel: Channel): List<String?> = listOf(
     channel.id,
     channel.name,
-    channel.streamUrl,
+    channel.providerReference(source),
     channel.groupTitle,
     channel.logoUrl,
     channel.epgChannelId,
@@ -144,22 +153,24 @@ private fun encodeChannel(channel: Channel): List<String?> = listOf(
     channel.sourceId,
 )
 
-private fun decodeChannel(fields: List<String>): Channel? {
+private fun decodeChannel(source: PlaylistSource, fields: List<String>): Channel? {
     if (fields.size < 3) return null
     val id = fields[0]
-    val name = fields[1]
-    val streamUrl = fields[2]
-    if (id.isEmpty() || streamUrl.isEmpty()) return null
+    if (id.isEmpty()) return null
+    // A row from an older version has the URL in this column; it is ignored, and the provider id
+    // that follows rebuilds the stream instead. The URL itself is never read back.
+    val providerId = storedReference(fields) ?: fields.getOrNull(6)?.takeIfNotBlank()
+    val streamUrl = liveStreamUrl(source, providerId) ?: return null
     return Channel(
         id = id,
-        name = name,
+        name = fields[1],
         streamUrl = streamUrl,
         groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
         logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
         epgChannelId = fields.getOrNull(5)?.takeIfNotBlank(),
         kind = fields.getOrNull(8)?.let { kind -> StreamKind.entries.firstOrNull { it.name == kind } }
             ?: StreamKind.LIVE,
-        providerId = fields.getOrNull(6)?.takeIfNotBlank(),
+        providerId = providerId,
         number = fields.getOrNull(7)?.toIntOrNull(),
         sourceId = fields.getOrNull(9).orEmpty(),
     )
@@ -168,7 +179,7 @@ private fun decodeChannel(fields: List<String>): Channel? {
 private fun encodeMovie(movie: Movie): List<String?> = listOf(
     movie.id,
     movie.name,
-    movie.streamUrl,
+    movie.providerReference(),
     movie.groupTitle,
     movie.logoUrl,
     movie.containerExtension,
@@ -181,18 +192,21 @@ private fun encodeMovie(movie: Movie): List<String?> = listOf(
     movie.sourceId,
 )
 
-private fun decodeMovie(fields: List<String>): Movie? {
+private fun decodeMovie(source: PlaylistSource, fields: List<String>): Movie? {
     if (fields.size < 3) return null
     val id = fields[0]
-    val streamUrl = fields[2]
-    if (id.isEmpty() || streamUrl.isEmpty()) return null
+    if (id.isEmpty()) return null
+    val extension = fields.getOrNull(5)?.takeIfNotBlank() ?: "mp4"
+    val providerId = storedReference(fields) ?: movieIdToStreamId(id)
+    val streamUrl = movieStreamUrl(source, providerId, extension) ?: return null
     return Movie(
         id = id,
         name = fields[1],
         streamUrl = streamUrl,
         groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
         logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
-        containerExtension = fields.getOrNull(5)?.takeIfNotBlank() ?: "mp4",
+        containerExtension = extension,
+        providerId = providerId.orEmpty(),
         rating = fields.getOrNull(6)?.takeIfNotBlank(),
         plot = fields.getOrNull(7)?.takeIfNotBlank(),
         duration = fields.getOrNull(8)?.takeIfNotBlank(),
@@ -231,5 +245,66 @@ private fun decodeSeries(fields: List<String>): SeriesSummary? {
         year = fields.getOrNull(7)?.takeIfNotBlank(),
         addedAtSeconds = fields.getOrNull(8)?.toLongOrNull(),
         sourceId = fields.getOrNull(9).orEmpty(),
+    )
+}
+
+/**
+ * The provider reference stored in a row's stream column.
+ *
+ * Rows written before 8.1 hold the full authenticated URL there. Such a row is never used as a
+ * URL again: this returns null and the caller falls back to the provider id columns, from which
+ * the stream is rebuilt. That also lets an old cache be read without keeping its secret.
+ */
+private fun storedReference(fields: List<String>): String? =
+    fields.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() && "://" !in it }
+
+/** `vod_501` is how the parser names a movie; the provider id is the part after the prefix. */
+private fun movieIdToStreamId(id: String): String? =
+    id.removePrefix("vod_").takeIf { it.isNotBlank() && it != id }
+
+private fun Channel.providerReference(source: PlaylistSource): String? =
+    providerId?.takeIfNotBlank()
+        ?: id.removePrefix("${source.id}_").takeIf { it.isNotBlank() && it != id }
+
+private fun Movie.providerReference(): String? =
+    providerId.takeIfNotBlank() ?: movieIdToStreamId(id)
+
+/**
+ * Whether this profile can rebuild a stream from a stored id.
+ *
+ * The catalog cache is only written for Xtream profiles (an M3U playlist is browsed through
+ * [PlaylistRepository]); this keeps a future wiring mistake from caching a URL it cannot rebuild.
+ */
+private fun PlaylistSource.isXtream(): Boolean =
+    type == SourceType.XTREAM && !url.startsWith(PlaylistDefaults.ASSET_SCHEME)
+
+/**
+ * The live URL the provider serves, built from the saved profile and the stored stream id.
+ *
+ * This is the same URL [XtreamParser] produces, so playback, EPG and the channel list see exactly
+ * what they saw before - but the credentials exist only in memory.
+ */
+private fun liveStreamUrl(source: PlaylistSource, streamId: String?): String? {
+    if (!source.isXtream() || streamId.isNullOrBlank()) return null
+    return XtreamUrls.liveStreamUrl(
+        host = source.url,
+        username = source.username.orEmpty(),
+        password = source.password.orEmpty(),
+        streamId = streamId,
+    )
+}
+
+private fun movieStreamUrl(
+    source: PlaylistSource,
+    streamId: String?,
+    extension: String,
+): String? {
+    if (!source.isXtream() || streamId.isNullOrBlank()) return null
+    return XtreamUrls.movieStreamUrl(
+        host = source.url,
+        username = source.username.orEmpty(),
+        password = source.password.orEmpty(),
+        streamId = streamId,
+        extension = extension,
     )
 }

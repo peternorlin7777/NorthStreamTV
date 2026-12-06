@@ -18,7 +18,10 @@ import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.playback.PlaybackRequests
 import com.northstream.tv.ui.browse.BrowseScreen
 import com.northstream.tv.ui.library.LibraryScreen
-import com.northstream.tv.ui.player.PlayerScreen
+import com.northstream.tv.ui.library.ProfileViewModelHost
+import com.northstream.tv.ui.library.workspaceKey
+import com.northstream.tv.ui.library.ReleaseProfileViewModelStore
+import com.northstream.tv.ui.player.Media3PlayerScreen
 import com.northstream.tv.ui.sources.SourcesScreen
 import kotlinx.coroutines.launch
 
@@ -56,29 +59,34 @@ fun NorthStreamApp(container: AppContainer) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val current = screen) {
-            Screen.Sources -> SourcesScreen(
-                sources = sources,
-                connectionTester = connectionTester,
-                onOpenSource = { source ->
-                    screen = if (
-                        source.type == SourceType.XTREAM &&
-                        !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
-                    ) {
-                        Screen.Library(source)
-                    } else {
-                        Screen.Browse(source)
-                    }
-                },
-                onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
-                onSaveSource = { source -> sources = container.sourceStore.save(source) },
-                onDeleteSource = { source ->
-                    container.favoritesStore.clear(source.id)
-                    continueWatchingStore.clear(source.id)
-                    // The stored catalogs of a deleted profile are dead weight on a TV box.
-                    scope.launch { container.catalogCache.clear(source) }
-                    sources = container.sourceStore.delete(source.id)
-                },
-            )
+            Screen.Sources -> {
+                // No profile is open here: a store kept through an activity recreation must not
+                // outlive the profile screen that showed it.
+                ReleaseProfileViewModelStore()
+                SourcesScreen(
+                    sources = sources,
+                    connectionTester = connectionTester,
+                    onOpenSource = { source ->
+                        screen = if (
+                            source.type == SourceType.XTREAM &&
+                            !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
+                        ) {
+                            Screen.Library(source)
+                        } else {
+                            Screen.Browse(source)
+                        }
+                    },
+                    onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
+                    onSaveSource = { source -> sources = container.sourceStore.save(source) },
+                    onDeleteSource = { source ->
+                        container.favoritesStore.clear(source.id)
+                        continueWatchingStore.clear(source.id)
+                        // The stored catalogs of a deleted profile are dead weight on a TV box.
+                        scope.launch { container.catalogCache.clear(source) }
+                        sources = container.sourceStore.delete(source.id)
+                    },
+                )
+            }
 
             is Screen.Browse -> BrowseScreen(
                 source = current.source,
@@ -102,32 +110,41 @@ fun NorthStreamApp(container: AppContainer) {
                 },
             )
 
-            is Screen.Library -> LibraryScreen(
-                source = current.source,
-                repository = contentRepository,
-                favoritesStore = container.favoritesStore,
-                continueWatchingStore = continueWatchingStore,
-                connectionTester = connectionTester,
-                onBack = { screen = Screen.Sources },
-                onPlay = { session -> playback = session },
-                playbackClosedToken = playbackClosedToken,
-                onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
-                catalogSettings = container.catalogSettings,
-                onProfileSaved = { updated ->
-                    sources = container.sourceStore.save(updated)
-                    screen = Screen.Library(updated)
-                },
-                onProfileDeleted = {
-                    container.sourceStore.delete(current.source.id)
-                    scope.launch { container.catalogCache.clear(current.source) }
-                    screen = Screen.Sources
-                },
-            )
+            // One ViewModel store per open profile: leaving the profile clears its catalogues,
+            // guide and EPG, and reopening it re-reads the stored copy from disk.
+            // Keyed by the profile *and* its connection: saving an edit of the server or the
+            // login details clears the old workspace and opens the new one (phase 10.1).
+            is Screen.Library -> ProfileViewModelHost(current.source.workspaceKey()) {
+                LibraryScreen(
+                    source = current.source,
+                    repository = contentRepository,
+                    favoritesStore = container.favoritesStore,
+                    continueWatchingStore = continueWatchingStore,
+                    connectionTester = connectionTester,
+                    onBack = { screen = Screen.Sources },
+                    onPlay = { session -> playback = session },
+                    playbackClosedToken = playbackClosedToken,
+                    onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
+                    catalogSettings = container.catalogSettings,
+                    onProfileSaved = { updated ->
+                        sources = container.sourceStore.save(updated)
+                        screen = Screen.Library(updated)
+                    },
+                    onProfileDeleted = {
+                        // The deleted profile has to leave the list the sources screen is rendered
+                        // from, not just the store: without this the card stayed on screen until
+                        // the app was restarted.
+                        sources = container.sourceStore.delete(current.source.id)
+                        scope.launch { container.catalogCache.clear(current.source) }
+                        screen = Screen.Sources
+                    },
+                )
+            }
         }
 
         // The player sits above the current screen and owns the single ExoPlayer instance.
         playback?.let { session ->
-            PlayerScreen(
+            Media3PlayerScreen(
                 request = session.request,
                 resumePositionMs = continueWatchingStore.positionFor(
                     session.sourceId,

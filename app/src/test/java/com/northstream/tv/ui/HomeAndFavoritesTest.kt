@@ -202,9 +202,19 @@ class HomeAndFavoritesTest {
         }
     }
 
+    /**
+     * Waits for a text on the test thread, idling Compose between attempts. `waitUntil` only
+     * sleeps, so a state change that still needs a frame (the home rows are built off the UI
+     * thread) may never be composed while it waits.
+     */
     private fun waitForText(text: String, substring: Boolean = false) {
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isEmpty()) {
+            if (System.currentTimeMillis() >= deadline) {
+                throw AssertionError("the text \"$text\" did not appear within 10s")
+            }
+            compose.waitForIdle()
+            Thread.sleep(10)
         }
     }
 

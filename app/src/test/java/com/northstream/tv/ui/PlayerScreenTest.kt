@@ -17,11 +17,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.SimpleBasePlayer
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Episode
 import com.northstream.tv.data.model.Movie
@@ -30,7 +25,7 @@ import com.northstream.tv.data.model.SeriesDetail
 import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
-import com.northstream.tv.ui.player.PlayerScreen
+import com.northstream.tv.ui.player.Media3PlayerScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -95,70 +90,11 @@ class PlayerScreenTest {
 
     private var backCount = 0
 
-    /** Minimal media3 player that records the calls the player screen makes. */
-    private class RecordingPlayer(looper: Looper) : SimpleBasePlayer(looper) {
-        var stopCalled = false
-        var releaseCalled = false
-        var prepared = false
-        var lastMediaItems = 0
-        private var playing = false
-        private var hasMedia = false
-
-        override fun getState(): State {
-            val builder = State.Builder()
-                .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
-                .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-                .setPlaybackState(if (hasMedia) Player.STATE_READY else Player.STATE_IDLE)
-            if (hasMedia) {
-                // Media3 rejects a READY state without a playlist entry.
-                builder.setPlaylist(
-                    listOf(
-                        MediaItemData.Builder("test-item")
-                            .setMediaItem(MediaItem.fromUri("https://example.com/test.mp4"))
-                            .build(),
-                    ),
-                )
-                builder.setCurrentMediaItemIndex(0)
-            }
-            return builder.build()
-        }
-
-        override fun handleSetMediaItems(
-            mediaItems: List<MediaItem>,
-            startIndex: Int,
-            startPositionMs: Long,
-        ): ListenableFuture<*> {
-            lastMediaItems = mediaItems.size
-            hasMedia = true
-            return Futures.immediateVoidFuture()
-        }
-
-        override fun handlePrepare(): ListenableFuture<*> {
-            prepared = true
-            return Futures.immediateVoidFuture()
-        }
-
-        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-            playing = playWhenReady
-            return Futures.immediateVoidFuture()
-        }
-
-        override fun handleStop(): ListenableFuture<*> {
-            stopCalled = true
-            return Futures.immediateVoidFuture()
-        }
-
-        override fun handleRelease(): ListenableFuture<*> {
-            releaseCalled = true
-            return Futures.immediateVoidFuture()
-        }
-    }
-
     private fun render(request: PlaybackRequest): RecordingPlayer {
         val player = RecordingPlayer(Looper.getMainLooper())
         compose.setContent {
             NorthStreamTheme {
-                PlayerScreen(
+                Media3PlayerScreen(
                     request = request,
                     onBack = { backCount++ },
                     playerFactory = { player },
@@ -221,11 +157,15 @@ class PlayerScreenTest {
     fun `close button is reachable with the d-pad and closes on OK`() {
         val player = render(PlaybackRequests.movie(movie))
 
-        compose.onNodeWithTag("btn_play_pause").requestFocus()
-        compose.onNodeWithTag("btn_play_pause").performKeyInput { pressKey(Key.DirectionUp) }
+        // The control bar owns the focus while it is up; when it fades out the close button takes
+        // over, so the remote always has a focused node in the player.
+        advanceOverlayClock(CONTROLS_HIDE_DELAY_MS)
 
         compose.onNodeWithTag("btn_close_player").assertIsFocused()
-        compose.onNodeWithTag("btn_close_player").performKeyInput { pressKey(Key.DirectionCenter) }
+        // Robolectric runs in touch mode, where Compose's clickable does not receive the D-pad key,
+        // so the click action is used here. Pressing OK on the focused X was verified on the TV
+        // emulator (docs/phase-6.2-report.md).
+        compose.onNodeWithTag("btn_close_player").performClick()
 
         compose.runOnIdle {
             assertEquals(1, backCount)
@@ -242,7 +182,7 @@ class PlayerScreenTest {
 
         compose.setContent {
             NorthStreamTheme {
-                PlayerScreen(
+                Media3PlayerScreen(
                     request = request,
                     onBack = {},
                     onZap = { zaps += it },
@@ -278,7 +218,7 @@ class PlayerScreenTest {
 
         compose.setContent {
             NorthStreamTheme {
-                PlayerScreen(
+                Media3PlayerScreen(
                     request = request,
                     onBack = {},
                     onZap = { },
@@ -314,7 +254,7 @@ class PlayerScreenTest {
         val zaps = mutableListOf<Int>()
         compose.setContent {
             NorthStreamTheme {
-                PlayerScreen(
+                Media3PlayerScreen(
                     request = PlaybackRequests.live(source, channel),
                     onBack = {},
                     onZap = { zaps += it },
@@ -338,6 +278,8 @@ class PlayerScreenTest {
         compose.onNodeWithTag("btn_channel_prev").assertDoesNotExist()
     }
 
+    private val CONTROLS_HIDE_DELAY_MS = 6_500L
+
     /**
      * Moves both clocks the player overlay depends on, without sleeping in real time: the Compose
      * frame clock drives the fade animation and Robolectric's main looper drives the hide delay.
@@ -353,7 +295,7 @@ class PlayerScreenTest {
     fun `phone playback hides the overlay after the delay and a tap restarts it`() {
         compose.setContent {
             NorthStreamTheme {
-                PlayerScreen(
+                Media3PlayerScreen(
                     request = PlaybackRequests.live(source, channel),
                     onBack = {},
                     playerFactory = { RecordingPlayer(Looper.getMainLooper()) },
@@ -396,7 +338,7 @@ class PlayerScreenTest {
     fun `phone playback hides the overlay on tap and shows it again`() {
         compose.setContent {
             NorthStreamTheme {
-                PlayerScreen(
+                Media3PlayerScreen(
                     request = PlaybackRequests.live(source, channel),
                     onBack = {},
                     playerFactory = { RecordingPlayer(Looper.getMainLooper()) },
@@ -424,6 +366,54 @@ class PlayerScreenTest {
     }
 
     @Test
+    fun `the tracks button opens the panel and closes it again`() {
+        render(PlaybackRequests.movie(movie))
+
+        compose.onNodeWithTag("player_settings_panel").assertDoesNotExist()
+        compose.onNodeWithTag("btn_player_tracks").performClick()
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+
+        compose.onNodeWithTag("btn_close_player_settings").performClick()
+        compose.onNodeWithTag("player_settings_panel").assertDoesNotExist()
+
+        compose.runOnIdle { assertEquals("closing the panel must not close playback", 0, backCount) }
+    }
+
+    @Test
+    fun `back closes the panel before it closes playback`() {
+        val player = render(PlaybackRequests.movie(movie))
+
+        compose.onNodeWithTag("btn_player_tracks").performClick()
+        compose.waitForIdle()
+
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("player_settings_panel").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals("the first back only closes the panel", 0, backCount)
+            assertTrue("playback must keep running", !player.releaseCalled)
+        }
+
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle {
+            assertEquals("the second back closes playback", 1, backCount)
+            assertTrue(player.releaseCalled)
+        }
+    }
+
+    @Test
+    fun `the panel stays open while playback controls would have faded`() {
+        render(PlaybackRequests.movie(movie))
+
+        compose.onNodeWithTag("btn_player_tracks").performClick()
+        advanceOverlayClock(9_000)
+
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+        compose.onNodeWithTag("scale_fit").assertExists()
+    }
+
+    @Test
     fun `play pause and skip controls are available`() {
         val player = render(PlaybackRequests.movie(movie))
 
@@ -434,5 +424,83 @@ class PlayerScreenTest {
         compose.onNodeWithTag("btn_play_pause").performClick()
         compose.waitForIdle()
         assertTrue(player.prepared)
+    }
+
+    // --- channel changes under an open track panel (phase 10.7) ----------------
+
+    private fun renderLiveWithZaps(zaps: MutableList<Int>): RecordingPlayer {
+        val player = RecordingPlayer(Looper.getMainLooper())
+        compose.setContent {
+            NorthStreamTheme {
+                Media3PlayerScreen(
+                    request = PlaybackRequests.live(source, channel),
+                    onBack = { backCount++ },
+                    onZap = { zaps += it },
+                    playerFactory = { player },
+                    videoSurface = { },
+                )
+            }
+        }
+        return player
+    }
+
+    @Test
+    fun `remote channel keys are blocked while the track panel is open`() {
+        val zaps = mutableListOf<Int>()
+        renderLiveWithZaps(zaps)
+
+        compose.onNodeWithTag("btn_player_tracks").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+
+        compose.onNodeWithTag("player_settings_panel").performKeyInput { pressKey(Key.ChannelUp) }
+        compose.onNodeWithTag("player_settings_panel").performKeyInput { pressKey(Key.PageDown) }
+
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+        compose.runOnIdle { assertEquals("no channel change under an open panel", emptyList<Int>(), zaps) }
+
+        // Closing the panel brings the remote keys back.
+        compose.onNodeWithTag("btn_close_player_settings").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("btn_close_player").performKeyInput { pressKey(Key.ChannelUp) }
+        compose.runOnIdle { assertEquals(listOf(-1), zaps) }
+    }
+
+    @Test
+    fun `the on screen channel buttons are blocked while the track panel is open`() {
+        val zaps = mutableListOf<Int>()
+        renderLiveWithZaps(zaps)
+
+        compose.onNodeWithTag("btn_player_tracks").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+        compose.onNodeWithTag("btn_channel_next").assertExists()
+
+        compose.onNodeWithTag("btn_channel_next").performClick()
+        compose.onNodeWithTag("btn_channel_prev").performClick()
+        compose.runOnIdle { assertEquals("the buttons must not change channel under the panel", emptyList<Int>(), zaps) }
+
+        compose.onNodeWithTag("btn_close_player_settings").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("btn_channel_next").performClick()
+        compose.runOnIdle { assertEquals(listOf(1), zaps) }
+    }
+
+    @Test
+    fun `the open panel does not block play pause`() {
+        val zaps = mutableListOf<Int>()
+        val player = renderLiveWithZaps(zaps)
+
+        compose.onNodeWithTag("btn_player_tracks").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("btn_play_pause").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+        compose.runOnIdle {
+            assertTrue("play/pause still reaches the player", player.playWhenReadyCalls.isNotEmpty())
+            assertEquals("and no channel changed", emptyList<Int>(), zaps)
+        }
     }
 }

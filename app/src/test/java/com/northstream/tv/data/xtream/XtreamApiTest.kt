@@ -167,11 +167,13 @@ class XtreamApiTest {
         val entries = api().epg(source(), channelId = "101")
 
         assertEquals(2, entries.size)
-        assertEquals("get_short_epg", server.takeRequest().requestUrl?.queryParameter("action"))
-        assertEquals(
-            "get_simple_data_table",
-            server.takeRequest().requestUrl?.queryParameter("action"),
-        )
+        // A 500 is retried by the network layer, so the short epg is asked for more than once
+        // before the fallback. What matters is that the fallback is still what completes the call.
+        val actions = (0 until server.requestCount).map {
+            server.takeRequest().requestUrl?.queryParameter("action")
+        }
+        assertTrue(actions.contains("get_short_epg"))
+        assertEquals("the data table fallback is the last request", "get_simple_data_table", actions.last())
     }
 
     @Test

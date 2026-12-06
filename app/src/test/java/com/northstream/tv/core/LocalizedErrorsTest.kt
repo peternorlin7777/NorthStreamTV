@@ -11,8 +11,10 @@ import com.northstream.tv.data.xtream.XtreamLoginDraft
 import com.northstream.tv.data.xtream.XtreamLoginField
 import com.northstream.tv.data.xtream.XtreamLoginValidator
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,7 +66,12 @@ class LocalizedErrorsTest {
         val server = MockWebServer()
         server.start()
         return try {
-            server.enqueue(MockResponse().setResponseCode(503))
+            // Always 503: the network layer retries a server error, and every attempt must answer
+            // the same so the test checks the message rather than the retry count.
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    MockResponse().setResponseCode(503)
+            }
             val source = PlaylistSource(
                 id = "localized",
                 name = "Localized",

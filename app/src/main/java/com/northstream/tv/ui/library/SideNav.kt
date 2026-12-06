@@ -1,10 +1,13 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,35 +31,42 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.components.NavIcon
 import com.northstream.tv.ui.components.NavIconKind
+import com.northstream.tv.ui.components.focusScale
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.AccentDeep
+import com.northstream.tv.ui.theme.AccentSoft
+import com.northstream.tv.ui.theme.Divider
+import com.northstream.tv.ui.theme.Motion
 import com.northstream.tv.ui.theme.OnPill
 import com.northstream.tv.ui.theme.Pill
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /**
  * Receiver section rail: a wordmark, thin line icons and a white pill on the focused entry.
  *
  * Like the reference receiver UI the rail only shows the section labels while it holds the focus;
  * as soon as the D-pad moves into a catalog the rail collapses to its icons and the content gets
- * the width back. The active section keeps its accent icon either way, so the viewer never loses
- * track of which library is open.
+ * the width back. The active section keeps its accent icon and a slim accent bar either way, so the
+ * viewer never loses track of which library is open.
  *
  * Settings and profile switching are pinned to the bottom, away from the libraries, exactly as a
  * set-top box does it.
@@ -69,9 +79,21 @@ fun SideNav(
     onSelect: (LibrarySection) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Whether entering this rail instance should take the focus.
+     *
+     * The workspace removes the rail while a detail pane is open, so the rail is composed again
+     * when that pane closes. That recomposition is not "entering the workspace": the pane already
+     * knows which poster to return to, and an unconditional request here raced it and could leave
+     * the viewer on a rail row instead of the card they came from. The workspace therefore asks
+     * for the focus only when there is no card to return to.
+     */
+    requestFocusOnEnter: Boolean = true,
 ) {
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { firstFocus.requestFocusWhenReady() }
+    LaunchedEffect(requestFocusOnEnter) {
+        if (requestFocusOnEnter) firstFocus.requestFocusWhenReady()
+    }
 
     // The rail is expanded while one of its rows has focus. Tracking every focused row instead
     // of one marker keeps it correct with D-pad, touch and accessibility focus, and when focus
@@ -82,7 +104,8 @@ fun SideNav(
     }
     val expanded = focusedRows.isNotEmpty()
     val railWidth by animateDpAsState(
-        targetValue = if (expanded) 214.dp else 84.dp,
+        targetValue = if (expanded) 226.dp else 88.dp,
+        animationSpec = tween(Motion.STANDARD_MS),
         label = "sectionRailWidth",
     )
 
@@ -94,7 +117,9 @@ fun SideNav(
     ) {
         Wordmark(expanded = expanded, profile = source.name)
 
-        Spacer(modifier = Modifier.height(24.dp))
+        // The rail has to fit seven sections plus settings and profile switching on a 540 dp tall
+        // 1080p TV without the last row running off the screen, so the gaps stay tight.
+        Spacer(modifier = Modifier.height(Space.md))
 
         // Libraries first, with search last: the order the D-pad has always used.
         val primary = listOf(
@@ -107,7 +132,7 @@ fun SideNav(
             LibrarySection.SEARCH,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
             primary.forEachIndexed { index, entry ->
                 RailRow(
                     label = stringResource(entry.labelRes),
@@ -139,7 +164,17 @@ fun SideNav(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // A hairline separates "where I go" from "what I configure", the way a receiver does it.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (expanded) Space.lg else Space.md)
+                .height(1.dp)
+                .background(Divider),
+        )
+        Spacer(modifier = Modifier.height(Space.sm))
+
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
             RailRow(
                 label = stringResource(R.string.nav_settings),
                 icon = NavIconKind.SETTINGS,
@@ -159,8 +194,15 @@ fun SideNav(
                 modifier = Modifier.testTag("btn_back"),
             )
         }
+        Spacer(modifier = Modifier.height(Space.xs))
     }
 }
+
+/**
+ * Row height of one rail entry. 46 dp keeps a comfortable touch/target while letting the whole
+ * rail — wordmark, seven libraries, settings and profile switching — fit a 540 dp tall screen.
+ */
+private val RAIL_ROW_HEIGHT = 46.dp
 
 /**
  * One rail entry. Icons are always visible; the label is only composed while the rail is open, so
@@ -178,24 +220,48 @@ private fun RailRow(
     badge: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(Radius.sm)
+    val scale = focusScale(focused, Motion.BUTTON_FOCUS_SCALE)
+    val background by animateColorAsState(
+        targetValue = if (focused) Pill else Color.Transparent,
+        animationSpec = tween(Motion.QUICK_MS),
+        label = "railRowBackground",
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = 6.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .padding(horizontal = Space.sm)
             .clip(shape)
-            .background(if (focused) Pill else Color.Transparent)
+            .background(background)
             .onFocusChanged {
                 focused = it.isFocused
                 onFocusChange(it.isFocused)
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = if (expanded) 14.dp else 16.dp),
+            .height(RAIL_ROW_HEIGHT)
+            .padding(horizontal = if (expanded) Space.lg else Space.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
+        // The active section keeps a slim accent bar, which is the one cue that survives the rail
+        // collapsing to icons.
+        Box(
+            modifier = Modifier
+                .size(width = 3.dp, height = 20.dp)
+                .clip(RoundedCornerShape(Radius.pill))
+                .background(
+                    when {
+                        focused -> Color.Transparent
+                        selected -> Accent
+                        else -> Color.Transparent
+                    },
+                ),
+        )
         NavIcon(
             kind = icon,
             tint = when {
@@ -203,17 +269,16 @@ private fun RailRow(
                 selected -> Accent
                 else -> TextPrimary
             },
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(21.dp),
         )
         // The label keeps its semantics while the rail is collapsed, so screen readers and the
         // UI tests still know what the glyph means; only its pixels are hidden.
         Text(
             text = label,
-            style = TextStyle(
-                fontSize = 16.sp,
+            style = Type.button.copy(
                 fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (focused) OnPill else TextPrimary,
             ),
+            color = if (focused) OnPill else TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -223,7 +288,7 @@ private fun RailRow(
         badge?.let { count ->
             Text(
                 text = count,
-                style = TextStyle(fontSize = 12.sp, color = if (focused) OnPill else TextMuted),
+                style = Type.numeric.copy(color = if (focused) OnPill else TextMuted),
                 maxLines = 1,
                 modifier = Modifier.alpha(if (expanded) 1f else 0f),
             )
@@ -240,11 +305,11 @@ private fun Wordmark(expanded: Boolean, profile: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = if (expanded) 14.dp else 20.dp),
+            .padding(start = if (expanded) Space.lg else Space.xl),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
             modifier = if (expanded) {
                 Modifier
             } else {
@@ -263,20 +328,21 @@ private fun Wordmark(expanded: Boolean, profile: String) {
             if (expanded) {
                 Text(
                     text = "northstream",
-                    style = TextStyle(
-                        fontSize = 22.sp,
+                    // The wordmark is the one place with a gradient: it reads as a logo rather than
+                    // as another heading.
+                    style = Type.headline.copy(
+                        brush = Brush.linearGradient(listOf(AccentSoft, Accent, AccentDeep)),
                         fontWeight = FontWeight.Bold,
-                        color = Accent,
                     ),
                     maxLines = 1,
                 )
             }
         }
         if (expanded) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(Space.xs))
             Text(
                 text = profile,
-                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                style = Type.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 2.dp),

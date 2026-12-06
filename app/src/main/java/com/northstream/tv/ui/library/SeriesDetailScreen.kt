@@ -2,6 +2,7 @@ package com.northstream.tv.ui.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
@@ -38,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,7 @@ import com.northstream.tv.data.model.SeriesDetail
 import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
@@ -75,9 +78,13 @@ import com.northstream.tv.ui.components.StatusBadge
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.PanelEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -267,14 +274,17 @@ private fun SeriesHeader(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.xl),
     ) {
+        // The cover is the anchor of the header, sized like a poster so the series detail and the
+        // movie detail read as the same kind of page.
         Box(
             modifier = Modifier
-                .width(96.dp)
-                .height(144.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(SurfaceDark),
+                .width(118.dp)
+                .height(177.dp)
+                .clip(RoundedCornerShape(Radius.md))
+                .background(SurfaceDark)
+                .border(1.dp, PanelEdge, RoundedCornerShape(Radius.md)),
             contentAlignment = Alignment.Center,
         ) {
             val cover = detail?.coverUrl ?: series.coverUrl
@@ -296,20 +306,23 @@ private fun SeriesHeader(
             }
         }
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            Text(
+                text = series.groupTitle,
+                style = Type.eyebrow,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = series.name,
-                style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
+                style = Type.title,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("series_title"),
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = series.groupTitle,
-                style = TextStyle(fontSize = 12.sp, color = Accent),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
             MetaChipRow(
                 values = listOf(
                     series.year?.takeIf { it.isNotBlank() },
@@ -333,19 +346,17 @@ private fun SeriesHeader(
             )
             val plot = series.plot?.takeIf { it.isNotBlank() }
                 ?: detail?.plot?.takeIf { it.isNotBlank() }
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = plot ?: stringResource(R.string.series_no_plot),
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                style = Type.body.copy(color = if (plot == null) TextMuted else TextPrimary),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(10.dp))
             // A phone has roughly a third of the TV's width for this column: let the three actions
             // wrap instead of pushing the last one off screen.
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 TvButton(
                     label = if (resumable != null) {
@@ -357,6 +368,7 @@ private fun SeriesHeader(
                         stringResource(R.string.series_play_first)
                     },
                     onClick = onResume,
+                    variant = ButtonVariant.PRIMARY,
                     modifier = Modifier
                         .focusRequester(playFocus)
                         .testTag("series_resume"),
@@ -366,11 +378,13 @@ private fun SeriesHeader(
                         if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
                     ),
                     onClick = onToggleFavorite,
+                    variant = if (favorite) ButtonVariant.SECONDARY else ButtonVariant.GHOST,
                     modifier = Modifier.testTag("series_favorite"),
                 )
                 TvButton(
                     label = stringResource(R.string.action_back),
                     onClick = onBack,
+                    variant = ButtonVariant.GHOST,
                     modifier = Modifier.testTag("btn_back"),
                 )
             }
@@ -385,36 +399,38 @@ private fun SeasonSelector(
     onSelect: (Int) -> Unit,
 ) {
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        contentPadding = PaddingValues(end = Space.sm),
         modifier = Modifier.testTag("season_selector"),
     ) {
         items(seasons, key = { it.number }) { season ->
+            val active = season.number == selected
             FocusableTile(
                 onClick = { onSelect(season.number) },
-                selected = season.number == selected,
-                contentPadding = 10,
+                selected = active,
+                contentPadding = 12,
                 modifier = Modifier
-                    .width(168.dp)
+                    .width(176.dp)
                     .testTag("season_${season.number}"),
             ) {
                 Text(
                     text = season.name,
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = if (season.number == selected) FontWeight.Bold else FontWeight.Normal,
-                        color = TextPrimary,
+                    style = Type.button.copy(
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (active) Accent else TextPrimary,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = pluralStringResource(
                         R.plurals.series_episode_count,
                         season.episodes.size,
                         season.episodes.size,
                     ),
-                    style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                    style = Type.caption,
+                    maxLines = 1,
                 )
             }
         }
@@ -445,19 +461,23 @@ private fun EpisodeList(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        contentPadding = PaddingValues(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
+        contentPadding = PaddingValues(bottom = Space.xl),
     ) {
         itemsIndexed(season.episodes, key = { _, episode -> episode.id }) { index, episode ->
             val entry = episodeProgress["series_ep:${episode.id}"]
             val minutesLeft = entry
                 ?.takeIf { it.durationMs > entry.positionMs }
                 ?.let { ((it.durationMs - it.positionMs) / 60_000).coerceAtLeast(1) }
+            val current = episode.id == lastWatchedEpisodeId
+            // A finished episode is dimmed: the list still holds every episode (nothing is removed),
+            // but the eye lands on what is left to watch.
+            val finished = entry?.isFinished == true
 
             FocusableTile(
                 onClick = { onPlay(episode) },
-                selected = episode.id == lastWatchedEpisodeId,
-                contentPadding = 12,
+                selected = current,
+                contentPadding = 14,
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
@@ -471,27 +491,49 @@ private fun EpisodeList(
                     )
                     .testTag("episode_${episode.id}"),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.alpha(if (finished) 0.55f else 1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(Radius.pill))
+                            .background(if (current) Accent else Color.Transparent),
+                    )
+                    Spacer(modifier = Modifier.width(Space.md))
                     Text(
                         text = episodeLabel(episode.season, episode.number),
-                        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Accent),
-                        modifier = Modifier.width(58.dp),
+                        style = Type.numeric.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Accent,
+                        ),
+                        maxLines = 1,
+                        modifier = Modifier.width(56.dp),
                     )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = episode.title,
-                                style = TextStyle(fontSize = 14.sp, color = TextPrimary),
+                                style = Type.cardTitle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
                             when {
-                                episode.id == lastWatchedEpisodeId && entry != null ->
+                                current && entry != null ->
                                     StatusBadge(text = stringResource(R.string.episode_last_watched))
 
                                 entry != null ->
-                                    StatusBadge(text = stringResource(R.string.episode_started))
+                                    StatusBadge(
+                                        text = stringResource(R.string.episode_started),
+                                        color = TextMuted,
+                                    )
                             }
                         }
                         Text(
@@ -503,29 +545,28 @@ private fun EpisodeList(
                                     add(stringResource(R.string.home_minutes_left, it))
                                 }
                             }.joinToString(" · "),
-                            style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                            style = Type.caption,
                             maxLines = 1,
                         )
                         entry?.let {
                             ProgressTrack(
                                 progress = it.progress,
                                 height = 2,
-                                modifier = Modifier.padding(top = 4.dp),
+                                modifier = Modifier.padding(top = 3.dp),
                             )
                         }
                         episode.plot?.takeIf { it.isNotBlank() }?.let { plot ->
                             Text(
                                 text = plot,
-                                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                                style = Type.caption,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 3.dp),
                             )
                         }
                     }
                     Text(
                         text = "▶",
-                        style = TextStyle(fontSize = 13.sp, color = Accent),
+                        style = Type.caption.copy(fontSize = 13.sp, color = if (current) Accent else TextMuted),
                     )
                 }
             }

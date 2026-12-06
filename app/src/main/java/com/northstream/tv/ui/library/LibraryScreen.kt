@@ -19,21 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.northstream.tv.R
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
@@ -49,11 +43,10 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
 import com.northstream.tv.ui.PlaybackSession
+import com.northstream.tv.ui.components.AppBackdrop
 import com.northstream.tv.ui.components.FocusRestoreRequest
+import com.northstream.tv.ui.components.SectionFade
 import com.northstream.tv.ui.sources.XtreamLoginDialog
-import com.northstream.tv.ui.theme.ArtworkScrim
-import com.northstream.tv.ui.theme.Background
-import com.northstream.tv.ui.theme.BackgroundDeep
 
 /**
  * Profile workspace: Hem, Live-TV, Filmer, Serier, Favoriter, TV-guide, Sök and Inställningar.
@@ -84,35 +77,26 @@ fun LibraryScreen(
     // preference from the context.
     val settings = catalogSettings ?: remember(context) { CatalogSettings(context) }
 
+    // The workspace belongs to the connection it was opened with, not merely to the profile: an
+    // edited profile must not keep the catalogs, account and guide of the old server (10.1).
+    val workspace = source.workspaceKey()
     val viewModel: LibraryViewModel = viewModel(
-        key = "library_${source.id}",
-        factory = remember(source.id, repository) { LibraryViewModelFactory(source, repository) },
+        key = "library_$workspace",
+        factory = remember(workspace, repository) { LibraryViewModelFactory(source, repository) },
     )
 
-    val live by viewModel.live.collectAsStateWithLifecycle()
-    val movies by viewModel.movies.collectAsStateWithLifecycle()
-    val series by viewModel.series.collectAsStateWithLifecycle()
-    val account by viewModel.account.collectAsStateWithLifecycle()
-    val guide by viewModel.guide.collectAsStateWithLifecycle()
-    val epg by viewModel.epg.collectAsStateWithLifecycle()
-    val guideChannel by viewModel.guideChannel.collectAsStateWithLifecycle()
-
-    // One refresh state for all three catalogs: they share the same stored copy and the same
-    // 72 hour deadline, so one button covers Live-TV, Filmer and Serier.
-    val catalogFetchedAt by viewModel.catalogFetchedAt.collectAsStateWithLifecycle()
-    val catalogsLoading by viewModel.catalogsLoading.collectAsStateWithLifecycle()
-    val catalogRefresh = CatalogRefresh(
-        lastFetchedAtMillis = catalogFetchedAt,
-        busy = catalogsLoading,
-        available = viewModel.canRefreshCatalogs,
-        onRefresh = viewModel::refreshCatalogs,
-    )
+    // The catalogs, the guide and the EPG are collected by the section that shows them (see the
+    // section composables below), so a guide update or an EPG tick recomposes that section and not
+    // this workspace, the rail or the sections that are not on screen.
 
     // The workspace opens on the favourites: that is where a viewer's saved channels, movies and
     // series are, and it is a single D-pad step from the parts of the catalog they browse onwards
     // from. Switching sections is a rail press, so the rest of the app is unchanged.
     var section by remember(source.id) { mutableStateOf(LibrarySection.FAVORITES) }
     var favorites by remember(source.id) { mutableStateOf(favoritesStore.load(source.id)) }
+    // One stable snapshot per favourite change: the panes take this instead of the raw set, so a
+    // recomposition that does not touch favourites can skip them.
+    val favoriteKeys = remember(favorites) { FavoriteKeys(favorites) }
     var continueWatching by remember(source.id) {
         mutableStateOf(continueWatchingStore.resumable(source.id))
     }
@@ -142,6 +126,13 @@ fun LibraryScreen(
 
     // Focus restoration after the player or a detail pane closes.
     var restore by remember(source.id) { mutableStateOf(FocusRestoreRequest()) }
+    // The rail claims the focus when the workspace opens. A detail pane is different: closing it
+    // returns the viewer to the card that opened it, so the rail must not race that request.
+    var railFocusOnEnter by remember(source.id) { mutableStateOf(true) }
+    // The key of the item that opened the detail pane. Catalog posters and search hits name the
+    // same movie differently ("<id>" and "search_movie_<id>"), so the pane cannot work this out
+    // from the movie alone: it is remembered when the pane opens.
+    var detailFocusKey by remember(source.id) { mutableStateOf<String?>(null) }
     var lastPlaybackKey by remember(source.id) { mutableStateOf<String?>(null) }
     var closedTokenSeen by remember(source.id) { mutableIntStateOf(playbackClosedToken) }
 
@@ -171,9 +162,17 @@ fun LibraryScreen(
         )
     }
 
-    /** Starts a channel and lets the player zap through the provider's channel order. */
-    fun playChannel(channel: Channel) {
-        val channels = live.valueOrNull()?.items.orEmpty()
+    /**
+     * Starts a channel and lets the player zap through the channels the viewer was shown.
+     *
+     * Live hands over its filtered and sorted list, so a channel key in the player cannot reach a
+     * channel the filter hid. The guide and the other screens have no such list and keep the
+     * provider's complete order.
+     */
+    fun playChannel(
+        channel: Channel,
+        channels: List<Channel> = viewModel.live.value.valueOrNull()?.items.orEmpty(),
+    ) {
         startPlayback(
             request = PlaybackRequests.live(source, channel),
             focusKey = channel.id,
@@ -186,26 +185,35 @@ fun LibraryScreen(
         openMovie = null
         openSeries = null
         seriesAutoplayEpisodeId = null
-        restore = FocusRestoreRequest(focusKey, restore.token + 1)
+        railFocusOnEnter = false
+        // The key remembered when the pane opened wins: a search hit and a catalog poster name
+        // the same title differently, and only the pane that opened knows which one it was.
+        restore = FocusRestoreRequest(detailFocusKey ?: focusKey, restore.token + 1)
     }
 
-    fun openSeriesDetail(summary: SeriesSummary, episodeId: String?) {
+    fun openSeriesDetail(summary: SeriesSummary, episodeId: String?, focusKey: String? = null) {
         seriesAutoplayEpisodeId = episodeId
         openSeries = summary
         openMovie = null
+        detailFocusKey = focusKey ?: summary.id
         // A previous detail's focus key must not leak into this pane.
         restore = FocusRestoreRequest()
     }
 
-    fun openMovieDetail(movie: Movie) {
+    fun openMovieDetail(movie: Movie, focusKey: String? = null) {
         openMovie = movie
         openSeries = null
+        detailFocusKey = focusKey ?: movie.id
         restore = FocusRestoreRequest()
     }
 
     // Only the section being looked at is read: a catalog the viewer never opens is never parsed.
     // Favoriter starts on its Kanaler chip and asks for Filmer or Serier when that chip is picked.
-    LaunchedEffect(section) {
+    //
+    // The view model is a key too: a profile switch replaces it without this composable leaving
+    // composition, so a key of `section` alone would keep these effects (and their collectors)
+    // working for the profile that was just closed.
+    LaunchedEffect(section, viewModel) {
         when (section) {
             LibrarySection.HOME -> {
                 viewModel.ensureLive()
@@ -224,13 +232,21 @@ fun LibraryScreen(
         }
     }
 
-    // The guide feeds both the grid and the Live-TV mini EPG; it is loaded once per profile.
-    LaunchedEffect(section, live) {
+    // The guide feeds both the grid and the Live-TV mini EPG; it is loaded once per profile, and
+    // asked for again whenever the live catalog changes while a guide section is on screen. The
+    // catalog is collected in this effect, not in composition, so a new channel list does not
+    // recompose the workspace.
+    LaunchedEffect(section, viewModel) {
         if (section == LibrarySection.GUIDE || section == LibrarySection.LIVE || section == LibrarySection.SEARCH) {
-            viewModel.loadGuide()
+            viewModel.live.collect { viewModel.loadGuide() }
         }
+    }
+
+    // Hem rebuilds "Fortsätt titta" when the live catalog arrives, so a resume entry resolves to
+    // the channel it belongs to. Also a coroutine subscription, for the same reason.
+    LaunchedEffect(section, viewModel) {
         if (section == LibrarySection.HOME) {
-            continueWatching = continueWatchingStore.resumable(source.id)
+            viewModel.live.collect { continueWatching = continueWatchingStore.resumable(source.id) }
         }
     }
 
@@ -271,16 +287,14 @@ fun LibraryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onKeyEvent { event -> typeToSearch(event) }
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF0A2234), Background, BackgroundDeep),
-                ),
-            ),
+            .onKeyEvent { event -> typeToSearch(event) },
     ) {
-        if (showArtwork) {
-            HomeArtwork(url = homeArtwork)
-        }
+        // One backdrop for the whole workspace: the home screen's artwork when there is any,
+        // otherwise the shared ink gradient. The tag stays because the home screen is tested on it.
+        AppBackdrop(
+            artworkUrl = if (showArtwork) homeArtwork else null,
+            testTag = "home_backdrop",
+        )
 
         Row(
             modifier = Modifier
@@ -291,7 +305,8 @@ fun LibraryScreen(
                 SideNav(
                     source = source,
                     section = section,
-                    favoritesCount = favorites.size,
+                    favoritesCount = favoriteKeys.size,
+                    requestFocusOnEnter = railFocusOnEnter,
                     onSelect = {
                         section = it
                         restore = FocusRestoreRequest()
@@ -304,6 +319,16 @@ fun LibraryScreen(
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 val movie = openMovie
                 val summary = openSeries
+                // A section change fades its content in on one tree, so navigation feels soft
+                // without ever duplicating focus targets.
+                SectionFade(
+                    key = when {
+                        summary != null -> "series:${summary.id}"
+                        movie != null -> "movie:${movie.id}"
+                        else -> section.name
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                 when {
                 summary != null -> SeriesDetailPane(
                     source = source,
@@ -327,8 +352,15 @@ fun LibraryScreen(
                 )
 
                 movie != null -> {
-                    val entry = continueWatchingStore.load(source.id)
-                        .firstOrNull { it.key == "vod:${movie.id}" }
+                    // Reading (and JSON-decoding) the resume store inside composition made every
+                    // recomposition of the workspace — a guide update, an EPG tick, a favourite —
+                    // decode the same payload again while the movie pane was open. The stored
+                    // entry only has to be looked up again when the movie or the resume list
+                    // changes; the list is refreshed when playback closes and when Hem opens.
+                    val entry = remember(movie.id, continueWatching) {
+                        continueWatchingStore.load(source.id)
+                            .firstOrNull { it.key == "vod:${movie.id}" }
+                    }
                     MovieDetailPane(
                         movie = movie,
                         resumePositionMs = entry?.positionMs ?: 0L,
@@ -346,240 +378,280 @@ fun LibraryScreen(
                 }
 
                 else -> when (section) {
-                    LibrarySection.HOME -> HomePane(
-                        source = source,
-                        onArtwork = { homeArtwork = it },
-                        live = live,
-                        movies = movies,
-                        series = series,
-                        favorites = favorites,
-                        continueWatching = continueWatching,
-                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                        onPlay = { request -> startPlayback(request, null) },
-                        onOpenSeries = { seriesSummary, episodeId ->
-                            openSeriesDetail(seriesSummary, episodeId)
-                        },
-                        onOpenSection = {
-                            section = it
-                            restore = FocusRestoreRequest()
-                        },
-                    )
-
-                    LibrarySection.LIVE -> LivePane(
-                        state = live,
-                        guide = guide,
-                        favorites = favorites,
-                        uiState = liveFilter,
-                        onUiStateChange = { liveFilter = it },
-                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                        onPlay = { channel: Channel -> playChannel(channel) },
-                        onRetry = viewModel::retryLive,
-                        onOpenGuide = {
-                            section = LibrarySection.GUIDE
-                            restore = FocusRestoreRequest()
-                        },
-                        focusRestore = restore,
-                        refresh = catalogRefresh,
-                        sort = channelSort(liveFilter.sort),
-                        onSortChange = { chosen ->
-                            liveFilter = liveFilter.copy(sort = chosen)
-                            settings.liveSort = chosen
-                        },
-                    )
-
-                    LibrarySection.MOVIES -> CatalogPane(
-                        title = stringResource(R.string.nav_movies),
-                        state = movies,
-                        emptyMessage = stringResource(R.string.catalog_empty_movies),
-                        emptyHint = stringResource(R.string.catalog_empty_movies_hint),
-                        favoriteScope = "vod",
-                        groupScope = GroupScope.MOVIES,
-                        favorites = favorites,
-                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                        onRetry = viewModel::retryMovies,
-                        itemKey = { it.id },
-                        itemTitle = { it.name },
-                        itemSubtitle = { movie: Movie ->
-                            listOfNotNull(
-                                movie.year,
-                                formatRating(movie.rating)?.let { rating -> "★ $rating" },
-                            ).joinToString(" · ").ifBlank { movie.groupTitle }
-                        },
-                        itemImage = { it.logoUrl },
-                        itemGroup = { it.groupTitle },
-                        itemRating = { movie: Movie -> formatRating(movie.rating) },
-                        itemPlot = { movie: Movie -> movie.plot },
-                        itemMeta = { movie: Movie ->
-                            listOf(movie.year, formatRuntimeLabel(movie.duration), movie.genre)
-                        },
-                        onItemClick = { movie: Movie -> openMovieDetail(movie) },
-                        uiState = movieFilter,
-                        onUiStateChange = { movieFilter = it },
-                        searchHint = stringResource(R.string.catalog_search_movies),
-                        testTagPrefix = "movie",
-                        focusRestore = restore,
-                        refresh = catalogRefresh,
-                        sort = movieSort(movieFilter.sort),
-                        onSortChange = { chosen ->
-                            movieFilter = movieFilter.copy(sort = chosen)
-                            settings.movieSort = chosen
-                        },
-                    )
-
-                    LibrarySection.SERIES -> CatalogPane(
-                        title = stringResource(R.string.nav_series),
-                        state = series,
-                        emptyMessage = stringResource(R.string.catalog_empty_series),
-                        emptyHint = stringResource(R.string.catalog_empty_series_hint),
-                        favoriteScope = "series",
-                        groupScope = GroupScope.SERIES,
-                        favorites = favorites,
-                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                        onRetry = viewModel::retrySeries,
-                        itemKey = { it.id },
-                        itemTitle = { it.name },
-                        itemSubtitle = { summary: SeriesSummary ->
-                            listOfNotNull(
-                                summary.year?.takeIf { year -> year.isNotBlank() },
-                                summary.groupTitle,
-                            ).joinToString(" · ")
-                        },
-                        itemImage = { it.coverUrl },
-                        itemGroup = { it.groupTitle },
-                        itemRating = { summary: SeriesSummary -> formatRating(summary.rating) },
-                        itemPlot = { summary: SeriesSummary -> summary.plot },
-                        itemMeta = { summary: SeriesSummary -> listOf(summary.year) },
-                        onItemClick = { summary: SeriesSummary -> openSeriesDetail(summary, null) },
-                        uiState = seriesFilter,
-                        onUiStateChange = { seriesFilter = it },
-                        searchHint = stringResource(R.string.catalog_search_series),
-                        testTagPrefix = "series",
-                        focusRestore = restore,
-                        refresh = catalogRefresh,
-                        sort = seriesSort(seriesFilter.sort),
-                        onSortChange = { chosen ->
-                            seriesFilter = seriesFilter.copy(sort = chosen)
-                            settings.seriesSort = chosen
-                        },
-                    )
-
-                    LibrarySection.FAVORITES -> FavoritesPane(
-                        source = source,
-                        live = live,
-                        movies = movies,
-                        series = series,
-                        favorites = favorites,
-                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                        onPlay = { request -> startPlayback(request, null) },
-                        onOpenSeries = { summary -> openSeriesDetail(summary, null) },
-                        onOpenGroup = { scope, group ->
-                            when (scope) {
-                                GroupScope.LIVE -> {
-                                    liveFilter = liveFilter.copy(category = group)
-                                    section = LibrarySection.LIVE
-                                }
-                                GroupScope.MOVIES -> {
-                                    movieFilter = movieFilter.copy(category = group)
-                                    section = LibrarySection.MOVIES
-                                }
-                                GroupScope.SERIES -> {
-                                    seriesFilter = seriesFilter.copy(category = group)
-                                    section = LibrarySection.SERIES
-                                }
-                            }
-                            restore = FocusRestoreRequest()
-                        },
-                        onOpenSection = {
-                            section = it
-                            restore = FocusRestoreRequest()
-                        },
-                        onKindSelected = { kind ->
-                            when (kind) {
-                                FavoriteKind.CHANNEL -> viewModel.ensureLive()
-                                FavoriteKind.MOVIE -> viewModel.ensureMovies()
-                                FavoriteKind.SERIES -> viewModel.ensureSeries()
-                                FavoriteKind.GROUP -> Unit
-                            }
-                        },
-                        liveOrder = liveFilter.sort,
-                        movieOrder = movieFilter.sort,
-                        seriesOrder = seriesFilter.sort,
-                        // Changing the order here is the same setting the catalog uses, so the two
-                        // lists can never disagree.
-                        onSortChange = { kind, chosen ->
-                            when (kind) {
-                                FavoriteKind.CHANNEL -> {
-                                    liveFilter = liveFilter.copy(sort = chosen)
-                                    settings.liveSort = chosen
-                                }
-                                FavoriteKind.MOVIE -> {
-                                    movieFilter = movieFilter.copy(sort = chosen)
-                                    settings.movieSort = chosen
-                                }
-                                FavoriteKind.SERIES -> {
-                                    seriesFilter = seriesFilter.copy(sort = chosen)
-                                    settings.seriesSort = chosen
-                                }
-                                FavoriteKind.GROUP -> Unit
-                            }
-                        },
-                    )
-
-                    LibrarySection.GUIDE -> GuidePane(
-                        live = live,
-                        guide = guide,
-                        favorites = favorites,
-                        onToggleFavorite = { key -> favorites = favoritesStore.toggle(source.id, key) },
-                        onPlayChannel = { channel -> playChannel(channel) },
-                        onRefreshGuide = viewModel::refreshGuide,
-                        selectedChannel = guideChannel,
-                        epg = epg,
-                        onSelectChannel = viewModel::selectGuideChannel,
-                        onRetryLive = viewModel::retryLive,
-                        onRetryEpg = viewModel::retryEpg,
-                    )
-
-                    LibrarySection.SEARCH -> SearchPane(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        live = live,
-                        movies = movies,
-                        series = series,
-                        guide = guide,
-                        onPlayChannel = { channel -> playChannel(channel) },
-                        onOpenMovie = { movie -> openMovieDetail(movie) },
-                        onOpenSeries = { summary -> openSeriesDetail(summary, null) },
-                        focusRestore = restore,
-                    )
-
-                    LibrarySection.SETTINGS -> SettingsPane(
-                        source = source,
-                        account = account,
-                        favoritesCount = favorites.size,
-                        versionName = versionName,
-                        onRetryAccount = viewModel::retryAccount,
-                        onEditProfile = { editingProfile = true },
-                        onDeleteProfile = {
-                            favoritesStore.clear(source.id)
-                            continueWatchingStore.clear(source.id)
-                            onProfileDeleted()
-                        },
-                        onOpenDemo = onOpenDemo,
-                        onClearFavorites = { favorites = favoritesStore.clear(source.id) },
-                        onClearContinueWatching = {
-                            continueWatchingStore.clear(source.id)
-                            continueWatching = emptyList()
-                        },
-                        continueWatchingCount = continueWatching.size,
-                        refreshIntervalHours = refreshIntervalHours,
-                        onRefreshIntervalChange = { hours ->
-                            settings.refreshIntervalHours = hours
-                            refreshIntervalHours = hours
-                            // Shortening the interval can make today's copy stale at once.
-                            viewModel.refreshCatalogsIfStale()
-                        },
-                    )
+                    LibrarySection.HOME -> HomeSection(viewModel) { live, movies, series ->
+                        HomePane(
+                            source = source,
+                            onArtwork = { homeArtwork = it },
+                            live = live,
+                            movies = movies,
+                            series = series,
+                            favorites = favoriteKeys,
+                            continueWatching = continueWatching,
+                            onToggleFavorite = { key ->
+                                favorites = favoritesStore.toggle(source.id, key)
+                            },
+                            onPlay = { request -> startPlayback(request, null) },
+                            onOpenSeries = { seriesSummary, episodeId ->
+                                openSeriesDetail(seriesSummary, episodeId)
+                            },
+                            onOpenSection = {
+                                section = it
+                                restore = FocusRestoreRequest()
+                            },
+                            focusRestore = restore,
+                        )
                     }
+
+                    LibrarySection.LIVE -> LiveSection(viewModel) { live, guide, refresh ->
+                        LivePane(
+                            state = live,
+                            guide = guide,
+                            favorites = favoriteKeys,
+                            uiState = liveFilter,
+                            onUiStateChange = { liveFilter = it },
+                            onToggleFavorite = { key ->
+                                favorites = favoritesStore.toggle(source.id, key)
+                            },
+                            onPlay = { channel: Channel, visible: List<Channel> ->
+                                playChannel(channel, visible)
+                            },
+                            onRetry = viewModel::retryLive,
+                            onOpenGuide = {
+                                section = LibrarySection.GUIDE
+                                restore = FocusRestoreRequest()
+                            },
+                            focusRestore = restore,
+                            refresh = refresh,
+                            sort = channelSort(liveFilter.sort),
+                            onSortChange = { chosen ->
+                                liveFilter = liveFilter.copy(sort = chosen)
+                                settings.liveSort = chosen
+                            },
+                        )
+                    }
+
+                    LibrarySection.MOVIES -> CatalogSection(viewModel, viewModel.movies) { movies, refresh ->
+                        CatalogPane(
+                            title = stringResource(R.string.nav_movies),
+                            state = movies,
+                            emptyMessage = stringResource(R.string.catalog_empty_movies),
+                            emptyHint = stringResource(R.string.catalog_empty_movies_hint),
+                            favoriteScope = "vod",
+                            groupScope = GroupScope.MOVIES,
+                            favorites = favoriteKeys,
+                            onToggleFavorite = { key ->
+                                favorites = favoritesStore.toggle(source.id, key)
+                            },
+                            onRetry = viewModel::retryMovies,
+                            itemKey = { it.id },
+                            itemTitle = { it.name },
+                            itemSubtitle = { movie: Movie ->
+                                listOfNotNull(
+                                    movie.year,
+                                    formatRating(movie.rating)?.let { rating -> "★ $rating" },
+                                ).joinToString(" · ").ifBlank { movie.groupTitle }
+                            },
+                            itemImage = { it.logoUrl },
+                            itemGroup = { it.groupTitle },
+                            itemRating = { movie: Movie -> formatRating(movie.rating) },
+                            itemPlot = { movie: Movie -> movie.plot },
+                            itemMeta = { movie: Movie ->
+                                listOf(movie.year, formatRuntimeLabel(movie.duration), movie.genre)
+                            },
+                            onItemClick = { movie: Movie -> openMovieDetail(movie) },
+                            uiState = movieFilter,
+                            onUiStateChange = { movieFilter = it },
+                            searchHint = stringResource(R.string.catalog_search_movies),
+                            testTagPrefix = "movie",
+                            focusRestore = restore,
+                            refresh = refresh,
+                            sort = movieSort(movieFilter.sort),
+                            onSortChange = { chosen ->
+                                movieFilter = movieFilter.copy(sort = chosen)
+                                settings.movieSort = chosen
+                            },
+                        )
+                    }
+
+                    LibrarySection.SERIES -> CatalogSection(viewModel, viewModel.series) { series, refresh ->
+                        CatalogPane(
+                            title = stringResource(R.string.nav_series),
+                            state = series,
+                            emptyMessage = stringResource(R.string.catalog_empty_series),
+                            emptyHint = stringResource(R.string.catalog_empty_series_hint),
+                            favoriteScope = "series",
+                            groupScope = GroupScope.SERIES,
+                            favorites = favoriteKeys,
+                            onToggleFavorite = { key ->
+                                favorites = favoritesStore.toggle(source.id, key)
+                            },
+                            onRetry = viewModel::retrySeries,
+                            itemKey = { it.id },
+                            itemTitle = { it.name },
+                            itemSubtitle = { summary: SeriesSummary ->
+                                listOfNotNull(
+                                    summary.year?.takeIf { year -> year.isNotBlank() },
+                                    summary.groupTitle,
+                                ).joinToString(" · ")
+                            },
+                            itemImage = { it.coverUrl },
+                            itemGroup = { it.groupTitle },
+                            itemRating = { summary: SeriesSummary ->
+                                formatRating(summary.rating)
+                            },
+                            itemPlot = { summary: SeriesSummary -> summary.plot },
+                            itemMeta = { summary: SeriesSummary -> listOf(summary.year) },
+                            onItemClick = { summary: SeriesSummary ->
+                                openSeriesDetail(summary, null)
+                            },
+                            uiState = seriesFilter,
+                            onUiStateChange = { seriesFilter = it },
+                            searchHint = stringResource(R.string.catalog_search_series),
+                            testTagPrefix = "series",
+                            focusRestore = restore,
+                            refresh = refresh,
+                            sort = seriesSort(seriesFilter.sort),
+                            onSortChange = { chosen ->
+                                seriesFilter = seriesFilter.copy(sort = chosen)
+                                settings.seriesSort = chosen
+                            },
+                        )
+                    }
+
+                    LibrarySection.FAVORITES -> FavoritesSection(viewModel) { live, movies, series ->
+                        FavoritesPane(
+                            source = source,
+                            live = live,
+                            movies = movies,
+                            series = series,
+                            favorites = favoriteKeys,
+                            onToggleFavorite = { key ->
+                                favorites = favoritesStore.toggle(source.id, key)
+                            },
+                            onPlay = { request -> startPlayback(request, null) },
+                            onOpenSeries = { summary -> openSeriesDetail(summary, null) },
+                            onOpenGroup = { scope, group ->
+                                when (scope) {
+                                    GroupScope.LIVE -> {
+                                        liveFilter = liveFilter.copy(category = group)
+                                        section = LibrarySection.LIVE
+                                    }
+                                    GroupScope.MOVIES -> {
+                                        movieFilter = movieFilter.copy(category = group)
+                                        section = LibrarySection.MOVIES
+                                    }
+                                    GroupScope.SERIES -> {
+                                        seriesFilter = seriesFilter.copy(category = group)
+                                        section = LibrarySection.SERIES
+                                    }
+                                }
+                                restore = FocusRestoreRequest()
+                            },
+                            onOpenSection = {
+                                section = it
+                                restore = FocusRestoreRequest()
+                            },
+                            onKindSelected = { kind ->
+                                when (kind) {
+                                    FavoriteKind.CHANNEL -> viewModel.ensureLive()
+                                    FavoriteKind.MOVIE -> viewModel.ensureMovies()
+                                    FavoriteKind.SERIES -> viewModel.ensureSeries()
+                                    FavoriteKind.GROUP -> Unit
+                                }
+                            },
+                            liveOrder = liveFilter.sort,
+                            movieOrder = movieFilter.sort,
+                            seriesOrder = seriesFilter.sort,
+                            // Changing the order here is the same setting the catalog uses, so the
+                            // two lists can never disagree.
+                            onSortChange = { kind, chosen ->
+                                when (kind) {
+                                    FavoriteKind.CHANNEL -> {
+                                        liveFilter = liveFilter.copy(sort = chosen)
+                                        settings.liveSort = chosen
+                                    }
+                                    FavoriteKind.MOVIE -> {
+                                        movieFilter = movieFilter.copy(sort = chosen)
+                                        settings.movieSort = chosen
+                                    }
+                                    FavoriteKind.SERIES -> {
+                                        seriesFilter = seriesFilter.copy(sort = chosen)
+                                        settings.seriesSort = chosen
+                                    }
+                                    FavoriteKind.GROUP -> Unit
+                                }
+                            },
+                        )
+                    }
+
+                    LibrarySection.GUIDE -> GuideSection(viewModel) { live, guide, guideChannel, epg ->
+                        GuidePane(
+                            live = live,
+                            guide = guide,
+                            favorites = favoriteKeys,
+                            onToggleFavorite = { key ->
+                                favorites = favoritesStore.toggle(source.id, key)
+                            },
+                            onPlayChannel = { channel -> playChannel(channel) },
+                            onRefreshGuide = viewModel::refreshGuide,
+                            selectedChannel = guideChannel,
+                            epg = epg,
+                            onSelectChannel = viewModel::selectGuideChannel,
+                            onRetryLive = viewModel::retryLive,
+                            onRetryEpg = viewModel::retryEpg,
+                        )
+                    }
+
+                    LibrarySection.SEARCH -> SearchSection(viewModel) { live, movies, series, guide ->
+                        SearchPane(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            live = live,
+                            movies = movies,
+                            series = series,
+                            guide = guide,
+                            onPlayChannel = { channel -> playChannel(channel) },
+                            onOpenMovie = { movie ->
+                                openMovieDetail(movie, "search_movie_${movie.id}")
+                            },
+                            onOpenSeries = { summary ->
+                                openSeriesDetail(summary, null, "search_series_${summary.id}")
+                            },
+                            focusRestore = restore,
+                        )
+                    }
+
+                    LibrarySection.SETTINGS -> SettingsSection(viewModel) { account ->
+                        SettingsPane(
+                            source = source,
+                            account = account,
+                            favoritesCount = favoriteKeys.size,
+                            versionName = versionName,
+                            onRetryAccount = viewModel::retryAccount,
+                            onEditProfile = { editingProfile = true },
+                            onDeleteProfile = {
+                                favoritesStore.clear(source.id)
+                                continueWatchingStore.clear(source.id)
+                                onProfileDeleted()
+                            },
+                            onOpenDemo = onOpenDemo,
+                            onClearFavorites = { favorites = favoritesStore.clear(source.id) },
+                            onClearContinueWatching = {
+                                continueWatchingStore.clear(source.id)
+                                continueWatching = emptyList()
+                            },
+                            continueWatchingCount = continueWatching.size,
+                            refreshIntervalHours = refreshIntervalHours,
+                            onRefreshIntervalChange = { hours ->
+                                settings.refreshIntervalHours = hours
+                                refreshIntervalHours = hours
+                                // Shortening the interval can make today's copy stale.
+                                viewModel.refreshCatalogsIfStale()
+                            },
+                        )
+                    }
+                    }
+                }
                 }
             }
         }
@@ -598,42 +670,4 @@ fun LibraryScreen(
     }
 }
 
-/**
- * Full-bleed artwork behind the home screen, washed out towards the right and the bottom so the
- * rail, the hero copy and the poster rows stay readable. The tag is always present, even when the
- * provider sent no artwork and only the gradient remains.
- */
-@Composable
-private fun HomeArtwork(url: String?) {
-    Box(modifier = Modifier.fillMaxSize().testTag("home_backdrop")) {
-        if (!url.isNullOrBlank()) {
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to ArtworkScrim,
-                        0.42f to ArtworkScrim.copy(alpha = 0.86f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.45f to Color.Transparent,
-                        1f to Background.copy(alpha = 0.94f),
-                    ),
-                ),
-        )
-    }
-}
+

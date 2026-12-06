@@ -1,7 +1,9 @@
 package com.northstream.tv.ui.mobile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,35 +13,84 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.northstream.tv.R
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.ChannelLogo
+import com.northstream.tv.ui.components.ProgressTrack
+import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
 import com.northstream.tv.ui.theme.OnPill
+import com.northstream.tv.ui.theme.PanelEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.SurfaceDark
+import com.northstream.tv.ui.theme.SurfaceRaised
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.TextSecondary
+import com.northstream.tv.ui.theme.Type
+
+/**
+ * Touch components for the phone and tablet workspace.
+ *
+ * Same design language as the television side (ink surfaces, one cyan accent, rounded cards, the
+ * shared type scale), but built for a thumb: every target is at least 48 dp, nothing depends on a
+ * hover or focus state, and cards carry their own scrim so text stays readable over any artwork.
+ */
+
+/**
+ * D-pad and keyboard focus ring for the touch components.
+ *
+ * A finger never needs it, which is why the phone UI never had one, but a tablet with a keyboard or
+ * a remote does: every tap target here is also a focus target, and this is what says where the
+ * focus is. Same cyan outline the television uses, so a focused card looks identical on both.
+ *
+ * A composable factory rather than a plain modifier: it has to remember whether it is focused.
+ */
+@Composable
+fun Modifier.mobileFocusRing(shape: Shape = RoundedCornerShape(Radius.md)): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    return this
+        .onFocusChanged { focused = it.isFocused }
+        .then(if (focused) Modifier.border(2.dp, Accent, shape) else Modifier)
+}
 
 /** Titled row above a horizontal rail or a grid. */
 @Composable
@@ -51,14 +102,14 @@ fun MobileSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Space.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
+            style = Type.section,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         action?.invoke()
@@ -66,8 +117,11 @@ fun MobileSectionHeader(
 }
 
 /**
- * Touch poster: 2:3 artwork, optional rating badge, favourite star with a 36 dp target and an
+ * Touch poster: 2:3 artwork, optional rating badge, favourite star with a 40 dp target and an
  * optional progress bar for "continue watching".
+ *
+ * The whole card is the touch target, not just the artwork: a thumb often lands on the title
+ * underneath the poster. The star keeps its own clickable child inside the artwork.
  */
 @Composable
 fun MobilePosterCard(
@@ -80,15 +134,25 @@ fun MobilePosterCard(
     progress: Float? = null,
     subtitle: String? = null,
     onToggleFavorite: (() -> Unit)? = null,
+    /** Called when a D-pad or keyboard gives this card focus; used to restore it on return. */
+    onFocused: (() -> Unit)? = null,
 ) {
-    // The whole card is the touch target, not just the artwork: a thumb often lands on the title
-    // underneath the poster. The star keeps its own clickable child inside the artwork.
-    Column(modifier = modifier.clickable(onClick = onClick)) {
+    val shape = RoundedCornerShape(Radius.md)
+    Column(
+        modifier = modifier
+            .mobileFocusRing(shape)
+            .then(
+                if (onFocused == null) Modifier else Modifier.onFocusChanged {
+                    if (it.isFocused) onFocused()
+                },
+            )
+            .clickable(onClick = onClick),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(Radius.md))
                 .background(SurfaceDark),
         ) {
             if (!imageUrl.isNullOrBlank()) {
@@ -102,24 +166,35 @@ fun MobilePosterCard(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = title.trim().take(1).uppercase().ifEmpty { "?" },
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = Type.title,
                         color = TextMuted,
                     )
                 }
             }
 
+            // Readability scrim: ratings and the star sit on artwork of any brightness.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.36f)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0x66000000)),
+                        ),
+                    )
+                    .align(Alignment.BottomStart),
+            )
+
             rating?.let { value ->
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    style = Type.numeric.copy(color = TextPrimary),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .padding(Space.sm)
+                        .clip(RoundedCornerShape(Radius.xs))
                         .background(Color(0xB3000000))
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
 
@@ -129,7 +204,7 @@ fun MobilePosterCard(
                     onClick = toggle,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(4.dp),
+                        .padding(Space.xs),
                 )
             }
 
@@ -139,7 +214,7 @@ fun MobilePosterCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color(0x66000000)),
+                        .background(Color(0x77000000)),
                 ) {
                     Box(
                         modifier = Modifier
@@ -151,20 +226,18 @@ fun MobilePosterCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(Space.sm))
 
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextPrimary,
+            style = Type.cardTitle,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         subtitle?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
+                style = Type.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -184,17 +257,19 @@ fun StarButton(
     )
     Box(
         modifier = modifier
-            .size(36.dp)
+            .size(40.dp)
             .clip(CircleShape)
-            .background(Color(0x99000000))
+            .background(Glass)
+            .border(1.dp, GlassEdge, CircleShape)
+            .mobileFocusRing(CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = if (favorite) "★" else "☆",
+            style = Type.cardTitle,
             color = if (favorite) Accent else TextPrimary,
-            fontSize = 18.sp,
         )
     }
 }
@@ -202,6 +277,8 @@ fun StarButton(
 /**
  * One channel in the phone live list: logo, provider number, name, the programme that is on now
  * and its progress, with the favourite star at the end of the row.
+ *
+ * Laid out as a 72 dp row so it is comfortable under a thumb and can be scanned while walking.
  */
 @Composable
 fun MobileChannelRow(
@@ -217,33 +294,40 @@ fun MobileChannelRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .mobileFocusRing(RoundedCornerShape(Radius.md))
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+            .padding(start = Space.lg, end = Space.sm, top = Space.md, bottom = Space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChannelLogo(
-            logoUrl = channel.logoUrl,
-            name = channel.name,
+        Box(
             modifier = Modifier
-                .width(52.dp)
-                .height(36.dp),
-        )
+                .size(width = 58.dp, height = 40.dp)
+                .clip(RoundedCornerShape(Radius.sm))
+                .background(SurfaceRaised),
+            contentAlignment = Alignment.Center,
+        ) {
+            ChannelLogo(
+                logoUrl = channel.logoUrl,
+                name = channel.name,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Space.md))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 channel.number?.let { number ->
                     Text(
                         text = number.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
-                        modifier = Modifier.padding(end = 6.dp),
+                        style = Type.numeric.copy(color = Accent),
+                        modifier = Modifier.padding(end = Space.xs),
                     )
                 }
                 Text(
                     text = channel.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = Type.cardTitle,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -252,37 +336,23 @@ fun MobileChannelRow(
 
             Text(
                 text = currentProgrammeTitle ?: channel.groupTitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (currentProgrammeTitle != null) TextPrimary.copy(alpha = 0.82f) else TextMuted,
+                style = Type.caption,
+                color = if (currentProgrammeTitle != null) TextSecondary else TextMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
 
             if (currentProgrammeTitle != null && progress != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .height(2.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x33FFFFFF)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress.coerceIn(0f, 1f))
-                            .background(Accent),
-                    )
-                }
+                Spacer(modifier = Modifier.height(Space.xs))
+                ProgressTrack(progress = progress, height = 2)
             }
 
             currentProgrammeTime?.let { label ->
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted,
+                    style = Type.numeric,
                     maxLines = 1,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = Space.xxs),
                 )
             }
         }
@@ -299,12 +369,156 @@ fun MobileChannelRow(
 fun MobileBadge(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+        style = Type.eyebrow.copy(letterSpacing = 1.1.sp),
         color = OnPill,
         modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(Radius.xs))
             .background(Accent)
             .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * Search field with the app's glass surface. Uses Material's text field for its cursor, IME and
+ * accessibility behaviour, but none of its default colours: the shape, border and type are ours.
+ */
+@Composable
+fun MobileSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        // One line, never wrapped: in a header that shares its row with a title the field can be
+        // only a few characters wide, and a wrapping placeholder would grow the field to ten lines
+        // and squeeze the content below it off the screen.
+        placeholder = {
+            Text(
+                text = placeholder,
+                style = Type.body.copy(color = TextMuted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        singleLine = true,
+        textStyle = Type.body.copy(color = TextPrimary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        shape = RoundedCornerShape(Radius.md),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = SurfaceDark,
+            unfocusedContainerColor = SurfaceDark.copy(alpha = 0.7f),
+            focusedBorderColor = Accent.copy(alpha = 0.7f),
+            unfocusedBorderColor = PanelEdge,
+            cursorColor = Accent,
+        ),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** Pill-shaped filter chip that is readable without a focus state (there is no D-pad here). */
+@Composable
+fun MobileFilterChip(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(Radius.pill)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) Accent else SurfaceDark.copy(alpha = 0.8f))
+            .border(1.dp, if (selected) Accent else PanelEdge, shape)
+            .mobileFocusRing(shape)
+            .clickable(onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = Space.lg, vertical = Space.sm),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = Type.buttonSmall,
+            color = if (selected) OnPill else TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Small action used at the end of a section header ("Show all", "Update now"). */
+@Composable
+fun MobileTextAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(Radius.pill))
+            .background(Color.Transparent)
+            .mobileFocusRing(RoundedCornerShape(Radius.pill))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = Space.md, vertical = Space.sm),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = Type.buttonSmall,
+            color = if (enabled) Accent else TextMuted,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Rounded card used for every settings section and detail block: one surface, one hairline and
+ * the shared 16 dp rhythm, so the phone does not drift into a second visual language.
+ */
+@Composable
+fun MobileCard(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(Radius.lg)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Glass)
+            .background(Brush.verticalGradient(listOf(Color(0x0FFFFFFF), Color(0x00FFFFFF))))
+            .border(1.dp, GlassEdge, shape)
+            .padding(Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
+        content = content,
+    )
+}
+
+/** Full-width primary action for detail screens; [TvButton] already handles touch. */
+@Composable
+fun MobilePrimaryAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    TvButton(
+        label = label,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        variant = ButtonVariant.PRIMARY,
     )
 }

@@ -1,5 +1,6 @@
 package com.northstream.tv.data.model
 
+import java.security.MessageDigest
 import kotlinx.serialization.Serializable
 
 /** What kind of content a channel/stream represent. Only LIVE is used by the UI today. */
@@ -64,4 +65,24 @@ object PlaylistDefaults {
     /** Language-neutral label for provider items without a category; the UI shows it as-is. */
     const val UNCATEGORIZED_GROUP = "—"
     const val ASSET_SCHEME = "asset://"
+}
+
+/**
+ * A digest of the connection a profile was opened with: server address, username and password.
+ *
+ * Two profiles with the same id are the same profile to the viewer (favourites and watch history
+ * stay with it), but they are **not** the same connection after an edit of the address or the
+ * login details. Everything that keeps something fetched from a provider — the workspace's
+ * ViewModels since phase 10.1 and the TV guide cache since phase 10.11 — keys it by this digest, so
+ * an edited profile can never be served data that came from the old server.
+ *
+ * The profile's name is deliberately not part of it: renaming a profile does not change which
+ * server it talks to. The password never appears in the digest, only its SHA-256, so the value is
+ * safe to use as a key.
+ */
+fun PlaylistSource.connectionFingerprint(): String {
+    val connection = "${url.trim()}|${username.orEmpty().trim()}|${password.orEmpty()}"
+    return MessageDigest.getInstance("SHA-256")
+        .digest(connection.toByteArray(Charsets.UTF_8))
+        .joinToString("") { byte -> "%02x".format(byte) }
 }

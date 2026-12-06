@@ -18,7 +18,10 @@ import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.playback.PlaybackRequests
 import com.northstream.tv.ui.PlaybackSession
 import com.northstream.tv.ui.browse.BrowseScreen
-import com.northstream.tv.ui.player.PlayerScreen
+import com.northstream.tv.ui.library.ProfileViewModelHost
+import com.northstream.tv.ui.library.workspaceKey
+import com.northstream.tv.ui.library.ReleaseProfileViewModelStore
+import com.northstream.tv.ui.player.Media3PlayerScreen
 import com.northstream.tv.ui.savePlaybackProgress
 import com.northstream.tv.ui.sources.SourcesScreen
 import kotlinx.coroutines.launch
@@ -54,28 +57,32 @@ fun NorthStreamMobileApp(container: AppContainer) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val current = screen) {
-            MobileScreen.Sources -> SourcesScreen(
-                sources = sources,
-                connectionTester = connectionTester,
-                onOpenSource = { source ->
-                    screen = if (
-                        source.type == SourceType.XTREAM &&
-                        !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
-                    ) {
-                        MobileScreen.Library(source)
-                    } else {
-                        MobileScreen.Browse(source)
-                    }
-                },
-                onOpenDemo = { screen = MobileScreen.Browse(DemoPlaylist.source) },
-                onSaveSource = { source -> sources = container.sourceStore.save(source) },
-                onDeleteSource = { source ->
-                    container.favoritesStore.clear(source.id)
-                    continueWatchingStore.clear(source.id)
-                    scope.launch { container.catalogCache.clear(source) }
-                    sources = container.sourceStore.delete(source.id)
-                },
-            )
+            MobileScreen.Sources -> {
+                // Same as the TV shell: the list means no profile is open.
+                ReleaseProfileViewModelStore()
+                SourcesScreen(
+                    sources = sources,
+                    connectionTester = connectionTester,
+                    onOpenSource = { source ->
+                        screen = if (
+                            source.type == SourceType.XTREAM &&
+                            !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
+                        ) {
+                            MobileScreen.Library(source)
+                        } else {
+                            MobileScreen.Browse(source)
+                        }
+                    },
+                    onOpenDemo = { screen = MobileScreen.Browse(DemoPlaylist.source) },
+                    onSaveSource = { source -> sources = container.sourceStore.save(source) },
+                    onDeleteSource = { source ->
+                        container.favoritesStore.clear(source.id)
+                        continueWatchingStore.clear(source.id)
+                        scope.launch { container.catalogCache.clear(source) }
+                        sources = container.sourceStore.delete(source.id)
+                    },
+                )
+            }
 
             is MobileScreen.Browse -> BrowseScreen(
                 source = current.source,
@@ -99,31 +106,37 @@ fun NorthStreamMobileApp(container: AppContainer) {
                 },
             )
 
-            is MobileScreen.Library -> MobileLibraryScreen(
-                source = current.source,
-                repository = contentRepository,
-                favoritesStore = container.favoritesStore,
-                continueWatchingStore = continueWatchingStore,
-                connectionTester = connectionTester,
-                onBack = { screen = MobileScreen.Sources },
-                onPlay = { session -> playback = session },
-                onOpenDemo = { screen = MobileScreen.Browse(DemoPlaylist.source) },
-                onProfileSaved = { updated ->
-                    sources = container.sourceStore.save(updated)
-                    screen = MobileScreen.Library(updated)
-                },
-                onProfileDeleted = {
-                    container.sourceStore.delete(current.source.id)
-                    scope.launch { container.catalogCache.clear(current.source) }
-                    screen = MobileScreen.Sources
-                },
-                playbackClosedToken = playbackClosedToken,
-                catalogSettings = container.catalogSettings,
-            )
+            // The same per-profile lifetime as the TV shell: a phone pays for the retained
+            // catalogues just as much, and the stored copy makes the next visit local again.
+            // Same as the TV shell: the workspace belongs to the profile and its connection.
+            is MobileScreen.Library -> ProfileViewModelHost(current.source.workspaceKey()) {
+                MobileLibraryScreen(
+                    source = current.source,
+                    repository = contentRepository,
+                    favoritesStore = container.favoritesStore,
+                    continueWatchingStore = continueWatchingStore,
+                    connectionTester = connectionTester,
+                    onBack = { screen = MobileScreen.Sources },
+                    onPlay = { session -> playback = session },
+                    onOpenDemo = { screen = MobileScreen.Browse(DemoPlaylist.source) },
+                    onProfileSaved = { updated ->
+                        sources = container.sourceStore.save(updated)
+                        screen = MobileScreen.Library(updated)
+                    },
+                    onProfileDeleted = {
+                        // Same as the TV shell: the deleted profile must leave the rendered list too.
+                        sources = container.sourceStore.delete(current.source.id)
+                        scope.launch { container.catalogCache.clear(current.source) }
+                        screen = MobileScreen.Sources
+                    },
+                    playbackClosedToken = playbackClosedToken,
+                    catalogSettings = container.catalogSettings,
+                )
+            }
         }
 
         playback?.let { session ->
-            PlayerScreen(
+            Media3PlayerScreen(
                 request = session.request,
                 resumePositionMs = continueWatchingStore.positionFor(
                     session.sourceId,

@@ -1,11 +1,14 @@
 package com.northstream.tv.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,12 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,10 +42,18 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
+import com.northstream.tv.ui.theme.Motion
+import com.northstream.tv.ui.theme.PanelEdge
+import com.northstream.tv.ui.theme.Pill
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.SurfaceRaised
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /**
  * A focus target to re-select when the user comes back from the player or a detail pane.
@@ -60,21 +73,21 @@ fun MetaChip(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(Radius.xs)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (highlighted) Accent.copy(alpha = 0.16f) else SurfaceRaised)
-            .border(1.dp, if (highlighted) Accent.copy(alpha = 0.55f) else Color(0x22FFFFFF), shape)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .background(if (highlighted) Accent.copy(alpha = 0.14f) else Color(0x14FFFFFF))
+            .border(1.dp, if (highlighted) Accent.copy(alpha = 0.5f) else PanelEdge, shape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Text(
             text = text,
-            style = TextStyle(
-                fontSize = 12.sp,
+            style = Type.caption.copy(
+                fontSize = 11.sp,
                 fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (highlighted) Accent else TextPrimary,
             ),
+            color = if (highlighted) Accent else TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -92,7 +105,7 @@ fun MetaChipRow(
     if (items.isEmpty()) return
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, value ->
@@ -114,17 +127,12 @@ fun SectionLabel(
     ) {
         Text(
             text = text,
-            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+            style = Type.section,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        detail?.let {
-            Text(
-                text = it,
-                style = TextStyle(fontSize = 12.sp, color = TextMuted),
-            )
-        }
+        detail?.let { Text(text = it, style = Type.numeric) }
     }
 }
 
@@ -136,14 +144,15 @@ fun InfoLine(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        // Not upper-cased: detail panes and tests use the provider-facing label exactly as written.
         Text(
             text = label,
-            style = TextStyle(fontSize = 12.sp, color = TextMuted),
-            modifier = Modifier.width(112.dp),
+            style = Type.caption.copy(color = TextMuted),
+            modifier = Modifier.width(118.dp),
         )
         Text(
             text = value,
-            style = TextStyle(fontSize = 13.sp, color = TextPrimary),
+            style = Type.body.copy(color = TextPrimary),
             modifier = Modifier.weight(1f),
         )
     }
@@ -160,14 +169,14 @@ fun ProgressTrack(
         modifier = modifier
             .fillMaxWidth()
             .height(height.dp)
-            .clip(RoundedCornerShape(height.dp / 2))
-            .background(Color(0x55FFFFFF)),
+            .clip(RoundedCornerShape(height.dp))
+            .background(Color(0x33FFFFFF)),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .height(height.dp)
-                .background(Accent),
+                .background(Brush.horizontalGradient(listOf(Accent, Accent.copy(alpha = 0.65f)))),
         )
     }
 }
@@ -181,18 +190,20 @@ fun ProgressTrack(
 @Composable
 fun InfoPanel(
     modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = RoundedCornerShape(Radius.md)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(SurfaceDark)
-            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(12.dp))
-            .padding(16.dp),
+            .background(Brush.verticalGradient(listOf(Color(0x0FFFFFFF), Color.Transparent)))
+            .border(1.dp, PanelEdge, shape)
+            .padding(Space.lg),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
             content = content,
         )
     }
@@ -205,15 +216,17 @@ fun StatusBadge(
     modifier: Modifier = Modifier,
     color: Color = Accent,
 ) {
+    val shape = RoundedCornerShape(Radius.xs)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(color.copy(alpha = 0.18f))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .clip(shape)
+            .background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
     ) {
         Text(
             text = text,
-            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color),
+            style = Type.eyebrow.copy(fontSize = 9.sp, letterSpacing = 1.2.sp, color = color),
             maxLines = 1,
         )
     }
@@ -237,35 +250,43 @@ fun StarButton(
     testTag: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
+    val scale = focusScale(focused, Motion.BUTTON_FOCUS_SCALE)
     val favoriteDescription = stringResource(
         if (favorite) R.string.favorite_remove else R.string.favorite_add,
+    )
+    val background by animateColorAsState(
+        targetValue = when {
+            focused -> SurfaceRaised
+            favorite -> Accent.copy(alpha = 0.14f)
+            else -> Glass
+        },
+        animationSpec = tween(Motion.QUICK_MS),
+        label = "starBackground",
     )
     Box(
         modifier = modifier
             .size(44.dp)
-            .clip(shape)
-            .background(if (focused) SurfaceRaised else SurfaceDark)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(background)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Accent else Color(0x33FFFFFF),
-                shape = shape,
+                color = if (focused) Pill else if (favorite) Accent.copy(alpha = 0.6f) else GlassEdge,
+                shape = CircleShape,
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .semantics {
-                contentDescription = favoriteDescription
-            },
+            .semantics { contentDescription = favoriteDescription },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = if (favorite) "★" else "☆",
-            style = TextStyle(
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (favorite) Accent else TextMuted,
-            ),
+            style = Type.section.copy(fontSize = 18.sp),
+            color = if (favorite) Accent else TextMuted,
         )
     }
 }

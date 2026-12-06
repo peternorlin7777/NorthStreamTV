@@ -163,6 +163,51 @@ class SourcesScreenInteractionTest {
     }
 
     @Test
+    fun `an M3U address that is not a URL is refused with a concrete hint`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").performTouchInput { click() }
+        compose.onNodeWithTag("field_m3u_url").requestFocus()
+        compose.onNodeWithTag("field_m3u_url").performTextInput("hej")
+        compose.onNodeWithTag("btn_save").performTouchInput { click() }
+
+        compose.onNodeWithText("Ange en giltig adress", substring = true).assertExists()
+        compose.onNodeWithTag("field_m3u_url").assertExists()
+        compose.runOnIdle { assertTrue(saved.isEmpty()) }
+    }
+
+    @Test
+    fun `an M3U address with a non http scheme is refused`() {
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").performTouchInput { click() }
+        compose.onNodeWithTag("field_m3u_url").requestFocus()
+        compose.onNodeWithTag("field_m3u_url").performTextInput("ftp://example.com/list.m3u")
+        compose.onNodeWithTag("btn_save").performTouchInput { click() }
+
+        compose.onNodeWithText("Ange en giltig adress", substring = true).assertExists()
+        compose.runOnIdle { assertTrue(saved.isEmpty()) }
+    }
+
+    @Test
+    fun `an M3U https address with a port, path and query parameters is saved unchanged`() {
+        val address =
+            "https://panel.example:8080/get.php?username=qa&password=secret&type=m3u_plus&output=ts"
+        setStartScreen()
+
+        compose.onNodeWithTag("btn_add_m3u").performTouchInput { click() }
+        compose.onNodeWithTag("field_m3u_url").requestFocus()
+        compose.onNodeWithTag("field_m3u_url").performTextInput(address)
+        compose.onNodeWithTag("btn_save").performTouchInput { click() }
+
+        compose.runOnIdle {
+            assertEquals(1, saved.size)
+            assertEquals(address, saved.single().url)
+        }
+        compose.onNodeWithTag("btn_save").assertDoesNotExist()
+    }
+
+    @Test
     fun `cancel closes the Xtream form without saving`() {
         setStartScreen()
 

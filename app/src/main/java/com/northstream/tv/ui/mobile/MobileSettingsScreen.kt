@@ -1,6 +1,5 @@
 package com.northstream.tv.ui.mobile
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,10 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,33 +19,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.northstream.tv.R
 import com.northstream.tv.core.text
 import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
+import com.northstream.tv.ui.components.ButtonVariant
+import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.accountSummary
 import com.northstream.tv.ui.library.Loadable
 import com.northstream.tv.ui.theme.Accent
-import com.northstream.tv.ui.theme.SurfaceDark
-import com.northstream.tv.ui.theme.TextMuted
-import com.northstream.tv.ui.theme.TextPrimary
-
-private val SuccessColor = Color(0xFF9BE89B)
-private val WarningColor = Color(0xFFFFD54F)
-private val ErrorColor = Color(0xFFFF8A80)
+import com.northstream.tv.ui.theme.Danger
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.Success
+import com.northstream.tv.ui.theme.TextSecondary
+import com.northstream.tv.ui.theme.Type
+import com.northstream.tv.ui.theme.Warning
 
 /**
  * Phone settings: the same profile, account, catalog and cleanup actions as the TV pane, grouped
- * into Material 3 cards that scroll vertically and use normal touch buttons instead of the
- * 10-foot layout.
+ * into soft cards that scroll vertically and use normal touch buttons instead of the 10-foot
+ * layout.
+ *
+ * Each card has one heading in the section scale, information rows with the label muted and the
+ * value readable, and destructive actions kept visually quiet.
  */
 @Composable
 fun MobileSettingsScreen(
@@ -73,8 +70,8 @@ fun MobileSettingsScreen(
 
     LazyColumn(
         modifier = modifier.testTag("mobile_settings"),
-        contentPadding = PaddingValues(16.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = Space.lg, end = Space.lg, top = Space.sm, bottom = Space.xxl),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         item(key = "profile") {
             SettingsCard(title = stringResource(R.string.settings_profile)) {
@@ -94,32 +91,23 @@ fun MobileSettingsScreen(
                     },
                     highlight = source.password.isNullOrEmpty(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    TvButton(
+                        label = stringResource(R.string.settings_edit_profile),
                         onClick = onEditProfile,
+                        variant = ButtonVariant.SECONDARY,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("btn_edit_profile"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_edit_profile),
-                            maxLines = 1,
-                        )
-                    }
-                    OutlinedButton(
+                    )
+                    TvButton(
+                        label = stringResource(R.string.settings_delete_profile),
                         onClick = { confirmDelete = true },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
+                        variant = ButtonVariant.GHOST,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("btn_delete_profile"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_delete_profile),
-                            maxLines = 1,
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -129,30 +117,29 @@ fun MobileSettingsScreen(
                 when (account) {
                     Loadable.Loading -> Text(
                         text = stringResource(R.string.settings_loading_account),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
+                        style = Type.caption,
                     )
 
                     is Loadable.Failed -> {
                         Text(
                             text = account.message.text(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ErrorColor,
+                            style = Type.caption.copy(color = Danger),
                         )
-                        TextButton(
+                        TvButton(
+                            label = stringResource(R.string.retry),
                             onClick = onRetryAccount,
+                            variant = ButtonVariant.GHOST,
                             modifier = Modifier.testTag("btn_retry_account"),
-                        ) {
-                            Text(stringResource(R.string.retry))
-                        }
+                        )
                     }
 
                     is Loadable.Ready -> {
                         val info = account.value
                         Text(
                             text = accountSummary(info),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (info.isActive) SuccessColor else WarningColor,
+                            style = Type.body.copy(
+                                color = if (info.isActive) Success else Warning,
+                            ),
                         )
                         MobileInfoRow(
                             stringResource(R.string.settings_status),
@@ -188,15 +175,14 @@ fun MobileSettingsScreen(
             SettingsCard(title = stringResource(R.string.settings_catalogs)) {
                 Text(
                     text = stringResource(R.string.settings_catalogs_explanation),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    style = Type.caption,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     CatalogSettings.OPTIONS.forEach { hours ->
-                        FilterChip(
+                        MobileFilterChip(
                             selected = hours == refreshIntervalHours,
+                            label = intervalLabel(hours),
                             onClick = { onRefreshIntervalChange(hours) },
-                            label = { Text(intervalLabel(hours)) },
                             modifier = Modifier.testTag("btn_refresh_interval_$hours"),
                         )
                     }
@@ -221,12 +207,12 @@ fun MobileSettingsScreen(
                         favoritesCount,
                     ),
                 )
-                OutlinedButton(
+                TvButton(
+                    label = stringResource(R.string.settings_clear_favorites),
                     onClick = onClearFavorites,
+                    variant = ButtonVariant.GHOST,
                     modifier = Modifier.testTag("btn_clear_favorites"),
-                ) {
-                    Text(stringResource(R.string.settings_clear_favorites))
-                }
+                )
             }
         }
 
@@ -242,15 +228,14 @@ fun MobileSettingsScreen(
                 )
                 Text(
                     text = stringResource(R.string.settings_continue_explanation),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    style = Type.caption,
                 )
-                OutlinedButton(
+                TvButton(
+                    label = stringResource(R.string.settings_clear_continue),
                     onClick = onClearContinueWatching,
+                    variant = ButtonVariant.GHOST,
                     modifier = Modifier.testTag("btn_clear_continue"),
-                ) {
-                    Text(stringResource(R.string.settings_clear_continue))
-                }
+                )
             }
         }
 
@@ -258,15 +243,14 @@ fun MobileSettingsScreen(
             SettingsCard(title = stringResource(R.string.settings_test)) {
                 Text(
                     text = stringResource(R.string.settings_demo_explanation),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    style = Type.caption,
                 )
-                OutlinedButton(
+                TvButton(
+                    label = stringResource(R.string.settings_open_demo),
                     onClick = onOpenDemo,
+                    variant = ButtonVariant.GHOST,
                     modifier = Modifier.testTag("btn_open_demo"),
-                ) {
-                    Text(stringResource(R.string.settings_open_demo))
-                }
+                )
             }
         }
 
@@ -274,8 +258,7 @@ fun MobileSettingsScreen(
             SettingsCard(title = stringResource(R.string.settings_security)) {
                 Text(
                     text = stringResource(R.string.settings_security_explanation),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    style = Type.caption,
                 )
             }
         }
@@ -297,6 +280,7 @@ fun MobileSettingsScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            shape = RoundedCornerShape(Radius.lg),
             title = { Text(stringResource(R.string.settings_delete_title)) },
             text = { Text(stringResource(R.string.settings_delete_body, source.name)) },
             confirmButton = {
@@ -327,20 +311,8 @@ private fun SettingsCard(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(SurfaceDark.copy(alpha = 0.55f))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Accent,
-        )
+    MobileCard {
+        Text(text = title, style = Type.section, color = Accent)
         content()
     }
 }
@@ -357,14 +329,12 @@ private fun MobileInfoRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = TextMuted,
+            style = Type.caption,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (highlight) ErrorColor else TextPrimary,
+            style = Type.body.copy(color = if (highlight) Danger else TextSecondary),
             modifier = Modifier.weight(1.5f),
         )
     }
@@ -377,3 +347,4 @@ private fun intervalLabel(hours: Int): String = when (hours) {
     168 -> stringResource(R.string.interval_week)
     else -> stringResource(R.string.interval_hours, hours)
 }
+

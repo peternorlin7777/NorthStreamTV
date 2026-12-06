@@ -1,5 +1,6 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,13 +43,18 @@ import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.data.playback.PlaybackRequests
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MediaCard
+import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
+import com.northstream.tv.ui.theme.Divider
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /**
  * One grid slot: a saved group (a shortcut to that category) or a starred item. Groups come first
@@ -91,7 +97,7 @@ fun FavoritesPane(
     live: Loadable<CatalogData<Channel>>,
     movies: Loadable<CatalogData<Movie>>,
     series: Loadable<CatalogData<SeriesSummary>>,
-    favorites: Set<String>,
+    favorites: FavoriteKeys,
     onToggleFavorite: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
     onOpenSeries: (SeriesSummary) -> Unit,
@@ -149,17 +155,17 @@ fun FavoritesPane(
             channels = orderedChannels,
             movies = orderedMovies,
             series = orderedSeries,
-            favorites = favorites,
+            favorites = favorites.asSet(),
             groupCounts = groupCounts,
         )
     }
     val counts = remember(favorites, channels, movieItems, seriesItems) {
         categoryOrder.associateWith { category ->
-            countFor(category, channels, movieItems, seriesItems, favorites)
+            countFor(category, channels, movieItems, seriesItems, favorites.asSet())
         }
     }
     val stranded = remember(kind, favorites, entries) {
-        starredKeys(favorites, kind).size - entries.count { it is FavoritesEntry.Item }
+        starredKeys(favorites.asSet(), kind).size - entries.count { it is FavoritesEntry.Item }
     }
     // Only the chosen chip's catalog matters: Serier is not loaded until its chip is opened, and
     // that must not look like the whole view is still loading.
@@ -179,31 +185,26 @@ fun FavoritesPane(
     }
 
     Column(modifier = modifier.fillMaxSize().testTag("favorites_pane")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = stringResource(R.string.favorites_title),
-                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-            )
-            Text(
-                text = pluralStringResource(
-                    R.plurals.favorites_saved_count,
-                    favorites.size,
-                    favorites.size,
-                ),
-                style = TextStyle(fontSize = 12.sp, color = TextMuted),
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            SortButton(
-                sort = activeSort,
-                onSortChange = { chosen -> onSortChange(kind, chosen) },
-                title = stringResource(R.string.favorites_sort_title),
-                testTagPrefix = "favorites",
-            )
-        }
+        PageHeader(
+            title = stringResource(R.string.favorites_title),
+            subtitle = pluralStringResource(
+                R.plurals.favorites_saved_count,
+                favorites.size,
+                favorites.size,
+            ),
+            actions = {
+                SortButton(
+                    sort = activeSort,
+                    onSortChange = { chosen -> onSortChange(kind, chosen) },
+                    title = stringResource(R.string.favorites_sort_title),
+                    testTagPrefix = "favorites",
+                )
+            },
+        )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(Space.md))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             categoryOrder.forEach { category ->
                 val ready = when (category) {
                     FavoriteKind.CHANNEL -> live is Loadable.Ready
@@ -222,6 +223,7 @@ fun FavoritesPane(
                         kind = category
                         onKindSelected(category)
                     },
+                    variant = ButtonVariant.SECONDARY,
                     selected = kind == category,
                     modifier = Modifier.testTag("favorites_filter_${category.prefix}"),
                 )
@@ -229,23 +231,30 @@ fun FavoritesPane(
         }
 
         if (stranded > 0) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Space.sm))
             Text(
                 text = pluralStringResource(R.plurals.favorites_stranded, stranded, stranded),
-                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                style = Type.caption,
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Space.md))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Divider),
+        )
+        Spacer(modifier = Modifier.height(Space.md))
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
                 entries.isNotEmpty() -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    columns = GridCells.Adaptive(minSize = 172.dp),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(Space.xs),
+                    horizontalArrangement = Arrangement.spacedBy(Space.md),
+                    verticalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
                         val focusModifier =
@@ -260,7 +269,7 @@ fun FavoritesPane(
                                 badge = stringResource(R.string.favorites_group_badge),
                                 onClick = { onOpenGroup(entry.scope, entry.name) },
                                 onToggleFavorite = { onToggleFavorite(entry.key) },
-                                modifier = Modifier.width(220.dp).then(focusModifier),
+                                modifier = Modifier.width(240.dp).then(focusModifier),
                                 testTag = "favorites_group_${entry.scope.id}_${entry.name}",
                                 favoriteTestTag = "favorites_group_toggle_${entry.scope.id}_${entry.name}",
                             )
@@ -301,22 +310,25 @@ fun FavoritesPane(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.sm))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             TvButton(
                 label = stringResource(R.string.favorites_open_live),
                 onClick = { onOpenSection(LibrarySection.LIVE) },
+                variant = ButtonVariant.GHOST,
                 modifier = Modifier.testTag("favorites_open_live"),
             )
             TvButton(
                 label = stringResource(R.string.favorites_open_movies),
                 onClick = { onOpenSection(LibrarySection.MOVIES) },
+                variant = ButtonVariant.GHOST,
                 modifier = Modifier.testTag("favorites_open_movies"),
             )
             TvButton(
                 label = stringResource(R.string.favorites_open_series),
                 onClick = { onOpenSection(LibrarySection.SERIES) },
+                variant = ButtonVariant.GHOST,
                 modifier = Modifier.testTag("favorites_open_series"),
             )
         }

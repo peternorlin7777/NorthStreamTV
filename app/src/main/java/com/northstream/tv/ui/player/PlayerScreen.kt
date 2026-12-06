@@ -1,14 +1,14 @@
 package com.northstream.tv.ui.player
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,18 +16,22 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -41,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -50,6 +55,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -59,45 +65,59 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.data.playback.PlaybackRequest
+import com.northstream.tv.playback.PlaybackController
+import com.northstream.tv.playback.PlaybackFailure
+import com.northstream.tv.playback.PlaybackFailureReason
+import com.northstream.tv.playback.PlaybackNotice
+import com.northstream.tv.playback.PlaybackStatus
+import com.northstream.tv.ui.DeviceForm
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.TvButton
+import com.northstream.tv.ui.deviceForm
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.AccentSoft
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
-import kotlin.math.max
-import kotlin.math.min
+import com.northstream.tv.ui.theme.Type
 import kotlinx.coroutines.delay
 
 /**
- * Fullscreen Media3/ExoPlayer playback.
+ * Fullscreen playback overlay.
  *
- * The request carries ordered candidates (the provider's format first, then fallbacks). When a
- * format fails the player tries the next one and only shows the error panel after every
- * candidate failed, so a panel that serves `.ts` instead of `.m3u8` still plays.
+ * This composable is deliberately **presentation and input only**: it renders
+ * [PlaybackController.state], turns a [PlaybackFailure] into localised text, and forwards the
+ * viewer's actions. It never touches `ExoPlayer`, never builds a media item and never decides
+ * which format to try — that belongs to the engine behind [PlaybackController].
  *
  * Closing has one implementation: [closePlayer] saves the position, stops and releases the only
- * player instance, then returns to the previous screen. The X button, the system back gesture
- * and the error panel's "Tillbaka" all use it, so no audio can keep playing after leaving.
+ * engine instance, then returns to the previous screen. The X button, the system back gesture and
+ * the error panel's "Tillbaka" all use it, so no audio can keep playing after leaving.
+ *
+ * The video surface is supplied by the host ([Media3PlayerScreen]), because only the engine-host
+ * pair knows how to render video. That is what allows a different engine to be dropped in later
+ * without touching this file.
  */
 @Composable
 fun PlayerScreen(
     request: PlaybackRequest,
     onBack: () -> Unit,
+    controller: PlaybackController,
+    videoSurface: @Composable BoxScope.() -> Unit,
     modifier: Modifier = Modifier,
     resumePositionMs: Long = 0L,
     onProgress: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
     onZap: ((direction: Int) -> Unit)? = null,
-    playerFactory: (Context) -> Player = { context -> ExoPlayer.Builder(context).build() },
-    videoSurface: @Composable BoxScope.(Player) -> Unit = { player -> DefaultVideoSurface(player) },
     /**
      * Phone playback has no remote: a tap on the video is what brings the overlay back, so the
      * overlay hides itself and the whole screen can be video only. On TV the remote does that.
@@ -105,163 +125,102 @@ fun PlayerScreen(
     touchFirst: Boolean = false,
 ) {
     val context = LocalContext.current
-    // One player for the whole screen: switching channels replaces the media item instead of
-    // building a second ExoPlayer, so zapping never leaks a stream or an audio track.
-    val currentRequest by rememberUpdatedState(request)
-    val currentResumePosition by rememberUpdatedState(resumePositionMs)
-    val currentZap by rememberUpdatedState(onZap)
+    // A television is already immersive and landscape-locked by MainActivity. Only touch devices
+    // need the player to take over the screen, the system bars and the orientation.
+    val isTelevision = remember { context.deviceForm() == DeviceForm.TELEVISION }
+    PlayerFullscreen(enabled = !isTelevision)
 
-    var candidateIndex by remember { mutableIntStateOf(0) }
-    var retryToken by remember { mutableIntStateOf(0) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-    var buffering by remember { mutableStateOf(true) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val currentRequest by rememberUpdatedState(request)
+    val currentZap by rememberUpdatedState(onZap)
+    val progressSink by rememberUpdatedState(onProgress)
+
+    val state by controller.state.collectAsState()
+
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionToken by remember { mutableIntStateOf(0) }
-    var playing by remember { mutableStateOf(true) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    var released by remember { mutableStateOf(false) }
-    var resumeApplied by remember { mutableStateOf(false) }
+    // The track/picture panel is part of the overlay: while it is open the overlay must not fade
+    // away under the viewer's hands, and back must close the panel before it closes playback.
+    var settingsOpen by remember { mutableStateOf(false) }
+    // The rail previews a touch position before it seeks; the overlay must not fade away while
+    // the finger is down, so both pieces of state are owned here, next to the panel flag.
+    var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
+    var seeking by remember { mutableStateOf(false) }
+    val videoScale by controller.videoScale.collectAsState()
 
     val closeFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
+    val settingsFocus = remember { FocusRequester() }
+    val panelCloseFocus = remember { FocusRequester() }
+    val seekRailFocus = remember { FocusRequester() }
 
-    val progressSink by rememberUpdatedState(onProgress)
-    val factory by rememberUpdatedState(playerFactory)
-    val player = remember { factory(context) }
-
-    /** Stores the resume position; never sends URLs, only a content key handled by the caller. */
-    fun reportProgress() {
-        if (currentRequest.isLive || released) return
-        val duration = player.duration
-        val position = player.currentPosition
-        if (duration > 0 && position > 0) progressSink(position, duration)
+    val buffering = state.status == PlaybackStatus.BUFFERING
+    val playing = state.isPlaying
+    val failure = state.failure
+    // The on-screen channel buttons are blocked while the track panel is open, for the same reason
+    // as the remote keys. They stay where they are instead of disappearing, so the bar does not
+    // shift under the viewer when the panel opens.
+    val zapUnlessPanelOpen: ((Int) -> Unit)? = currentZap?.let { zap ->
+        { delta: Int -> if (!settingsOpen) zap(delta) }
     }
+    val statusMessage = state.notice?.let { notice -> noticeText(context, notice) }
+    val failureMessage = failure?.let { describeFailure(context, request, it) }
+    // Absolute seeking exists only for VOD with a known duration, and only while no panel is open:
+    // a live stream has no searchable timeline and a panel owns the remote while it is up.
+    val seekingAllowed = !request.isLive && durationMs > 0 && failure == null && !settingsOpen
 
     /** Single closing path for the X button, the back gesture and the error panel. */
     fun closePlayer() {
-        reportProgress()
-        if (!released) {
-            released = true
-            player.stop()
-            player.release()
-        }
+        controller.close(currentRequest.isLive, progressSink)
         onBack()
     }
 
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                val active = currentRequest
-                val next = candidateIndex + 1
-                if (next < active.sources.size) {
-                    candidateIndex = next
-                    statusMessage = context.getString(R.string.player_trying_next)
-                } else {
-                    buffering = false
-                    errorMessage = buildString {
-                        append(context.getString(R.string.player_error_title, active.title))
-                        append("\n")
-                        append(
-                            if (active.sources.size > 1) {
-                                context.getString(
-                                    R.string.player_error_all_formats,
-                                    active.sources.size,
-                                )
-                            } else {
-                                context.getString(R.string.player_error_stream)
-                            },
-                        )
-                        append("\n")
-                        append(friendlyReason(error, context))
-                    }
-                }
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                buffering = playbackState == Player.STATE_BUFFERING
-                when (playbackState) {
-                    Player.STATE_READY -> {
-                        statusMessage = null
-                        errorMessage = null
-                        durationMs = player.duration.coerceAtLeast(0)
-                        if (!resumeApplied) {
-                            resumeApplied = true
-                            val duration = player.duration
-                            val resume = currentResumePosition
-                            val target = if (duration > 0) {
-                                min(resume, duration - RESUME_GUARD_MS)
-                            } else {
-                                resume
-                            }
-                            if (!currentRequest.isLive && target > RESUME_MIN_MS) {
-                                player.seekTo(target)
-                                statusMessage = context.getString(
-                                    R.string.player_resume_from,
-                                    formatClock(target),
-                                )
-                            }
-                        }
-                    }
-
-                    Player.STATE_ENDED -> {
-                        // A finished VOD item must not be offered as "continue watching" again.
-                        reportProgress()
-                    }
-                }
-            }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = isPlaying
-            }
-        }
-
-        player.addListener(listener)
-
-        onDispose {
-            player.removeListener(listener)
-            if (!released) {
-                reportProgress()
-                released = true
-                player.release()
-            }
-        }
-    }
-
-    // A new request (a channel change) resets this screen's per-stream state before the stream is
-    // loaded, so a previous channel's error or candidate index can never leak into the new one.
+    // A new request (a channel change) resets this screen's per-stream state before the engine
+    // loads it, so a previous channel's position can never leak into the new one.
     LaunchedEffect(request) {
-        candidateIndex = 0
-        errorMessage = null
-        statusMessage = null
-        resumeApplied = false
-        buffering = true
         positionMs = 0L
         durationMs = 0L
+        settingsOpen = false
+        seekPreviewMs = null
+        seeking = false
         interactionToken++
+        controller.start(request, resumePositionMs)
     }
 
-    LaunchedEffect(request, candidateIndex, retryToken) {
-        val active = request
-        val candidate = active.sources.getOrNull(candidateIndex) ?: return@LaunchedEffect
-        errorMessage = null
-        val mediaItem = MediaItem.Builder()
-            .setUri(candidate.url)
-            .apply { candidate.mimeType?.let { setMimeType(it) } }
-            .build()
-        player.setMediaItem(mediaItem)
-        player.prepare()
-        player.play()
+    // Leaving the composition without pressing anything still keeps the position and releases
+    // the single engine instance.
+    DisposableEffect(controller) {
+        onDispose { controller.dispose(currentRequest.isLive, progressSink) }
+    }
+
+    // Backgrounding the app must never leave audio playing. Stopping pauses, and returning resumes
+    // only what the system paused - never a pause the viewer made themselves.
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> controller.onBackground()
+                Lifecycle.Event.ON_START -> controller.onForeground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Auto-hide the overlay after a few seconds. A remote key brings it back on TV; on a phone a
-    // tap on the video does the same through [toggleControls].
-    LaunchedEffect(interactionToken, touchFirst) {
+    // tap on the video does the same through [toggleControls]. An open panel keeps it in place.
+    LaunchedEffect(interactionToken, touchFirst, settingsOpen, seeking) {
         controlsVisible = true
+        if (settingsOpen || seeking) return@LaunchedEffect
         delay(CONTROLS_HIDE_MS)
         controlsVisible = false
+        // The overlay keeps the X on a television, so focus goes back there and the next remote key
+        // still reaches the player.
+        closeFocus.requestFocusWhenReady()
     }
 
     // A tap anywhere on the video hides the overlay, and the next tap shows it again.
@@ -273,58 +232,100 @@ fun PlayerScreen(
 
     LaunchedEffect(request.title) {
         delay(1_500)
-        statusMessage = null
+        controller.clearNotice()
     }
 
-    // The X button is always reachable with the remote as soon as playback starts.
-    LaunchedEffect(Unit) {
-        closeFocus.requestFocusWhenReady()
+    // The X button is always reachable with the remote as soon as playback starts. The request is
+    // repeated when the window regains focus, because the player must never be left without a
+    // focused node: a player with no focused node swallows every remote key and its overlay can
+    // then never come back.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) {
+        if (windowFocused) closeFocus.requestFocusWhenReady()
     }
 
-    LaunchedEffect(player, controlsVisible) {
+    // The bar is only composed once it is visible, so the focus request has to wait for the same
+    // frame that composes the controls. Requesting it from the key press itself (a focus property)
+    // targets a requester that is not in the tree yet and drops the focus out of Compose.
+    LaunchedEffect(controlsVisible) {
+        if (controlsVisible) playFocus.requestFocusWhenReady()
+    }
+
+    LaunchedEffect(controller, controlsVisible) {
         while (controlsVisible) {
-            positionMs = player.currentPosition
-            durationMs = player.duration.coerceAtLeast(0)
+            positionMs = controller.positionMs
+            durationMs = controller.durationMs.coerceAtLeast(0L)
             delay(1_000)
         }
     }
 
     // Keep a position even when the app is closed without pressing anything.
-    LaunchedEffect(player) {
+    LaunchedEffect(controller) {
         while (true) {
             delay(PROGRESS_SAVE_INTERVAL_MS)
-            if (player.isPlaying) reportProgress()
+            if (controller.state.value.isPlaying) {
+                controller.saveProgress(currentRequest.isLive, progressSink)
+            }
         }
     }
 
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
+    // A finished VOD item must not be offered as "continue watching" again.
+    LaunchedEffect(state.status) {
+        if (state.status == PlaybackStatus.ENDED) {
+            controller.saveProgress(currentRequest.isLive, progressSink)
+        }
+    }
+
+    LaunchedEffect(failure) {
+        if (failure != null) {
             controlsVisible = true
             retryFocus.requestFocusWhenReady()
         }
     }
 
+    // The panel takes the focus on TV, and hands it back to its button when it closes. The first
+    // composition must not steal the focus from the close button, so it only reacts to a change.
+    var previousSettingsOpen by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(settingsOpen) {
+        // The panel focuses its own close button when it opens; here the focus only has to come
+        // back to the tracks button when the panel closes.
+        if (!settingsOpen && previousSettingsOpen == true) settingsFocus.requestFocusWhenReady()
+        previousSettingsOpen = settingsOpen
+    }
+
     KeepScreenOn()
-    BackHandler(onBack = { closePlayer() })
+    BackHandler {
+        if (settingsOpen) {
+            settingsOpen = false
+            interactionToken++
+        } else {
+            closePlayer()
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag("player_surface")
-            .pointerInput(touchFirst) {
+            .pointerInput(touchFirst, settingsOpen) {
                 if (!touchFirst) return@pointerInput
                 detectTapGestures {
-                    if (errorMessage == null) toggleControls()
+                    // While the panel is open a tap on the video must not hide it.
+                    if (failure == null && !settingsOpen) toggleControls()
                 }
             }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 interactionToken++
-                // Remote channel keys change the live channel on the same player instance.
+                // Remote channel keys change the live channel on the same player instance, but not
+                // while the track panel is open: the audio and subtitle tracks on screen belong to
+                // the channel being watched, and a zap would swap them under the viewer's hands.
+                // Back closes the panel, and the keys work again.
                 val zap = currentZap
                 when {
                     zap == null -> false
+                    settingsOpen -> false
                     event.key == Key.ChannelUp || event.key == Key.PageUp -> {
                         zap(-1)
                         true
@@ -337,21 +338,30 @@ fun PlayerScreen(
                 }
             },
     ) {
-        videoSurface(player)
+        videoSurface()
 
         // Title block follows the same visibility rules as the rest of the overlay.
         OverlayAlpha(visible = controlsVisible) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
                     .padding(start = 24.dp, top = 18.dp, end = 120.dp)
-                    .background(Color(0xB3000000), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                    .background(Glass, RoundedCornerShape(Radius.md))
+                    .border(1.dp, GlassEdge, RoundedCornerShape(Radius.md))
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
+                if (request.isLive) {
+                    Text(
+                        text = stringResource(R.string.player_live).uppercase(),
+                        style = Type.eyebrow,
+                        maxLines = 1,
+                    )
+                }
                 Text(
                     text = request.title,
-                    style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                    style = Type.headline,
                 )
                 Text(
                     text = if (request.seasonNumber != null && request.episodeNumber != null) {
@@ -364,7 +374,7 @@ fun PlayerScreen(
                     } else {
                         request.subtitle
                     },
-                    style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                    style = Type.caption,
                 )
             }
         }
@@ -374,60 +384,135 @@ fun PlayerScreen(
         OverlayAlpha(visible = controlsVisible || !touchFirst) {
             CloseButton(
                 onClick = { closePlayer() },
+                focusRequester = closeFocus,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
                     .padding(top = 16.dp, end = 20.dp)
-                    .focusRequester(closeFocus)
-                    .then(if (errorMessage == null) Modifier.focusProperties { down = playFocus } else Modifier)
+                    // Down from the X goes straight into the control bar. A geometric search from
+                    // the corner landed on the video's interop view instead, which took the focus
+                    // away from Compose and left the player without any focused node.
+                    // One focus area at a time: while the control bar is up the X leaves the focus
+                    // tree, so Right/Left walk the bar instead of jumping to the corner button.
+                    // When the bar is gone the X holds the focus, so a remote key still reaches the
+                    // player and can bring the bar back.
+                    .focusProperties { canFocus = !controlsVisible || failure != null }
                     .testTag("btn_close_player"),
             )
         }
 
-        if (buffering && errorMessage == null) {
-            Text(
-                text = stringResource(R.string.player_buffering),
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+        if (buffering && failure == null) {
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(20.dp),
-            )
+                    // The control bar owns the bottom of the screen while it is visible; the pill
+                    // sits above it so it never covers the time or the play head.
+                    .padding(
+                        end = Space.xl,
+                        bottom = if (controlsVisible) CONTROL_BAR_CLEARANCE else Space.xl,
+                    )
+                    .clip(RoundedCornerShape(Radius.pill))
+                    .background(Glass)
+                    .border(1.dp, GlassEdge, RoundedCornerShape(Radius.pill))
+                    .padding(horizontal = Space.lg, vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Accent),
+                )
+                Text(
+                    text = stringResource(R.string.player_buffering),
+                    style = Type.caption.copy(color = TextPrimary),
+                )
+            }
         }
 
         statusMessage?.let { message ->
             Text(
                 text = message,
-                style = TextStyle(fontSize = 13.sp, color = Accent),
+                style = Type.caption.copy(color = AccentSoft),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 24.dp, bottom = 96.dp)
-                    .background(Color(0xCC000000), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(start = Space.xl, bottom = 96.dp)
+                    .clip(RoundedCornerShape(Radius.pill))
+                    .background(Glass)
+                    .border(1.dp, GlassEdge, RoundedCornerShape(Radius.pill))
+                    .padding(horizontal = Space.lg, vertical = Space.sm),
             )
         }
 
-        if (errorMessage == null) {
+        // Audio, subtitles and picture format. It sits above the control bar rather than replacing
+        // it, so play/pause and the channel keys stay one press away.
+        if (settingsOpen && failure == null) {
+            PlayerTrackPanel(
+                audioTracks = state.audioTracks,
+                textTracks = state.textTracks,
+                videoScale = videoScale,
+                onSelectAudio = {
+                    controller.selectAudioTrack(it)
+                    interactionToken++
+                },
+                onSelectText = {
+                    controller.selectTextTrack(it)
+                    interactionToken++
+                },
+                onSelectScale = {
+                    controller.setVideoScale(it)
+                    interactionToken++
+                },
+                onClose = {
+                    settingsOpen = false
+                    interactionToken++
+                },
+                closeFocus = panelCloseFocus,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(end = 24.dp),
+            )
+        }
+
+        if (failure == null) {
             OverlayAlpha(visible = controlsVisible) {
                 PlayerControls(
                     playing = playing,
                     positionMs = positionMs,
                     durationMs = durationMs,
-                    onZap = currentZap,
+                    onZap = zapUnlessPanelOpen,
+                    onOpenSettings = {
+                        settingsOpen = true
+                        interactionToken++
+                    },
                     onTogglePlay = {
-                        if (player.isPlaying) player.pause() else player.play()
+                        controller.togglePlay()
                         interactionToken++
                     },
                     onSeekBack = {
-                        player.seekTo(max(0L, player.currentPosition - SKIP_MS))
+                        controller.seekBy(-SKIP_MS)
                         interactionToken++
                     },
                     onSeekForward = {
-                        val duration = player.duration
-                        val target = player.currentPosition + SKIP_MS
-                        player.seekTo(if (duration > 0) min(target, duration) else target)
+                        controller.seekBy(SKIP_MS)
                         interactionToken++
                     },
+                    onSeekTo = { target ->
+                        controller.seekTo(target)
+                        interactionToken++
+                    },
+                    seekPreviewMs = seekPreviewMs,
+                    seekingAllowed = seekingAllowed,
+                    seekRailFocus = seekRailFocus,
+                    onSeekPreview = { seekPreviewMs = it },
+                    onSeekingChange = { seeking = it },
+                    // The bar is composed while the rail is focusable, so the play button is
+                    // already in the tree and can take the focus synchronously.
+                    onExitSeekRail = { playFocus.requestFocus() },
                     playFocus = playFocus,
-                    closeFocus = closeFocus,
+                    settingsFocus = settingsFocus,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -436,7 +521,7 @@ fun PlayerScreen(
             }
         }
 
-        errorMessage?.let { message ->
+        failureMessage?.let { message ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -445,21 +530,27 @@ fun PlayerScreen(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.padding(40.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.lg),
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .clip(RoundedCornerShape(Radius.lg))
+                        .background(Glass)
+                        .border(1.dp, GlassEdge, RoundedCornerShape(Radius.lg))
+                        .padding(Space.xxl),
                 ) {
                     Text(
                         text = stringResource(R.string.player_failed),
-                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                        style = Type.headline,
+                        textAlign = TextAlign.Center,
                     )
                     Text(
                         text = message,
-                        style = TextStyle(fontSize = 14.sp, color = Color(0xFFFF8A80)),
+                        style = Type.body.copy(color = Color(0xFFFF8A80)),
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         text = stringResource(R.string.player_tip),
-                        style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                        style = Type.caption,
                         textAlign = TextAlign.Center,
                     )
                     Column(
@@ -468,12 +559,8 @@ fun PlayerScreen(
                     ) {
                         TvButton(
                             label = stringResource(R.string.retry),
-                            onClick = {
-                                errorMessage = null
-                                candidateIndex = 0
-                                retryToken++
-                                buffering = true
-                            },
+                            onClick = { controller.retry() },
+                            variant = ButtonVariant.PRIMARY,
                             modifier = Modifier
                                 .focusRequester(retryFocus)
                                 .testTag("btn_retry_playback"),
@@ -481,6 +568,7 @@ fun PlayerScreen(
                         TvButton(
                             label = stringResource(R.string.back),
                             onClick = { closePlayer() },
+                            variant = ButtonVariant.GHOST,
                             modifier = Modifier.testTag("btn_playback_back"),
                         )
                     }
@@ -498,7 +586,10 @@ private fun OverlayAlpha(visible: Boolean, content: @Composable BoxScope.() -> U
     )
     // A fully transparent overlay must not stay in the tree: its buttons would still be touch
     // targets on a hidden phone overlay.
-    if (alpha > 0.01f) {
+    // Compose the content as soon as it is visible, not when the fade has started: the close
+    // button points Down at the control bar, and a focus property that names a requester of a bar
+    // that is not in the tree yet makes the focus search throw.
+    if (visible || alpha > 0.01f) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -514,80 +605,165 @@ private fun PlayerControls(
     positionMs: Long,
     durationMs: Long,
     onZap: ((Int) -> Unit)?,
+    onOpenSettings: () -> Unit,
     onTogglePlay: () -> Unit,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+    seekPreviewMs: Long?,
+    seekingAllowed: Boolean,
+    seekRailFocus: FocusRequester,
+    onSeekPreview: (Long?) -> Unit,
+    onSeekingChange: (Boolean) -> Unit,
+    onExitSeekRail: () -> Unit,
     playFocus: FocusRequester,
-    closeFocus: FocusRequester,
+    settingsFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    // The bar's focus neighbours are declared instead of left to the geometric search: on a
+    // television the search between the buttons stopped working as soon as the rail was added
+    // below them, so `RIGHT` from play/pause never reached the ±10 s buttons or the tracks
+    // button. The chain below is the reading order of the bar and nothing else changes.
+    val seekBackFocus = remember { FocusRequester() }
+    val seekForwardFocus = remember { FocusRequester() }
+    val channelPrevFocus = remember { FocusRequester() }
+    val channelNextFocus = remember { FocusRequester() }
+
     Column(
         modifier = modifier
-            .background(Color(0xCC000000), RoundedCornerShape(12.dp))
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clip(RoundedCornerShape(Radius.lg))
+            .background(Glass)
+            .border(1.dp, GlassEdge, RoundedCornerShape(Radius.lg))
+            .padding(horizontal = Space.lg, vertical = Space.md),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TvButton(
                 label = stringResource(if (playing) R.string.player_pause else R.string.player_play),
                 onClick = onTogglePlay,
+                variant = ButtonVariant.PRIMARY,
                 modifier = Modifier
                     .focusRequester(playFocus)
-                    .focusProperties { up = closeFocus }
+                    // Down from play/pause lands on the seek rail; without a rail there is nothing
+                    // below to focus and the geometric search is left alone.
+                    .focusProperties {
+                        right = seekBackFocus
+                        if (seekingAllowed) down = seekRailFocus
+                    }
                     .testTag("btn_play_pause"),
             )
             TvButton(
                 label = stringResource(R.string.player_seek_back),
                 onClick = onSeekBack,
-                modifier = Modifier.testTag("btn_seek_back"),
+                modifier = Modifier
+                    .focusRequester(seekBackFocus)
+                    .focusProperties {
+                        left = playFocus
+                        right = seekForwardFocus
+                        if (seekingAllowed) down = seekRailFocus
+                    }
+                    .testTag("btn_seek_back"),
             )
             TvButton(
                 label = stringResource(R.string.player_seek_forward),
                 onClick = onSeekForward,
-                modifier = Modifier.testTag("btn_seek_forward"),
+                modifier = Modifier
+                    .focusRequester(seekForwardFocus)
+                    .focusProperties {
+                        left = seekBackFocus
+                        right = if (onZap != null) channelPrevFocus else settingsFocus
+                        if (seekingAllowed) down = seekRailFocus
+                    }
+                    .testTag("btn_seek_forward"),
             )
             if (onZap != null) {
                 TvButton(
                     label = stringResource(R.string.player_channel_prev),
                     onClick = { onZap(-1) },
-                    modifier = Modifier.testTag("btn_channel_prev"),
+                    modifier = Modifier
+                        .focusRequester(channelPrevFocus)
+                        .focusProperties {
+                            left = seekForwardFocus
+                            right = channelNextFocus
+                            if (seekingAllowed) down = seekRailFocus
+                        }
+                        .testTag("btn_channel_prev"),
                 )
                 TvButton(
                     label = stringResource(R.string.player_channel_next),
                     onClick = { onZap(1) },
-                    modifier = Modifier.testTag("btn_channel_next"),
+                    modifier = Modifier
+                        .focusRequester(channelNextFocus)
+                        .focusProperties {
+                            left = channelPrevFocus
+                            right = settingsFocus
+                            if (seekingAllowed) down = seekRailFocus
+                        }
+                        .testTag("btn_channel_next"),
                 )
             }
+            TvButton(
+                label = stringResource(R.string.player_settings),
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .focusRequester(settingsFocus)
+                    .focusProperties {
+                        left = if (onZap != null) channelNextFocus else seekForwardFocus
+                        // The tracks button sits above the rail's right end: down must land on the
+                        // rail, not disappear into the time readout.
+                        if (seekingAllowed) down = seekRailFocus
+                    }
+                    .testTag("btn_player_tracks"),
+            )
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = stringResource(
                     R.string.player_time,
-                    formatClock(positionMs),
+                    formatClock(seekPreviewMs ?: positionMs),
                     if (durationMs > 0) {
                         formatClock(durationMs)
                     } else {
                         stringResource(R.string.player_live)
                     },
                 ),
-                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                style = Type.numeric,
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color(0x55FFFFFF)),
-        ) {
-            if (durationMs > 0) {
-                val fraction = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(fraction)
-                        .background(Accent),
-                )
+        // VOD gets the rail: focusable with the remote, draggable on a phone, and the only place a
+        // seek can start. Live and unknown durations keep the plain line, because there is nothing
+        // to search there - a live stream must never look seekable.
+        if (seekingAllowed) {
+            PlayerSeekRail(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                enabled = true,
+                onSeekTo = onSeekTo,
+                onPreview = onSeekPreview,
+                onSeekingChange = onSeekingChange,
+                onExit = onExitSeekRail,
+                focusRequester = seekRailFocus,
+                modifier = Modifier.focusProperties { up = playFocus },
+            )
+        } else {
+            // A rounded track with a bright play head: the position should be readable in one glance
+            // from a sofa, and a 4 dp line alone was not.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(Radius.pill))
+                    .background(Color(0x2EFFFFFF)),
+            ) {
+                if (durationMs > 0) {
+                    val fraction = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(fraction)
+                            .background(Accent),
+                    )
+                }
             }
         }
     }
@@ -597,42 +773,96 @@ private fun PlayerControls(
 @Composable
 private fun CloseButton(
     onClick: () -> Unit,
+    focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val shape = CircleShape
     val closeDescription = stringResource(R.string.player_close_description)
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "closeScale")
+    val border by animateColorAsState(
+        targetValue = if (focused) Color.White else Color(0x66FFFFFF),
+        label = "closeBorder",
+    )
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .size(52.dp)
             .clip(shape)
-            .background(Color(0xCC000000))
-            .border(2.dp, Color(0x66FFFFFF), shape)
+            .background(Glass)
+            .border(if (focused) 2.5.dp else 1.5.dp, border, shape)
+            .onFocusChanged { focused = it.isFocused }
+            .focusRequester(focusRequester)
+            // Activate on OK/Enter here as well: in touch mode `clickable` does not take the key,
+            // so the remote would focus the X without being able to press it.
+            .onPreviewKeyEvent { event ->
+                val activate = event.key == Key.DirectionCenter ||
+                    event.key == Key.Enter ||
+                    event.key == Key.NumPadEnter
+                if (activate && event.type == KeyEventType.KeyUp) {
+                    onClick()
+                    true
+                } else {
+                    false
+                }
+            }
             .clickable(onClick = onClick)
+            // After `clickable`, so the click node itself is the focus target: the requester can
+            // reach it and OK reaches `onClick` instead of stopping at a bare focus node.
+            .focusable()
             .semantics { contentDescription = closeDescription },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = "✕",
-            style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White),
+            style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
         )
     }
 }
 
-@Composable
-private fun BoxScope.DefaultVideoSurface(player: Player) {
-    AndroidView(
-        factory = { viewContext ->
-            PlayerView(viewContext).apply {
-                useController = false
-                // The video view must not swallow taps: on a phone the tap on the video is what
-                // toggles the overlay.
-                isClickable = false
-                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-            }
+/** Transient notice in the overlay; text is resolved here, never inside the engine. */
+private fun noticeText(context: Context, notice: PlaybackNotice): String = when (notice.kind) {
+    PlaybackNotice.Kind.RECONNECTING ->
+        context.getString(R.string.player_reconnecting, notice.attempt, notice.maxAttempts)
+
+    PlaybackNotice.Kind.TRYING_NEXT_FORMAT -> context.getString(R.string.player_trying_next)
+    PlaybackNotice.Kind.RESUMED_FROM ->
+        context.getString(R.string.player_resume_from, formatClock(notice.positionMs))
+
+    PlaybackNotice.Kind.NETWORK_OFFLINE -> context.getString(R.string.player_network_offline)
+    PlaybackNotice.Kind.NETWORK_WAITING -> context.getString(R.string.player_network_waiting)
+}
+
+/** The same message the inline player used to build, now from an engine-independent failure. */
+private fun describeFailure(
+    context: Context,
+    request: PlaybackRequest,
+    failure: PlaybackFailure,
+): String = buildString {
+    append(context.getString(R.string.player_error_title, request.title))
+    append("\n")
+    append(
+        if (failure.candidateCount > 1) {
+            context.getString(R.string.player_error_all_formats, failure.candidateCount)
+        } else {
+            context.getString(R.string.player_error_stream)
         },
-        update = { view -> view.player = player },
-        modifier = Modifier.fillMaxSize(),
     )
+    append("\n")
+    append(reasonText(context, failure))
+}
+
+private fun reasonText(context: Context, failure: PlaybackFailure): String = when (failure.reason) {
+    PlaybackFailureReason.HTTP -> context.getString(R.string.player_reason_http)
+    PlaybackFailureReason.NETWORK -> context.getString(R.string.player_reason_network)
+    PlaybackFailureReason.TIMEOUT -> context.getString(R.string.player_reason_timeout)
+    PlaybackFailureReason.NOT_FOUND -> context.getString(R.string.player_reason_not_found)
+    PlaybackFailureReason.PARSE -> context.getString(R.string.player_reason_parse)
+    PlaybackFailureReason.DECODER -> context.getString(R.string.player_reason_decoder)
+    PlaybackFailureReason.OTHER -> context.getString(R.string.player_reason_code, failure.codeName)
 }
 
 internal fun formatClock(millis: Long): String {
@@ -647,30 +877,6 @@ internal fun formatClock(millis: Long): String {
     }
 }
 
-private fun friendlyReason(error: PlaybackException, context: Context): String = when (error.errorCode) {
-    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
-    PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
-    -> context.getString(R.string.player_reason_http)
-
-    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-    -> context.getString(R.string.player_reason_network)
-
-    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> context.getString(R.string.player_reason_not_found)
-
-    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
-    PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
-    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
-    -> context.getString(R.string.player_reason_parse)
-
-    PlaybackException.ERROR_CODE_DECODING_FAILED,
-    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-    -> context.getString(R.string.player_reason_decoder)
-
-    else -> context.getString(R.string.player_reason_code, error.errorCodeName)
-}
-
 @Composable
 private fun KeepScreenOn() {
     val activity = LocalContext.current.findActivity()
@@ -682,14 +888,12 @@ private fun KeepScreenOn() {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 private const val CONTROLS_HIDE_MS = 6_000L
-private const val RESUME_MIN_MS = 5_000L
-private const val RESUME_GUARD_MS = 10_000L
+
+/**
+ * Bottom offset for the buffering pill while the control bar is on screen: the bar's own height
+ * plus its outer padding, so the two never overlap.
+ */
+private val CONTROL_BAR_CLEARANCE = 124.dp
 private const val SKIP_MS = 10_000L
 private const val PROGRESS_SAVE_INTERVAL_MS = 10_000L

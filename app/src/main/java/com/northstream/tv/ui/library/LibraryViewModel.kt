@@ -34,11 +34,15 @@ import kotlinx.coroutines.launch
  * download of all three at once.
  *
  * The TV guide is loaded lazily (only when the guide is opened) because it needs the channel list
- * and the provider's bulk XMLTV answer; the repository caches it for ten minutes.
+ * and the provider's bulk XMLTV answer. A loaded guide is reused while it is still useful and
+ * fetched again once its window has run out or it has been on screen for too long, so a television
+ * that stays on keeps showing the right programmes.
  */
 class LibraryViewModel(
     private val source: PlaylistSource,
     private val repository: ContentRepository,
+    /** Wall clock, injectable so guide refresh rules can be tested without waiting. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     /** Null for repositories that do not store their catalogs (tests, demo content). */
@@ -65,6 +69,13 @@ class LibraryViewModel(
 
     private val _guide = MutableStateFlow<Loadable<GuideResult>?>(null)
     val guide: StateFlow<Loadable<GuideResult>?> = _guide.asStateFlow()
+
+    /** The window the shown guide covers, and when it was fetched; both from the last good answer. */
+    private var guideWindow: GuideWindow? = null
+    private var guideLoadedAtMillis = 0L
+
+    /** One bulk guide request at a time, however many callers ask for it. */
+    private var guideLoading = false
 
     private val _guideChannel = MutableStateFlow<Channel?>(null)
     val guideChannel: StateFlow<Channel?> = _guideChannel.asStateFlow()
@@ -158,34 +169,65 @@ class LibraryViewModel(
     fun retryAccount() = loadAccount()
 
     /**
-     * Loads the bulk guide. Safe to call whenever the guide becomes visible: an already loaded
-     * result is kept unless [force] is set (the "Uppdatera" button).
+     * Loads the bulk guide. Safe to call whenever a guide section becomes visible.
+     *
+     * A loaded guide is kept while it is still useful — its window still covers "now" (less than
+     * [GUIDE_REFRESH_MARGIN_MS] of it left) and it is younger than [GUIDE_MAX_AGE_MS] — and fetched
+     * again when it is not. The current rows stay on screen while the new answer is on its way, so
+     * a refresh never blanks the grid. [force] is the viewer's own "Uppdatera".
      */
     fun loadGuide(force: Boolean = false) {
         val channels = (_live.value as? Loadable.Ready)?.value?.items.orEmpty()
         if (channels.isEmpty()) return
-        val current = _guide.value
-        if (!force && (current is Loadable.Loading || current is Loadable.Ready)) return
+        // One request at a time: a second caller joins the load that is already running instead of
+        // starting another, which is also what a double press on "Uppdatera" would do.
+        if (guideLoading) return
 
-        _guide.value = Loadable.Loading
+        val current = _guide.value
+        if (!force && current is Loadable.Loading) return
+        val now = clock()
+        val window = guideWindow
+        val windowExpired = window == null || now >= window.endMillis - GUIDE_REFRESH_MARGIN_MS
+        if (!force && current is Loadable.Ready && !guideNeedsRefresh(window, guideLoadedAtMillis, now)) {
+            return
+        }
+
+        // An expired guide is asked for with force: the provider's answer is cached per profile for
+        // ten minutes whatever window was asked for, so without it the old window could come back.
+        // A first load has nothing cached and is asked for normally.
+        val askedWithForce = force || (windowExpired && window != null)
+        val fetchWindow = GuideWindow.around(now)
+        guideLoading = true
+        // A usable guide stays visible while the new one is downloaded.
+        if (current !is Loadable.Ready) _guide.value = Loadable.Loading
         viewModelScope.launch {
-            _guide.value = try {
-                val window = GuideWindow.around(System.currentTimeMillis())
-                Loadable.Ready(
-                    repository.guide(
-                        source = source,
-                        channels = channels,
-                        windowStartMillis = window.startMillis,
-                        windowEndMillis = window.endMillis,
-                        force = force,
-                    ),
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (outOfMemory: OutOfMemoryError) {
-                Loadable.Failed(UserMessage(R.string.error_out_of_memory))
-            } catch (error: Exception) {
-                Loadable.Failed(userMessage(error))
+            try {
+                _guide.value = try {
+                    Loadable.Ready(
+                        repository.guide(
+                            source = source,
+                            channels = channels,
+                            windowStartMillis = fetchWindow.startMillis,
+                            windowEndMillis = fetchWindow.endMillis,
+                            force = askedWithForce,
+                        ),
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (outOfMemory: OutOfMemoryError) {
+                    Loadable.Failed(UserMessage(R.string.error_out_of_memory))
+                } catch (error: Exception) {
+                    Loadable.Failed(userMessage(error))
+                }
+                // Only a real answer is remembered as fresh: a failed load must be tried again the
+                // next time the viewer opens a guide section.
+                val shown = _guide.value
+                if (shown is Loadable.Ready && shown.value !is GuideResult.Failed) {
+                    guideWindow = fetchWindow
+                    guideLoadedAtMillis = now
+                }
+            } finally {
+                guideLoading = false
             }
         }
     }
@@ -221,7 +263,7 @@ class LibraryViewModel(
     private fun loadEpg(channel: Channel) {
         _epg.value = Loadable.Loading
         viewModelScope.launch {
-            _epg.value = try {
+            val loaded = try {
                 Loadable.Ready(EpgData(channel, repository.epg(source, channel)))
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -230,6 +272,9 @@ class LibraryViewModel(
             } catch (error: Exception) {
                 Loadable.Failed(userMessage(error))
             }
+            // A slow answer for a channel the viewer has already left must not replace the one
+            // they moved to; only the channel that is still selected may update the list.
+            if (_guideChannel.value?.id == channel.id) _epg.value = loaded
         }
     }
 
@@ -284,6 +329,30 @@ class LibraryViewModel(
 
     private fun userMessage(error: Exception): UserMessage =
         error.userMessageOrNull() ?: UserMessage(R.string.error_unexpected)
+}
+
+/** Reload before the last half hour of the loaded window runs out. */
+internal const val GUIDE_REFRESH_MARGIN_MS = 30L * 60L * 1000L
+
+/** A long session refreshes its guide even while the loaded window still covers "now". */
+internal const val GUIDE_MAX_AGE_MS = 6L * 60L * 60L * 1000L
+
+/**
+ * Whether the shown guide is too old to keep.
+ *
+ * It is kept while its window still covers "now" with more than [GUIDE_REFRESH_MARGIN_MS] to spare,
+ * and while it was fetched less than [GUIDE_MAX_AGE_MS] ago. A guide that was never loaded (or
+ * whose window is unknown because the last answer failed) is always refreshed. A clock that jumps
+ * backwards can only make the guide look younger, never trigger a fetch loop.
+ */
+internal fun guideNeedsRefresh(
+    window: GuideWindow?,
+    loadedAtMillis: Long,
+    nowMillis: Long,
+): Boolean {
+    if (window == null) return true
+    if (nowMillis >= window.endMillis - GUIDE_REFRESH_MARGIN_MS) return true
+    return nowMillis - loadedAtMillis >= GUIDE_MAX_AGE_MS
 }
 
 class LibraryViewModelFactory(

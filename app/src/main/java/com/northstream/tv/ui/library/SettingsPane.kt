@@ -1,24 +1,36 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,12 +49,21 @@ import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.ui.components.BannerTone
+import com.northstream.tv.ui.components.ButtonVariant
+import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.StatusBanner
 import com.northstream.tv.ui.components.TvButton
+import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Danger
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /** Profile and account settings, including the security notes for stored credentials. */
 @Composable
@@ -68,12 +89,9 @@ fun SettingsPane(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-        )
+        PageHeader(title = stringResource(R.string.settings_title))
 
         Section(stringResource(R.string.settings_profile)) {
             InfoRow(stringResource(R.string.settings_name), source.name)
@@ -107,7 +125,7 @@ fun SettingsPane(
             when (account) {
                 Loadable.Loading -> Text(
                     text = stringResource(R.string.settings_loading_account),
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    style = Type.body.copy(color = TextMuted),
                 )
 
                 is Loadable.Failed -> {
@@ -162,7 +180,7 @@ fun SettingsPane(
         Section(stringResource(R.string.settings_catalogs)) {
             Text(
                 text = stringResource(R.string.settings_catalogs_explanation),
-                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                style = Type.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CatalogSettings.OPTIONS.forEach { hours ->
@@ -210,7 +228,7 @@ fun SettingsPane(
             )
             Text(
                 text = stringResource(R.string.settings_continue_explanation),
-                style = TextStyle(fontSize = 12.sp, color = TextMuted),
+                style = Type.caption,
             )
             TvButton(
                 label = stringResource(R.string.settings_clear_continue),
@@ -222,7 +240,7 @@ fun SettingsPane(
         Section(stringResource(R.string.settings_test)) {
             Text(
                 text = stringResource(R.string.settings_demo_explanation),
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                style = Type.body.copy(color = TextMuted),
             )
             TvButton(
                 label = stringResource(R.string.settings_open_demo),
@@ -234,7 +252,7 @@ fun SettingsPane(
         Section(stringResource(R.string.settings_security)) {
             Text(
                 text = stringResource(R.string.settings_security_explanation),
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                style = Type.body.copy(color = TextMuted),
             )
         }
 
@@ -252,30 +270,40 @@ fun SettingsPane(
 
     if (confirmDelete) {
         Dialog(onDismissRequest = { confirmDelete = false }) {
+            val dialogShape = RoundedCornerShape(Radius.lg)
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = dialogShape,
                 colors = SurfaceDefaults.colors(
                     containerColor = SurfaceDark,
                     contentColor = TextPrimary,
                 ),
+                modifier = Modifier.border(1.dp, GlassEdge, dialogShape),
             ) {
                 Column(
-                    modifier = Modifier.padding(26.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(Space.xl),
+                    verticalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     Text(
                         text = stringResource(R.string.settings_delete_title),
-                        style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                        style = Type.headline,
                     )
                     Text(
                         text = stringResource(R.string.settings_delete_body, source.name),
-                        style = TextStyle(fontSize = 14.sp, color = TextMuted),
+                        style = Type.body,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Spacer(modifier = Modifier.height(Space.xs))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                        // The dialog owns the focus while it is open: without a request the remote
+                        // kept pointing at the button behind it and OK did nothing.
+                        val cancelFocus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { cancelFocus.requestFocusWhenReady() }
                         TvButton(
                             label = stringResource(R.string.cancel),
                             onClick = { confirmDelete = false },
-                            modifier = Modifier.testTag("btn_cancel_delete"),
+                            variant = ButtonVariant.GHOST,
+                            modifier = Modifier
+                                .focusRequester(cancelFocus)
+                                .testTag("btn_cancel_delete"),
                         )
                         TvButton(
                             label = stringResource(R.string.delete),
@@ -283,6 +311,7 @@ fun SettingsPane(
                                 confirmDelete = false
                                 onDeleteProfile()
                             },
+                            variant = ButtonVariant.PRIMARY,
                             modifier = Modifier.testTag("btn_confirm_delete"),
                         )
                     }
@@ -300,15 +329,38 @@ private fun intervalLabel(hours: Int): String = when (hours) {
     else -> stringResource(R.string.interval_hours, hours)
 }
 
+/**
+ * One settings block: a lit card with an accent bar, a heading and evenly spaced rows.
+ *
+ * Before this, sections were loose text on the bare background, which is what made a settings screen
+ * with this much real information (account, catalogs, favourites, security) read like a dump rather
+ * than a product.
+ */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = title,
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Accent),
-        )
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(Radius.md)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Glass)
+            .background(Brush.verticalGradient(listOf(Color(0x0FFFFFFF), Color.Transparent)))
+            .border(1.dp, GlassEdge, shape)
+            .padding(horizontal = Space.lg, vertical = Space.md),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(width = 3.dp, height = 16.dp)
+                    .clip(RoundedCornerShape(Radius.pill))
+                    .background(Accent),
+            )
+            Spacer(modifier = Modifier.width(Space.sm))
+            Text(text = title, style = Type.section)
+        }
+        Spacer(modifier = Modifier.height(Space.xxs))
         content()
-        Spacer(modifier = Modifier.height(2.dp))
     }
 }
 
@@ -317,20 +369,19 @@ private fun InfoRow(label: String, value: String, highlight: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
             .testTag("info_$label"),
         verticalAlignment = Alignment.Top,
     ) {
         Text(
             text = label,
-            style = TextStyle(fontSize = 13.sp, color = TextMuted),
-            modifier = Modifier.width(190.dp),
+            style = Type.caption,
+            modifier = Modifier.width(200.dp),
         )
         Text(
             text = value,
-            style = TextStyle(
-                fontSize = 13.sp,
-                color = if (highlight) androidx.compose.ui.graphics.Color(0xFFFF8A80) else TextPrimary,
-            ),
+            style = Type.body.copy(color = if (highlight) Danger else TextPrimary),
+            modifier = Modifier.weight(1f),
         )
     }
 }

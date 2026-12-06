@@ -13,11 +13,34 @@ data class PlaybackSource(
     val mimeType: String? = null,
 )
 
+/**
+ * A subtitle file that is played *next to* the stream instead of being embedded in it.
+ *
+ * Media3 side-loads these through `MediaItem.SubtitleConfiguration`, so they appear as ordinary text
+ * tracks and can be chosen and switched off exactly like embedded subtitles. No catalog source
+ * supplies them today (the Xtream API and M3U have no standard field for it), so this is empty for
+ * every request the app currently builds; it exists so a provider that does have external files can
+ * use them without touching the player.
+ */
+data class SubtitleSource(
+    val url: String,
+    /** ISO language code; the player shows the resolved language name when present. */
+    val language: String? = null,
+    /** Shown instead of the language when the provider names the track. */
+    val label: String? = null,
+    /** Container MIME type; inferred from the file extension when the provider does not say. */
+    val mimeType: String? = null,
+    /** Selected by Media3 on load, used for a provider's "default" subtitle. */
+    val isDefault: Boolean = false,
+)
+
 /** Everything the player needs: labels for the overlay plus ordered playback candidates. */
 data class PlaybackRequest(
     val title: String,
     val subtitle: String,
     val sources: List<PlaybackSource>,
+    /** Side-loaded subtitle files, in provider order. Empty for embedded-only streams. */
+    val externalSubtitles: List<SubtitleSource> = emptyList(),
     /**
      * Stable content key (`live:<id>`, `vod:<id>`, `series_ep:<id>`) used for per-item progress.
      * It is deliberately not a URL: progress is stored without any credentials in it.

@@ -1,5 +1,6 @@
 package com.northstream.tv.data.m3u
 
+import com.northstream.tv.R
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SourceType
@@ -91,6 +92,68 @@ class M3uPlaylistRepositoryTest {
             url = server.url("/empty.m3u").toString(),
         )
         repository.loadPlaylist(source)
+    }
+
+    @Test
+    fun `an address that is not a url is refused before anything is fetched`() = runTest {
+        val source = PlaylistSource(
+            id = "bad",
+            name = "Bad",
+            type = SourceType.M3U,
+            url = "hej",
+        )
+
+        val error = runCatching { repository.loadPlaylist(source) }.exceptionOrNull()
+
+        assertTrue(error is PlaylistReadException)
+        assertEquals(R.string.error_url_invalid, (error as PlaylistReadException).userMessage.resId)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a non http scheme is refused before anything is fetched`() = runTest {
+        val source = PlaylistSource(
+            id = "ftp",
+            name = "Ftp",
+            type = SourceType.M3U,
+            url = "ftp://example.com/list.m3u",
+        )
+
+        val error = runCatching { repository.loadPlaylist(source) }.exceptionOrNull()
+
+        assertTrue(error is PlaylistReadException)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `an address with a port, path and query parameters is fetched unchanged`() = runTest {
+        server.enqueue(
+            MockResponse().setBody(
+                """
+                #EXTM3U
+                #EXTINF:-1,Kanal 1
+                https://example.com/1.m3u8
+                """.trimIndent(),
+            ),
+        )
+        // Surrounding whitespace can only come from a hand-edited store; the boundary trims it
+        // instead of sending a request OkHttp would reject.
+        val address = server.url("/get.php?username=qa&password=secret&type=m3u_plus&output=ts")
+            .toString()
+        val source = PlaylistSource(
+            id = "provider",
+            name = "Provider",
+            type = SourceType.M3U,
+            url = "  $address  ",
+        )
+
+        val playlist = repository.loadPlaylist(source)
+
+        assertEquals("Kanal 1", playlist.channels.single().name)
+        assertEquals(
+            "/get.php?username=qa&password=secret&type=m3u_plus&output=ts",
+            server.takeRequest().path,
+        )
     }
 
     private fun demoSource() = PlaylistSource(

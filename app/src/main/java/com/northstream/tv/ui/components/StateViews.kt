@@ -1,5 +1,6 @@
 package com.northstream.tv.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,34 +10,52 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Danger
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.Success
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
-import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
+import com.northstream.tv.ui.theme.Warning
 
 enum class BannerTone { INFO, SUCCESS, WARNING, ERROR }
 
-private val ErrorColor = Color(0xFFFF8A80)
-private val SuccessColor = Color(0xFF9BE89B)
-private val WarningColor = Color(0xFFFFD54F)
+private val ErrorColor = Danger
+private val SuccessColor = Success
+private val WarningColor = Warning
 
-/** Deliberately static (no infinite animation) so UI tests never wait on a running clock. */
+/**
+ * Loading, empty and error are the three moments where a streaming app either feels considered or
+ * feels broken. All three now share one shape: a softly lit card, a calm accent mark, a headline in
+ * the title scale, one line of explanation and (for errors) the actions.
+ *
+ * Nothing here runs an infinite animation: a test clock must never be what a test is waiting on, and
+ * a pulsing placeholder on a TV box draws attention the viewer does not need.
+ */
 @Composable
 fun LoadingPane(
     message: String,
@@ -45,15 +64,16 @@ fun LoadingPane(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
+            AccentMark()
             Text(
-                text = stringResource(R.string.loading),
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Accent),
+                text = stringResource(R.string.loading).uppercase(),
+                style = Type.eyebrow,
             )
             Text(
                 text = message,
-                style = TextStyle(fontSize = 14.sp, color = TextMuted),
+                style = Type.body.copy(color = TextMuted),
                 textAlign = TextAlign.Center,
             )
         }
@@ -67,19 +87,17 @@ fun EmptyPane(
     hint: String? = null,
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        StateCard {
+            AccentMark(muted = true)
             Text(
                 text = message,
-                style = TextStyle(fontSize = 17.sp, color = TextPrimary),
+                style = Type.headline,
                 textAlign = TextAlign.Center,
             )
             hint?.let {
                 Text(
                     text = it,
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    style = Type.body.copy(color = TextMuted),
                     textAlign = TextAlign.Center,
                 )
             }
@@ -101,39 +119,41 @@ fun ErrorPane(
     testTag: String? = null,
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(24.dp),
-        ) {
+        StateCard(accent = ErrorColor) {
+            AccentMark(color = ErrorColor)
             Text(
                 text = title,
-                style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                style = Type.headline,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = message,
-                style = TextStyle(fontSize = 15.sp, color = ErrorColor),
+                style = Type.body.copy(color = ErrorColor),
                 textAlign = TextAlign.Center,
             )
             hint?.let {
                 Text(
                     text = it,
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    style = Type.caption,
                     textAlign = TextAlign.Center,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 if (onRetry != null) {
                     TvButton(
                         label = retryLabel ?: stringResource(R.string.retry),
                         onClick = onRetry,
+                        variant = ButtonVariant.PRIMARY,
                         modifier = (retryFocus?.let { Modifier.focusRequester(it) } ?: Modifier)
                             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
                     )
                 }
                 if (onSecondary != null && secondaryLabel != null) {
-                    TvButton(label = secondaryLabel, onClick = onSecondary)
+                    TvButton(
+                        label = secondaryLabel,
+                        onClick = onSecondary,
+                        variant = ButtonVariant.GHOST,
+                    )
                 }
             }
         }
@@ -152,17 +172,71 @@ fun StatusBanner(
         BannerTone.WARNING -> WarningColor
         BannerTone.ERROR -> ErrorColor
     }
-    val shape = RoundedCornerShape(8.dp)
-    Box(
+    val shape = RoundedCornerShape(Radius.sm)
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(SurfaceDark.copy(alpha = 0.9f), shape)
-            .border(1.dp, color.copy(alpha = 0.5f), shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .clip(shape)
+            .background(SurfaceDark.copy(alpha = 0.92f))
+            .border(1.dp, color.copy(alpha = 0.4f), shape)
+            .padding(horizontal = Space.lg, vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Text(
-            text = message,
-            style = TextStyle(fontSize = 13.sp, color = color),
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(Radius.pill))
+                .background(color),
+        )
+        Text(text = message, style = Type.caption.copy(color = color))
+    }
+}
+
+/** Centred card with a lit edge: the surface every state pane sits on. */
+@Composable
+private fun StateCard(
+    accent: Color = Accent,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(Radius.lg)
+    Column(
+        modifier = Modifier
+            .widthIn(max = 460.dp)
+            .clip(shape)
+            .background(Glass)
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.06f), Color.Transparent)))
+            .border(1.dp, GlassEdge, shape)
+            .padding(horizontal = Space.xl, vertical = Space.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.md),
+        content = { content() },
+    )
+}
+
+/**
+ * A small drawn mark instead of an icon font: a ring with an accent arc, so a state pane still
+ * looks designed without adding an icon dependency.
+ */
+@Composable
+private fun AccentMark(
+    color: Color = Accent,
+    muted: Boolean = false,
+) {
+    Canvas(modifier = Modifier.size(34.dp)) {
+        val radius = size.minDimension / 2.4f
+        val stroke = Stroke(width = size.minDimension * 0.08f, cap = StrokeCap.Round)
+        drawCircle(
+            color = color.copy(alpha = if (muted) 0.22f else 0.32f),
+            radius = radius,
+            style = stroke,
+        )
+        // A single accent dot on the ring: enough to read as "here is something", never a spinner
+        // that keeps the test clock busy.
+        drawCircle(
+            color = color.copy(alpha = if (muted) 0.55f else 1f),
+            radius = size.minDimension * 0.09f,
+            center = Offset(size.width / 2f, size.height / 2f - radius),
         )
     }
 }

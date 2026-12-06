@@ -6,42 +6,44 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MediaCard
+import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.library.CatalogData
 import com.northstream.tv.ui.library.Loadable
 import com.northstream.tv.ui.library.formatRating
 import com.northstream.tv.ui.library.valueOrNull
-import com.northstream.tv.ui.theme.TextMuted
-import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.Type
 
 /** A "continue watching" entry already resolved against the loaded catalogs. */
 private data class ResumeCard(
@@ -53,8 +55,12 @@ private data class ResumeCard(
 )
 
 /**
- * Phone start screen: the profile name, a quick jump to Live TV, then only the rails that have
- * content. The same data the TV home uses, laid out for vertical scrolling and thumbs.
+ * Phone start screen: a hero with the profile name and the two shortcuts a viewer wants first,
+ * then only the rails that have content.
+ *
+ * The same data the TV home uses, laid out for vertical scrolling and thumbs: rails scroll
+ * horizontally, posters are 132 dp wide (a comfortable thumb target that still shows two and a half
+ * cards), and every action is a real touch target instead of a text link.
  */
 @Composable
 fun MobileHomeScreen(
@@ -71,7 +77,31 @@ fun MobileHomeScreen(
     onOpenLive: () -> Unit,
     onOpenMovies: () -> Unit,
     onOpenSeriesTab: () -> Unit,
+    posterWidth: Dp = 132.dp,
+    channelWidth: Dp = 210.dp,
+    /** Bumped when a detail view closes: the card that opened it takes focus back. */
+    focusRestoreToken: Int = 0,
+    /** Key of the card that had focus last; see [focusRestoreToken]. */
+    focusRestoreKey: String? = null,
+    onItemFocused: (String) -> Unit = {},
 ) {
+    // One requester per card, so returning from a series detail lands on the card that was left.
+    val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    LaunchedEffect(focusRestoreToken) {
+        if (focusRestoreToken == 0) return@LaunchedEffect
+        val key = focusRestoreKey ?: return@LaunchedEffect
+        // The rails compose lazily after the screen returns; wait for the card to exist.
+        repeat(60) {
+            val requester = focusRequesters[key]
+            if (requester != null) {
+                runCatching { requester.requestFocus() }
+                return@LaunchedEffect
+            }
+            withFrameNanos { }
+        }
+    }
+    fun focusAt(key: String): Modifier =
+        Modifier.focusRequester(focusRequesters.getOrPut(key) { FocusRequester() })
     val channels = live.valueOrNull()?.items.orEmpty()
     val movieItems = movies.valueOrNull()?.items.orEmpty()
     val seriesItems = series.valueOrNull()?.items.orEmpty()
@@ -180,41 +210,46 @@ fun MobileHomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .testTag("mobile_home"),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(bottom = Space.xxl),
+        verticalArrangement = Arrangement.spacedBy(Space.xl),
     ) {
         item(key = "header") {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
                 Text(
-                    text = source.name,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
+                    text = stringResource(R.string.app_name).uppercase(),
+                    style = Type.eyebrow,
                 )
+                Spacer(modifier = Modifier.height(Space.xs))
+                Text(text = source.name, style = Type.display)
                 if (summary.isNotBlank()) {
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
-                    )
+                    Text(text = summary, style = Type.caption)
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onOpenLive) {
-                        Text(stringResource(R.string.home_live_cta))
-                    }
-                    OutlinedButton(onClick = onOpenMovies) {
-                        Text(stringResource(R.string.nav_movies))
-                    }
+                Spacer(modifier = Modifier.height(Space.lg))
+                // Two thumb-sized buttons, not two half-screen slabs: the cap only bites once
+                // the window is wider than a phone.
+                Row(
+                    modifier = Modifier.widthIn(max = 480.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    TvButton(
+                        label = stringResource(R.string.home_live_cta),
+                        onClick = onOpenLive,
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TvButton(
+                        label = stringResource(R.string.nav_movies),
+                        onClick = onOpenMovies,
+                        variant = ButtonVariant.GHOST,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
 
         if (resumes.isNotEmpty()) {
             item(key = "continue") {
-                Rail(
-                    title = stringResource(R.string.home_row_continue),
-                ) {
+                Rail(title = stringResource(R.string.home_row_continue)) {
                     items(resumes, key = { it.entry.key }) { card ->
                         val channel = card.channel
                         val movie = card.movie
@@ -238,7 +273,8 @@ fun MobileHomeScreen(
                                 badge = stringResource(R.string.home_badge_continue),
                                 onClick = { onPlayChannel(channel) },
                                 onToggleFavorite = { onToggleFavorite(favoriteKey) },
-                                modifier = Modifier.width(190.dp),
+                                onFocused = { onItemFocused(favoriteKey) },
+                                modifier = focusAt(favoriteKey).width(channelWidth),
                             )
                         } else {
                             MobilePosterCard(
@@ -255,7 +291,8 @@ fun MobileHomeScreen(
                                     }
                                 },
                                 onToggleFavorite = { onToggleFavorite(favoriteKey) },
-                                modifier = Modifier.width(122.dp),
+                                onFocused = { onItemFocused(favoriteKey) },
+                                modifier = focusAt(favoriteKey).width(posterWidth),
                             )
                         }
                     }
@@ -275,7 +312,8 @@ fun MobileHomeScreen(
                             poster = false,
                             onClick = { onPlayChannel(channel) },
                             onToggleFavorite = { onToggleFavorite("live:${channel.id}") },
-                            modifier = Modifier.width(190.dp),
+                            onFocused = { onItemFocused("live:${channel.id}") },
+                            modifier = focusAt("live:${channel.id}").width(channelWidth),
                         )
                     }
                 }
@@ -294,7 +332,8 @@ fun MobileHomeScreen(
                             favorite = true,
                             onClick = { onPlayMovie(movie) },
                             onToggleFavorite = { onToggleFavorite("vod:${movie.id}") },
-                            modifier = Modifier.width(122.dp),
+                            onFocused = { onItemFocused("vod:${movie.id}") },
+                            modifier = focusAt("vod:${movie.id}").width(posterWidth),
                         )
                     }
                 }
@@ -313,7 +352,8 @@ fun MobileHomeScreen(
                             favorite = true,
                             onClick = { onOpenSeries(item, null) },
                             onToggleFavorite = { onToggleFavorite("series:${item.id}") },
-                            modifier = Modifier.width(122.dp),
+                            onFocused = { onItemFocused("series:${item.id}") },
+                            modifier = focusAt("series:${item.id}").width(posterWidth),
                         )
                     }
                 }
@@ -335,7 +375,8 @@ fun MobileHomeScreen(
                             favorite = favorites.contains("vod:${movie.id}"),
                             onClick = { onPlayMovie(movie) },
                             onToggleFavorite = { onToggleFavorite("vod:${movie.id}") },
-                            modifier = Modifier.width(122.dp),
+                            onFocused = { onItemFocused("vod:${movie.id}") },
+                            modifier = focusAt("vod:${movie.id}").width(posterWidth),
                         )
                     }
                 }
@@ -357,7 +398,8 @@ fun MobileHomeScreen(
                             favorite = favorites.contains("series:${item.id}"),
                             onClick = { onOpenSeries(item, null) },
                             onToggleFavorite = { onToggleFavorite("series:${item.id}") },
-                            modifier = Modifier.width(122.dp),
+                            onFocused = { onItemFocused("series:${item.id}") },
+                            modifier = focusAt("series:${item.id}").width(posterWidth),
                         )
                     }
                 }
@@ -377,19 +419,21 @@ private fun Rail(
             title = title,
             action = if (onShowAll != null) {
                 {
-                    TextButton(onClick = onShowAll) {
-                        Text(stringResource(R.string.home_show_all))
-                    }
+                    MobileTextAction(
+                        label = stringResource(R.string.home_show_all),
+                        onClick = onShowAll,
+                    )
                 }
             } else {
                 null
             },
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Space.md))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = Space.lg),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
             content = content,
         )
     }
 }
+

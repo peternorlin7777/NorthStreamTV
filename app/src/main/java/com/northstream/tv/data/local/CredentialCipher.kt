@@ -46,7 +46,19 @@ class KeystoreCredentialCipher : CredentialCipher {
         }.getOrNull()
     }
 
-    private fun secretKey(): SecretKey {
+    /**
+     * The key behind [KEY_ALIAS], generated on first use.
+     *
+     * Reading the alias and generating the key when it is missing happens under one process-wide
+     * lock. Without it two threads that both found no key would generate two keys for the same
+     * alias; the Keystore keeps only the last one, and the first thread's ciphertext would silently
+     * stop decrypting. The lock is on the companion, not the instance, because more than one cipher
+     * can exist (the app builds one, tests build their own) and all of them share the same alias.
+     *
+     * The key itself is not cached: the Keystore is the single source of truth, so a key that was
+     * removed or replaced there is noticed immediately instead of being served from memory.
+     */
+    private fun secretKey(): SecretKey = synchronized(KEY_LOCK) {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
 
@@ -61,7 +73,7 @@ class KeystoreCredentialCipher : CredentialCipher {
                 .setKeySize(256)
                 .build(),
         )
-        return generator.generateKey()
+        generator.generateKey()
     }
 
     private companion object {
@@ -69,6 +81,9 @@ class KeystoreCredentialCipher : CredentialCipher {
         const val KEY_ALIAS = "northstream_credentials_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val PREFIX = "v1"
+
+        /** Process-wide: every cipher instance shares the one alias. */
+        private val KEY_LOCK = Any()
     }
 }
 

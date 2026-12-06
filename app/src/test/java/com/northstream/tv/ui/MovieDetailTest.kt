@@ -1,6 +1,9 @@
 package com.northstream.tv.ui
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
@@ -244,6 +247,56 @@ class MovieDetailTest {
 
         waitForText("Fortsätt titta · 10:00 spelat av 1:00:00", substring = true)
         compose.onNodeWithText("Fortsätt från 10:00", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a resume position stored while the information view is open is shown`() {
+        var token by mutableIntStateOf(0)
+        compose.setContent {
+            NorthStreamTheme {
+                LibraryScreen(
+                    source = source,
+                    repository = FakeRepository(movies),
+                    favoritesStore = favoritesStore,
+                    continueWatchingStore = continueWatchingStore,
+                    connectionTester = XtreamConnectionTester {
+                        XtreamAccount(username = "testuser", status = "Active", isActive = true)
+                    },
+                    onBack = {},
+                    onPlay = { lastSession = it },
+                    onOpenDemo = {},
+                    onProfileSaved = {},
+                    onProfileDeleted = {},
+                    playbackClosedToken = token,
+                )
+            }
+        }
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        openFirstMovie()
+        // Nothing is stored yet, so the pane offers no resume button.
+        assertTrue(
+            compose.onAllNodesWithText("Fortsätt från", substring = true)
+                .fetchSemanticsNodes().isEmpty(),
+        )
+
+        // Playback writes its position while the pane is open, and closing the player is what
+        // refreshes the resume list the pane is keyed on.
+        continueWatchingStore.record(
+            "xt",
+            ContinueWatchingEntry(
+                key = "vod:vod_501",
+                title = "Testfilm Ett",
+                subtitle = "Action",
+                positionMs = 600_000,
+                durationMs = 3_600_000,
+            ),
+        )
+        compose.runOnIdle { token++ }
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Fortsätt från 10:00", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

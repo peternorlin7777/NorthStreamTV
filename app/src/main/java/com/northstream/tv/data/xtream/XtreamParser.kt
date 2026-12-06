@@ -247,6 +247,7 @@ object XtreamParser {
             sourceId = source.id,
             // `added` is epoch seconds on most panels; absent on some, which the home row respects.
             addedAtSeconds = dto.long("added")?.takeIf { it > 0 },
+            providerId = streamId,
         )
     }
 

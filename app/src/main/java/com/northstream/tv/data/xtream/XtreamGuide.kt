@@ -10,6 +10,7 @@ import com.northstream.tv.data.epg.XmltvParser
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.connectionFingerprint
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,11 @@ import kotlinx.coroutines.CancellationException
  * One request to `xmltv.php` covers every channel of the account, so the guide never fires a
  * request per visible channel. The parsed result is cached in memory for [CACHE_TTL_MS]; the
  * cache holds at most two profiles (a phone/TV app has one active profile at a time).
+ *
+ * An entry is filed under the profile id **and** the connection fingerprint (10.11): saving an edit
+ * of the server address or the login details produces a different key, so a guide parsed from the
+ * old server can never be shown for the new one. Entries written by earlier versions under the bare
+ * profile id are simply never looked up again and fall out of the two-entry cache.
  *
  * A provider without XMLTV data returns [GuideResult.Empty] with an explanation — the UI then
  * falls back to the per-channel listing (`get_short_epg` / `get_simple_data_table`).
@@ -63,7 +69,8 @@ class XtreamGuide(
             return GuideResult.Failed(UserMessage(R.string.guide_error_missing_credentials))
         }
 
-        val cached = cache[source.id]
+        val cacheKey = cacheKey(source)
+        val cached = cache[cacheKey]
         if (!force && cached != null && clock() - cached.fetchedAtMillis in 0..CACHE_TTL_MS) {
             return cached.result
         }
@@ -108,9 +115,13 @@ class XtreamGuide(
             truncated = parsed.truncated,
             channelsWithoutEpg = (channels.size - rows.size).coerceAtLeast(0),
         )
-        cache[source.id] = CacheEntry(ready, clock())
+        cache[cacheKey] = CacheEntry(ready, clock())
         return ready
     }
+
+    /** The profile and the connection it is open with; the name of the profile is not part of it. */
+    private fun cacheKey(source: PlaylistSource): String =
+        "${source.id}@${source.connectionFingerprint()}"
 
     private companion object {
         const val CACHE_TTL_MS = 10 * 60 * 1000L

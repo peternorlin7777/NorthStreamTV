@@ -167,6 +167,8 @@
     <string name="guide_status_failed">The TV guide could not be fetched</string>
     <string name="guide_status_loading">Fetching TV guide…</string>
     <string name="guide_partial">" · showing a selection"</string>
+    <!-- Length of the fetched guide window, e.g. "24 hours". -->
+    <string name="guide_window_hours">%1$d hours</string>
     <string name="guide_pan_back">◀ 3 h</string>
     <string name="guide_pan_now">Now</string>
     <string name="guide_pan_forward">3 h ▶</string>
@@ -255,6 +257,7 @@
     <string name="m3u_url_label">Playlist URL (http/https)</string>
     <string name="m3u_name_default">M3U playlist</string>
     <string name="error_url_required">Enter a URL.</string>
+    <string name="error_url_invalid">Enter a valid address that starts with http:// or https:// (for example https://panel.example:8080/get.php?username=you&amp;password=secret&amp;type=m3u_plus).</string>
 
     <string name="login_add_title">Add Xtream Codes</string>
     <string name="login_edit_title">Edit Xtream profile</string>
@@ -313,7 +316,10 @@
 
     <!-- Player -->
     <string name="player_buffering">Buffering…</string>
+    <string name="player_reconnecting">Reconnecting (attempt %1$d of %2$d)…</string>
     <string name="player_trying_next">That format did not work – trying the next available format…</string>
+    <string name="player_network_offline">No internet connection. Playback resumes when the connection is back.</string>
+    <string name="player_network_waiting">Waiting for the internet connection…</string>
     <string name="player_resume_from">Resuming from %1$s</string>
     <string name="player_error_title">Could not play “%1$s”.</string>
     <string name="player_error_all_formats">All %1$d formats the provider lists were refused.</string>
@@ -328,13 +334,30 @@
     <string name="player_channel_next">Channel +</string>
     <string name="player_live">live</string>
     <string name="player_time">%1$s / %2$s</string>
+    <string name="player_seek_rail">Seek in the film</string>
     <string name="player_close_description">Close playback</string>
     <string name="player_reason_http">The server refused access to the stream (HTTP error). Check the account and the connection limit.</string>
     <string name="player_reason_network">Network error: the server could not be reached.</string>
+    <string name="player_reason_timeout">The server stopped responding. The connection timed out.</string>
     <string name="player_reason_not_found">The stream no longer exists on the server.</string>
     <string name="player_reason_parse">The player could not parse the stream format.</string>
     <string name="player_reason_decoder">The device has no decoder for the stream (codec).</string>
     <string name="player_reason_code">Technical error code: %1$s.</string>
+    <string name="player_settings">Tracks</string>
+    <string name="player_settings_title">Sound, subtitles and picture</string>
+    <string name="player_settings_close">Done</string>
+    <string name="player_audio_tracks">Audio</string>
+    <string name="player_text_tracks">Subtitles</string>
+    <string name="player_text_off">Off</string>
+    <string name="player_no_audio_tracks">The stream has only one audio track.</string>
+    <string name="player_no_text_tracks">This stream has no subtitles.</string>
+    <string name="player_track_number">Track %1$d</string>
+    <string name="player_track_forced">Forced</string>
+    <string name="player_track_external">External</string>
+    <string name="player_video_scale">Picture format</string>
+    <string name="player_scale_fit">Fit</string>
+    <string name="player_scale_fill">Fill</string>
+    <string name="player_scale_zoom">Zoom</string>
 
     <!-- Live TV -->
     <string name="live_count">%1$d of %2$d channels</string>
@@ -407,6 +430,8 @@
     <string name="settings_playback_engine">Media3 / ExoPlayer (HLS, DASH, MP4, MKV)</string>
     <string name="settings_delete_title">Delete the profile?</string>
     <string name="settings_delete_body">“%1$s” and its saved data will be removed from the device. Favorites for the profile are also removed.</string>
+    <string name="sources_delete_title">Delete the profile?</string>
+    <string name="sources_delete_body">“%1$s” will be removed from this device, together with its favorites, its watch history and its cached catalogs.</string>
     <string name="settings_keystore_value">Android Keystore</string>
 
     <plurals name="settings_item_count">
@@ -481,4 +506,10 @@
     <string name="validation_server_invalid">Invalid server address. Use http:// or https://, an optional port and no path (for example http://panel.example:8080).</string>
     <string name="validation_username_required">Enter a username.</string>
     <string name="validation_password_required">Enter a password.</string>
+
+    <!-- Media session notification -->
+    <string name="notification_channel_playback">Playback</string>
+    <string name="notification_channel_playback_description">Shows what is playing and lets you pause it.</string>
+    <string name="notification_action_play">Play</string>
+    <string name="notification_action_pause">Pause</string>
 </resources>

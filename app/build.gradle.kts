@@ -100,6 +100,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
+    // A MediaSession couples the existing player to the system's media controls. No
+    // MediaSessionService is used (and must not be added): playback stays inside the activity.
+    implementation("androidx.media3:media3-session:1.4.1")
 
     // Networking + JSON
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -1,8 +1,10 @@
 package com.northstream.tv.ui.browse
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +21,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -34,8 +39,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,15 +52,35 @@ import com.northstream.tv.data.PlaylistRepository
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.ui.components.AppBackdrop
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.ChannelLogo
+import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.FocusableTile
+import com.northstream.tv.ui.components.LoadingPane
+import com.northstream.tv.ui.components.NavPill
+import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Danger
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
+import com.northstream.tv.ui.theme.PanelEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.TextMuted
-import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
+/**
+ * Playlist browser for M3U sources and the bundled demo list.
+ *
+ * It shares the library's language on purpose: the same header shape, the same category pills and
+ * the same rounded channel tiles, so opening a demo list feels like part of the product and not like
+ * a separate fallback screen.
+ */
 @Composable
 fun BrowseScreen(
     source: PlaylistSource,
@@ -87,7 +110,6 @@ fun BrowseScreen(
     }
 
     // The category tile only exists in the Ready state, so focus is requested once it appears.
-    // Retrying replaces the old swallowed `runCatching { requestFocus() }` in LaunchedEffect(Unit).
     LaunchedEffect(state) {
         when (state) {
             is BrowseUiState.Ready -> {
@@ -100,30 +122,28 @@ fun BrowseScreen(
 
     BackHandler(onBack = onBack)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 40.dp, vertical = 28.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+    Box(modifier = Modifier.fillMaxSize()) {
+        AppBackdrop()
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = Space.xxl, vertical = Space.xl),
         ) {
-            TvButton(
-                label = stringResource(R.string.action_back),
-                onClick = onBack,
-                modifier = Modifier.testTag("btn_back"),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = source.name,
-                    style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextPrimary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                TvButton(
+                    label = stringResource(R.string.action_back),
+                    onClick = onBack,
+                    variant = ButtonVariant.GHOST,
+                    modifier = Modifier.testTag("btn_back"),
                 )
-                Text(
-                    text = when (val current = state) {
+                PageHeader(
+                    title = source.name,
+                    subtitle = when (val current = state) {
                         is BrowseUiState.Ready -> pluralStringResource(
                             R.plurals.browse_channel_count,
                             current.totalChannels,
@@ -132,74 +152,75 @@ fun BrowseScreen(
                         is BrowseUiState.Error -> stringResource(R.string.browse_error_short)
                         BrowseUiState.Loading -> stringResource(R.string.loading)
                     },
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            TvTextField(
-                value = (state as? BrowseUiState.Ready)?.query.orEmpty(),
-                onValueChange = viewModel::search,
-                label = stringResource(R.string.live_search_hint),
-                modifier = Modifier
-                    .width(320.dp)
-                    .testTag("field_search"),
-            )
-            if (favoritesStore != null) {
-                TvButton(
-                    label = stringResource(
-                        if (onlyFavorites) R.string.catalog_favorites_on else R.string.catalog_favorites_off,
-                    ),
-                    onClick = { onlyFavorites = !onlyFavorites },
-                    modifier = Modifier.testTag("btn_browse_favorites"),
+                TvTextField(
+                    value = (state as? BrowseUiState.Ready)?.query.orEmpty(),
+                    onValueChange = viewModel::search,
+                    label = stringResource(R.string.live_search_hint),
+                    showLabel = false,
+                    modifier = Modifier
+                        .width(320.dp)
+                        .testTag("field_search"),
                 )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        when (val current = state) {
-            BrowseUiState.Loading -> CenteredMessage(
-                stringResource(R.string.browse_loading),
-                Modifier.weight(1f),
-            )
-            is BrowseUiState.Error -> ErrorMessage(
-                message = current.message.text(),
-                onRetry = viewModel::retry,
-                onBack = onBack,
-                retryFocus = retryFocus,
-                modifier = Modifier.weight(1f),
-            )
-            is BrowseUiState.Ready -> Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                CategoryColumn(
-                    state = current,
-                    onSelect = viewModel::selectCategory,
-                    firstFocusRequester = categoryFocus,
-                )
-                Spacer(modifier = Modifier.width(24.dp))
-                val visible = if (onlyFavorites) {
-                    current.channels.filter { favorites.contains("live:${it.id}") }
-                } else {
-                    current.channels
+                if (favoritesStore != null) {
+                    TvButton(
+                        label = stringResource(
+                            if (onlyFavorites) R.string.catalog_favorites_on else R.string.catalog_favorites_off,
+                        ),
+                        onClick = { onlyFavorites = !onlyFavorites },
+                        variant = ButtonVariant.GHOST,
+                        modifier = Modifier.testTag("btn_browse_favorites"),
+                    )
                 }
-                if (visible.isEmpty()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.browse_no_favorites),
-                            style = TextStyle(fontSize = 16.sp, color = TextMuted),
+            }
+
+            Spacer(modifier = Modifier.height(Space.lg))
+
+            when (val current = state) {
+                BrowseUiState.Loading -> LoadingPane(
+                    message = stringResource(R.string.browse_loading),
+                    modifier = Modifier.weight(1f),
+                )
+                is BrowseUiState.Error -> BrowseError(
+                    message = current.message.text(),
+                    onRetry = viewModel::retry,
+                    onBack = onBack,
+                    retryFocus = retryFocus,
+                    modifier = Modifier.weight(1f),
+                )
+                is BrowseUiState.Ready -> Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    CategoryColumn(
+                        state = current,
+                        onSelect = viewModel::selectCategory,
+                        firstFocusRequester = categoryFocus,
+                    )
+                    Spacer(modifier = Modifier.width(Space.xl))
+                    val visible = if (onlyFavorites) {
+                        current.channels.filter { favorites.contains("live:${it.id}") }
+                    } else {
+                        current.channels
+                    }
+                    if (visible.isEmpty()) {
+                        EmptyPane(
+                            message = stringResource(R.string.browse_no_favorites),
+                            hint = stringResource(R.string.favorites_empty_hint),
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        ChannelGrid(
+                            channels = visible,
+                            favorites = favorites,
+                            onChannelClick = { channel ->
+                                onChannelPlay?.invoke(channel, visible) ?: onChannelClick(channel)
+                            },
+                            onToggleFavorite = { channel ->
+                                val key = "live:${channel.id}"
+                                favorites = favoritesStore?.toggle(source.id, key) ?: favorites
+                            },
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                } else {
-                    ChannelGrid(
-                        channels = visible,
-                        favorites = favorites,
-                        onChannelClick = { channel ->
-                            onChannelPlay?.invoke(channel, visible) ?: onChannelClick(channel)
-                        },
-                        onToggleFavorite = { channel ->
-                            val key = "live:${channel.id}"
-                            favorites = favoritesStore?.toggle(source.id, key) ?: favorites
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
                 }
             }
         }
@@ -212,41 +233,37 @@ private fun CategoryColumn(
     onSelect: (String?) -> Unit,
     firstFocusRequester: FocusRequester,
 ) {
-    LazyColumn(
+    Column(
         modifier = Modifier
-            .width(230.dp)
-            .fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(end = 8.dp),
+            .width(236.dp)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(Radius.md))
+            .background(SurfaceDark.copy(alpha = 0.55f))
+            .border(1.dp, PanelEdge, RoundedCornerShape(Radius.md))
+            .padding(Space.sm),
     ) {
-        item {
-            FocusableTile(
-                onClick = { onSelect(null) },
-                selected = state.selectedCategory == null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(firstFocusRequester)
-                    .testTag("category_all"),
-            ) {
-                Text(
-                    text = stringResource(R.string.browse_all_channels),
-                    style = TextStyle(fontSize = 15.sp, color = TextPrimary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        LazyColumn(
+            modifier = Modifier.fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs),
+            contentPadding = PaddingValues(bottom = Space.sm),
+        ) {
+            item {
+                NavPill(
+                    label = stringResource(R.string.browse_all_channels),
+                    selected = state.selectedCategory == null,
+                    onClick = { onSelect(null) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(firstFocusRequester)
+                        .testTag("category_all"),
                 )
             }
-        }
-        items(state.categories, key = { it.id }) { category ->
-            FocusableTile(
-                onClick = { onSelect(category.name) },
-                selected = state.selectedCategory == category.name,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = category.name,
-                    style = TextStyle(fontSize = 15.sp, color = TextPrimary),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            items(state.categories, key = { it.id }) { category ->
+                NavPill(
+                    label = category.name,
+                    selected = state.selectedCategory == category.name,
+                    onClick = { onSelect(category.name) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -262,21 +279,19 @@ private fun ChannelGrid(
     modifier: Modifier = Modifier,
 ) {
     if (channels.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.browse_no_channels),
-                style = TextStyle(fontSize = 16.sp, color = TextMuted),
-            )
-        }
+        EmptyPane(
+            message = stringResource(R.string.browse_no_channels),
+            modifier = modifier,
+        )
         return
     }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 190.dp),
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         items(channels, key = { it.id }) { channel ->
             ChannelCard(
@@ -303,9 +318,9 @@ private fun ChannelCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(156.dp)
             .testTag("channel_${channel.id}"),
-        contentPadding = 10,
+        contentPadding = 8,
     ) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             ChannelLogo(
@@ -317,24 +332,24 @@ private fun ChannelCard(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .testTag("channel_fav_${channel.id}")
+                    .clip(CircleShape)
+                    .background(Glass)
+                    .border(1.dp, GlassEdge, CircleShape)
                     .clickable(onClick = onToggleFavorite)
-                    .semantics {
-                        contentDescription = favoriteDescription
-                    }
-                    .padding(4.dp),
+                    .semantics { contentDescription = favoriteDescription }
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
             ) {
                 Text(
                     text = if (favorite) "★" else "☆",
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        color = if (favorite) Accent else TextMuted,
-                    ),
+                    style = Type.caption.copy(fontSize = 14.sp),
+                    color = if (favorite) Accent else TextMuted,
                 )
             }
         }
+        Spacer(modifier = Modifier.height(Space.xs))
         Text(
             text = channel.name,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary),
+            style = Type.cardTitle,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -343,19 +358,9 @@ private fun ChannelCard(
     }
 }
 
+/** Clear failure state: what failed, why, and the two ways out (retry / back to sources). */
 @Composable
-private fun CenteredMessage(message: String, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = message,
-            style = TextStyle(fontSize = 17.sp, color = TextMuted),
-        )
-    }
-}
-
-/** Clear failure state: what failed, why, and two ways out (retry / back to sources). */
-@Composable
-private fun ErrorMessage(
+private fun BrowseError(
     message: String,
     onRetry: () -> Unit,
     onBack: () -> Unit,
@@ -365,34 +370,44 @@ private fun ErrorMessage(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
+            modifier = Modifier
+                .width(520.dp)
+                .clip(RoundedCornerShape(Radius.lg))
+                .background(Glass)
+                .border(1.dp, GlassEdge, RoundedCornerShape(Radius.lg))
+                .padding(Space.xl),
         ) {
             Text(
                 text = stringResource(R.string.browse_error),
-                style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                style = Type.headline,
             )
             Text(
                 text = message,
-                style = TextStyle(fontSize = 16.sp, color = Accent),
+                style = Type.body.copy(color = Danger),
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(R.string.browse_error_hint),
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                style = Type.caption,
                 textAlign = TextAlign.Center,
             )
-            TvButton(
-                label = stringResource(R.string.retry),
-                onClick = onRetry,
-                modifier = Modifier
-                    .focusRequester(retryFocus)
-                    .testTag("btn_retry"),
-            )
-            TvButton(
-                label = stringResource(R.string.browse_back_to_sources),
-                onClick = onBack,
-                modifier = Modifier.testTag("btn_error_back"),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                TvButton(
+                    label = stringResource(R.string.retry),
+                    onClick = onRetry,
+                    variant = ButtonVariant.PRIMARY,
+                    modifier = Modifier
+                        .focusRequester(retryFocus)
+                        .testTag("btn_retry"),
+                )
+                TvButton(
+                    label = stringResource(R.string.browse_back_to_sources),
+                    onClick = onBack,
+                    variant = ButtonVariant.GHOST,
+                    modifier = Modifier.testTag("btn_error_back"),
+                )
+            }
         }
     }
 }

@@ -166,6 +166,8 @@
     <string name="guide_status_failed">Programtablån kunde inte hämtas</string>
     <string name="guide_status_loading">Hämtar programtablå…</string>
     <string name="guide_partial">" · visar ett urval"</string>
+    <!-- Längden på det hämtade guidefönstret, t.ex. "24 timmar". -->
+    <string name="guide_window_hours">%1$d timmar</string>
     <string name="guide_pan_back">◀ 3 t</string>
     <string name="guide_pan_now">Nu</string>
     <string name="guide_pan_forward">3 t ▶</string>
@@ -254,6 +256,7 @@
     <string name="m3u_url_label">Spellistans URL (http/https)</string>
     <string name="m3u_name_default">M3U-spellista</string>
     <string name="error_url_required">Ange en URL.</string>
+    <string name="error_url_invalid">Ange en giltig adress som börjar med http:// eller https:// (t.ex. https://panel.example:8080/get.php?username=du&amp;password=hemlig&amp;type=m3u_plus).</string>
 
     <string name="login_add_title">Lägg till Xtream Codes</string>
     <string name="login_edit_title">Redigera Xtream-profil</string>
@@ -312,7 +315,10 @@
 
     <!-- Player -->
     <string name="player_buffering">Buffrar…</string>
+    <string name="player_reconnecting">Ansluter igen (försök %1$d av %2$d)…</string>
     <string name="player_trying_next">Formatet fungerade inte – testar nästa tillgängliga format…</string>
+    <string name="player_network_offline">Ingen internetanslutning. Uppspelningen fortsätter när anslutningen är tillbaka.</string>
+    <string name="player_network_waiting">Väntar på internetanslutningen…</string>
     <string name="player_resume_from">Fortsätter från %1$s</string>
     <string name="player_error_title">Kunde inte spela upp ”%1$s”.</string>
     <string name="player_error_all_formats">Alla %1$d format som leverantören anger nekades.</string>
@@ -327,13 +333,30 @@
     <string name="player_channel_next">Kanal +</string>
     <string name="player_live">live</string>
     <string name="player_time">%1$s / %2$s</string>
+    <string name="player_seek_rail">Sök i filmen</string>
     <string name="player_close_description">Stäng uppspelningen</string>
     <string name="player_reason_http">Servern nekade åtkomst till strömmen (HTTP-fel). Kontrollera konto och anslutningsgräns.</string>
     <string name="player_reason_network">Nätverksfel: servern gick inte att nå.</string>
+    <string name="player_reason_timeout">Servern slutade svara. Anslutningen tog för lång tid.</string>
     <string name="player_reason_not_found">Strömmen finns inte längre på servern.</string>
     <string name="player_reason_parse">Strömformatet kunde inte tolkas av spelaren.</string>
     <string name="player_reason_decoder">Enheten saknar dekoder för strömmen (codec).</string>
     <string name="player_reason_code">Teknisk felkod: %1$s.</string>
+    <string name="player_settings">Spår</string>
+    <string name="player_settings_title">Ljud, undertext och bild</string>
+    <string name="player_settings_close">Klar</string>
+    <string name="player_audio_tracks">Ljud</string>
+    <string name="player_text_tracks">Undertexter</string>
+    <string name="player_text_off">Av</string>
+    <string name="player_no_audio_tracks">Strömmen har bara ett ljudspår.</string>
+    <string name="player_no_text_tracks">Strömmen har inga undertexter.</string>
+    <string name="player_track_number">Spår %1$d</string>
+    <string name="player_track_forced">Tvingad</string>
+    <string name="player_track_external">Extern</string>
+    <string name="player_video_scale">Bildformat</string>
+    <string name="player_scale_fit">Anpassa</string>
+    <string name="player_scale_fill">Fyll</string>
+    <string name="player_scale_zoom">Beskär</string>
 
     <!-- Live TV -->
     <string name="live_count">%1$d av %2$d kanaler</string>
@@ -406,6 +429,8 @@
     <string name="settings_playback_engine">Media3 / ExoPlayer (HLS, DASH, MP4, MKV)</string>
     <string name="settings_delete_title">Ta bort profilen?</string>
     <string name="settings_delete_body">”%1$s” och dess sparade uppgifter tas bort från enheten. Favoriter för profilen tas också bort.</string>
+    <string name="sources_delete_title">Ta bort profilen?</string>
+    <string name="sources_delete_body">”%1$s” tas bort från enheten tillsammans med favoriter, tittarhistorik och cachade kataloger för profilen.</string>
     <string name="settings_keystore_value">Android Keystore</string>
 
     <plurals name="settings_item_count">
@@ -480,4 +505,10 @@
     <string name="validation_server_invalid">Ogiltig serveradress. Använd http:// eller https://, valfri port och ingen sökväg (t.ex. http://panel.example:8080).</string>
     <string name="validation_username_required">Ange användarnamn.</string>
     <string name="validation_password_required">Ange lösenord.</string>
+
+    <!-- Media session notification -->
+    <string name="notification_channel_playback">Uppspelning</string>
+    <string name="notification_channel_playback_description">Visar vad som spelas och låter dig pausa.</string>
+    <string name="notification_action_play">Spela</string>
+    <string name="notification_action_pause">Pausa</string>
 </resources>

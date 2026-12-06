@@ -32,7 +32,13 @@ class M3uPlaylistRepository(
                 )
             }
         } else {
-            http.get(source.url)
+            // The form refuses a bad address when it is typed; a profile can also arrive from an
+            // older version or a hand-edited store, so the boundary that actually fetches it
+            // applies the same rule instead of handing OkHttp something it can only crash on.
+            if (!M3uUrl.isValid(source.url)) {
+                throw PlaylistReadException(UserMessage(R.string.error_url_invalid))
+            }
+            http.get(M3uUrl.normalize(source.url))
         }
         val playlist = M3uParser.parse(content, source.id)
         if (playlist.channels.isEmpty()) throw EmptyPlaylistException()

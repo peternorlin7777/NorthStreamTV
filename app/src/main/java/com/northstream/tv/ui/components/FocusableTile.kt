@@ -1,6 +1,7 @@
 package com.northstream.tv.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,8 +22,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Motion
 import com.northstream.tv.ui.theme.PanelEdge
 import com.northstream.tv.ui.theme.Pill
+import com.northstream.tv.ui.theme.Radius
 import com.northstream.tv.ui.theme.SurfaceDark
 import com.northstream.tv.ui.theme.SurfaceRaised
 
@@ -30,8 +33,11 @@ import com.northstream.tv.ui.theme.SurfaceRaised
  * Focusable container used for channel cards, source rows and category chips.
  *
  * Focus visuals are drawn manually on top of foundation + tv-material so D-pad focus is
- * predictable: the focused item lifts slightly, is tinted with the accent and gets a bright ring,
- * which stays visible both on a poster and on a dark panel.
+ * predictable: the focused item lifts, is tinted with the accent and gets a bright ring, which
+ * stays visible both on a poster and on a dark panel.
+ *
+ * The lift is a scale on a graphics layer rather than a layout change, so moving along a row of
+ * twenty posters never re-measures the row and never makes the neighbouring cards jump.
  */
 @Composable
 fun FocusableTile(
@@ -46,17 +52,24 @@ fun FocusableTile(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.045f else 1f, label = "tileScale")
-    val shape = RoundedCornerShape(12.dp)
-    val backgroundColor = when {
-        focused -> Accent.copy(alpha = 0.16f)
+    val scale = focusScale(focused)
+    val shape = RoundedCornerShape(Radius.md)
+
+    val background = when {
+        focused && transparent -> Color.Transparent
+        focused -> Accent.copy(alpha = 0.14f)
         transparent -> Color.Transparent
         selected -> SurfaceRaised
-        else -> SurfaceDark.copy(alpha = 0.75f)
+        else -> SurfaceDark.copy(alpha = 0.72f)
     }
+    val animatedBackground by animateColorAsState(
+        targetValue = background,
+        animationSpec = tween(Motion.QUICK_MS),
+        label = "tileBackground",
+    )
     val borderColor = when {
         focused -> Pill
-        selected -> Accent.copy(alpha = 0.8f)
+        selected -> Accent.copy(alpha = 0.75f)
         transparent -> Color.Transparent
         else -> PanelEdge
     }
@@ -68,7 +81,7 @@ fun FocusableTile(
                 scaleY = scale
             }
             .clip(shape)
-            .background(backgroundColor)
+            .background(animatedBackground)
             .border(
                 width = if (focused) 2.dp else 1.dp,
                 color = borderColor,

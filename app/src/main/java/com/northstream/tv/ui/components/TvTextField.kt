@@ -1,5 +1,8 @@
 package com.northstream.tv.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,28 +14,49 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.northstream.tv.ui.deviceForm
+import com.northstream.tv.ui.DeviceForm
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Motion
+import com.northstream.tv.ui.theme.PanelEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.SurfaceDark
+import com.northstream.tv.ui.theme.SurfaceRaised
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /**
  * Minimal TV-friendly text field.
@@ -42,6 +66,18 @@ import com.northstream.tv.ui.theme.TextPrimary
  *
  * [showLabel] false collapses the field into a single row where the label doubles as a
  * placeholder, which is what the catalog column uses so its controls stay compact.
+ *
+ * The field is a dark surface that *lifts* when it holds focus: the fill brightens and the ring
+ * turns accent. On a television the focused field has to be obvious from three metres away, and a
+ * 1 dp border change is not.
+ *
+ * A text field swallows the vertical arrows to move the caret, so a form of several fields cannot
+ * be walked with a remote unless the field is told where up and down go. [upFocus] and [downFocus]
+ * are optional: when both are null the previous behaviour (the field keeps the arrows) is
+ * unchanged, which is what a lone search box wants.
+ *
+ * [onFocusChange] reports the same focus state the border and ring follow, for callers that have to
+ * know whether typing owns the remote (the live search box pauses the channel keys then).
  */
 @Composable
 fun TvTextField(
@@ -52,24 +88,55 @@ fun TvTextField(
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     showLabel: Boolean = true,
+    upFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
-    val shape = RoundedCornerShape(10.dp)
+    val focusManager = LocalFocusManager.current
+    // The caret decides whether an arrow edits the text or leaves the field, so the field keeps
+    // a TextFieldValue internally while callers keep passing and receiving a plain String.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(value)) }
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) fieldValue = TextFieldValue(value, TextRange(value.length))
+    }
+    // On a television the soft keyboard is a full-screen overlay that owns the D-pad. Opening it
+    // as soon as the field takes focus therefore trapped the remote in the first field of a form:
+    // every DOWN went to the keyboard. A phone has no such conflict, so it keeps the old behaviour.
+    val context = LocalContext.current
+    val television = remember(context) { context.deviceForm() == DeviceForm.TELEVISION }
+    val shape = RoundedCornerShape(Radius.sm)
+
+    val fill by animateColorAsState(
+        targetValue = if (focused) SurfaceRaised else SurfaceDark,
+        animationSpec = tween(Motion.QUICK_MS),
+        label = "fieldFill",
+    )
+    val ring by animateColorAsState(
+        targetValue = if (focused) Accent else PanelEdge,
+        animationSpec = tween(Motion.FOCUS_MS),
+        label = "fieldRing",
+    )
 
     Column {
         if (showLabel) {
             Text(
-                text = label,
-                style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                text = label.uppercase(),
+                style = Type.eyebrow.copy(color = if (focused) Accent else TextMuted, letterSpacing = 1.2.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Space.xs))
         }
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = fieldValue,
+            onValueChange = { updated ->
+                fieldValue = updated
+                onValueChange(updated.text)
+            },
             singleLine = true,
-            textStyle = TextStyle(fontSize = 17.sp, color = TextPrimary),
+            textStyle = Type.body.copy(fontSize = 16.sp, color = TextPrimary),
             cursorBrush = SolidColor(Accent),
             visualTransformation = if (isPassword) {
                 PasswordVisualTransformation()
@@ -81,13 +148,75 @@ fun TvTextField(
             // itself, so `focusRequester(...).requestFocus()` really targets this field.
             modifier = modifier
                 .fillMaxWidth()
+                // Only claims the arrows when the caller named a neighbour: a search field keeps
+                // its caret movement, a form field hands the D-pad to the next field.
+                .then(
+                    if (upFocus != null || downFocus != null) {
+                        Modifier
+                            .focusProperties {
+                                upFocus?.let { up = it }
+                                downFocus?.let { down = it }
+                            }
+                            // A focused text field consumes the vertical arrows for cursor movement
+                            // before the focus system sees them, so the neighbour has to be picked
+                            // in the preview pass. Only fields that were given a neighbour do this.
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionUp, Key.DirectionDown -> {
+                                        val target = if (event.key == Key.DirectionUp) upFocus else downFocus
+                                        target != null && runCatching { target.requestFocus() }.isSuccess
+                                    }
+                                    // With no keyboard on screen yet, OK opens it for this field.
+                                    Key.DirectionCenter, Key.Enter -> {
+                                        if (television) keyboard?.show()
+                                        television
+                                    }
+                                    else -> false
+                                }
+                            }
+                    } else {
+                        // A lone field (the catalog and search filters) had no way out: a
+                        // single-line BasicTextField consumes every arrow for the caret, so the
+                        // D-pad could not leave it at all. Up and down hand the key back to the
+                        // focus system, which moves to the nearest chip, result or poster; left
+                        // and right keep moving the caret, which is what typing needs.
+                        Modifier.onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            val caret = fieldValue.selection
+                            val direction = when (event.key) {
+                                Key.DirectionUp -> FocusDirection.Up
+                                Key.DirectionDown -> FocusDirection.Down
+                                // At the edge of the text there is no caret movement left to do,
+                                // so the arrow goes back to the focus system and the rail or the
+                                // neighbouring control stays reachable.
+                                Key.DirectionLeft -> if (caret.collapsed && caret.start == 0) {
+                                    FocusDirection.Left
+                                } else {
+                                    null
+                                }
+                                Key.DirectionRight -> if (caret.collapsed && caret.end == fieldValue.text.length) {
+                                    FocusDirection.Right
+                                } else {
+                                    null
+                                }
+                                else -> null
+                            } ?: return@onPreviewKeyEvent false
+                            focusManager.moveFocus(direction)
+                            true
+                        }
+                    },
+                )
                 .onFocusChanged {
                     focused = it.isFocused
-                    if (it.isFocused) keyboard?.show()
+                    onFocusChange(it.isFocused)
+                    if (it.isFocused && !television) keyboard?.show()
                 }
+                .clip(shape)
+                .background(fill)
                 .border(
                     width = if (focused) 2.dp else 1.dp,
-                    color = if (focused) Accent else Color(0x33FFFFFF),
+                    color = ring,
                     shape = shape,
                 )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -96,7 +225,7 @@ fun TvTextField(
                     if (!showLabel && value.isEmpty()) {
                         Text(
                             text = label,
-                            style = TextStyle(fontSize = 15.sp, color = TextMuted),
+                            style = Type.body.copy(color = TextMuted),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

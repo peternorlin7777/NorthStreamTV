@@ -1,6 +1,9 @@
 package com.northstream.tv.ui.sources
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,19 +25,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.northstream.tv.R
 import com.northstream.tv.core.UserMessage
@@ -47,14 +49,18 @@ import com.northstream.tv.data.xtream.XtreamLoginDraft
 import com.northstream.tv.data.xtream.XtreamLoginField
 import com.northstream.tv.data.xtream.XtreamLoginValidator
 import com.northstream.tv.ui.components.BannerTone
+import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.StatusBanner
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.accountSummary
 import com.northstream.tv.ui.components.requestFocusWhenReady
-import com.northstream.tv.ui.theme.SurfaceDark
-import com.northstream.tv.ui.theme.TextMuted
-import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Danger
+import com.northstream.tv.ui.theme.Glass
+import com.northstream.tv.ui.theme.GlassEdge
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
+import com.northstream.tv.ui.theme.Type
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -65,6 +71,10 @@ import kotlinx.coroutines.launch
  * `Anslut` verifies the credentials against `player_api.php` and shows the account status;
  * `Spara` stores the profile on the device. The password is masked by default and can only be
  * revealed with the explicit toggle.
+ *
+ * The form is a glass card with the actions pinned to the bottom: a viewer filling in a URL with a
+ * remote must never have to scroll to find "Anslut". Errors appear where the field is, not in a
+ * toast, so the eye never leaves the form.
  */
 @Composable
 fun XtreamLoginDialog(
@@ -87,10 +97,21 @@ fun XtreamLoginDialog(
     var saveError by remember { mutableStateOf<UserMessage?>(null) }
 
     val scope = rememberCoroutineScope()
-    val firstFieldFocus = remember { FocusRequester() }
+
+    // A remote has no Tab key, so the form names every neighbour itself: down walks the fields in
+    // the order they are read, and up from the action row returns to the last field. Without this
+    // a text field keeps the vertical arrows for the caret and the viewer is stuck in field one.
+    val nameFocus = remember { FocusRequester() }
+    val serverFocus = remember { FocusRequester() }
+    val usernameFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
+    val toggleFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val saveFocus = remember { FocusRequester() }
+    val connectFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        firstFieldFocus.requestFocusWhenReady()
+        serverFocus.requestFocusWhenReady()
     }
 
     fun currentDraft() = XtreamLoginDraft(
@@ -115,46 +136,52 @@ fun XtreamLoginDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            colors = SurfaceDefaults.colors(
-                containerColor = SurfaceDark,
-                contentColor = TextPrimary,
-            ),
+        val shape = RoundedCornerShape(Radius.lg)
+        Box(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .widthIn(max = 760.dp)
-                .fillMaxHeight(0.92f),
+                .fillMaxSize()
+                .background(Color(0xC902050A)),
+            contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(26.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .fillMaxWidth(0.94f)
+                    .widthIn(max = 760.dp)
+                    .fillMaxHeight(0.92f)
+                    .clip(shape)
+                    .background(Glass)
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color.Transparent)),
+                    )
+                    .border(1.dp, GlassEdge, shape)
+                    .padding(Space.xl),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Text(
                     text = stringResource(
                         if (existing == null) R.string.login_add_title else R.string.login_edit_title,
                     ),
-                    style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                    style = Type.headline,
                 )
                 Text(
                     text = stringResource(R.string.login_intro),
-                    style = TextStyle(fontSize = 13.sp, color = TextMuted),
+                    style = Type.caption,
                 )
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     TvTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = stringResource(R.string.login_profile_name),
+                        downFocus = serverFocus,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(nameFocus)
                             .testTag("field_xtream_name"),
                     )
 
@@ -166,9 +193,11 @@ fun XtreamLoginDialog(
                         },
                         label = stringResource(R.string.login_server),
                         keyboardType = KeyboardType.Uri,
+                        upFocus = nameFocus,
+                        downFocus = usernameFocus,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(firstFieldFocus)
+                            .focusRequester(serverFocus)
                             .testTag("field_xtream_server"),
                     )
                     FieldError(errors[XtreamLoginField.SERVER])
@@ -180,8 +209,11 @@ fun XtreamLoginDialog(
                             errors = errors - XtreamLoginField.USERNAME
                         },
                         label = stringResource(R.string.login_username),
+                        upFocus = serverFocus,
+                        downFocus = passwordFocus,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(usernameFocus)
                             .testTag("field_xtream_username"),
                     )
                     FieldError(errors[XtreamLoginField.USERNAME])
@@ -195,8 +227,11 @@ fun XtreamLoginDialog(
                         label = stringResource(R.string.login_password),
                         isPassword = !showPassword,
                         keyboardType = KeyboardType.Password,
+                        upFocus = usernameFocus,
+                        downFocus = toggleFocus,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(passwordFocus)
                             .testTag("field_xtream_password"),
                     )
                     Row(
@@ -209,7 +244,15 @@ fun XtreamLoginDialog(
                                 if (showPassword) R.string.login_hide_password else R.string.login_show_password,
                             ),
                             onClick = { showPassword = !showPassword },
-                            modifier = Modifier.testTag("btn_toggle_password"),
+                            variant = ButtonVariant.GHOST,
+                            compact = true,
+                            modifier = Modifier
+                                .focusRequester(toggleFocus)
+                                .focusProperties {
+                                    up = passwordFocus
+                                    down = cancelFocus
+                                }
+                                .testTag("btn_toggle_password"),
                         )
                     }
                     FieldError(errors[XtreamLoginField.PASSWORD])
@@ -250,12 +293,16 @@ fun XtreamLoginDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(Space.md, Alignment.End),
                 ) {
                     TvButton(
                         label = stringResource(R.string.cancel),
                         onClick = onDismiss,
-                        modifier = Modifier.testTag("btn_cancel"),
+                        variant = ButtonVariant.GHOST,
+                        modifier = Modifier
+                            .focusRequester(cancelFocus)
+                            .focusProperties { up = passwordFocus }
+                            .testTag("btn_cancel"),
                     )
                     TvButton(
                         label = stringResource(R.string.save),
@@ -273,7 +320,10 @@ fun XtreamLoginDialog(
                                 )
                             }
                         },
-                        modifier = Modifier.testTag("btn_save"),
+                        modifier = Modifier
+                            .focusRequester(saveFocus)
+                            .focusProperties { up = passwordFocus }
+                            .testTag("btn_save"),
                     )
                     TvButton(
                         label = stringResource(
@@ -299,7 +349,11 @@ fun XtreamLoginDialog(
                                 }
                             }
                         },
-                        modifier = Modifier.testTag("btn_connect"),
+                        variant = ButtonVariant.PRIMARY,
+                        modifier = Modifier
+                            .focusRequester(connectFocus)
+                            .focusProperties { up = passwordFocus }
+                            .testTag("btn_connect"),
                     )
                 }
             }
@@ -312,6 +366,6 @@ private fun FieldError(message: UserMessage?) {
     if (message == null) return
     Text(
         text = message.text(),
-        style = TextStyle(fontSize = 12.sp, color = androidx.compose.ui.graphics.Color(0xFFFF8A80)),
+        style = Type.caption.copy(color = Danger),
     )
 }

@@ -5,42 +5,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
-/** Light blue accent used for playing state, progress and highlights. */
-val Accent = Color(0xFF4FC3F7)
-val AccentSoft = Color(0xFF9BDCFF)
-
-/** Receiver background: near-black navy, the way a set-top box paints its chrome. */
-val Background = Color(0xFF050E17)
-val BackgroundDeep = Color(0xFF02070C)
-
-/** Panels: the channel list, info column and dialogs sit on these. */
-val SurfaceDark = Color(0xFF0B2133)
-val SurfaceRaised = Color(0xFF16374E)
-val PanelEdge = Color(0x33FFFFFF)
-
-/** Selection: a solid white pill with dark text, as in the reference receiver UI. */
-val Pill = Color(0xFFF4F7FA)
-val OnPill = Color(0xFF071A29)
-
-val TextPrimary = Color(0xFFF2F6FA)
-val TextSecondary = Color(0xFFC2D3E0)
-val TextMuted = Color(0xFF8AA3B6)
-
-/** Scrim painted over the home artwork so the rail and text stay readable. */
-val ArtworkScrim = Color(0xE6050E17)
-
+/**
+ * The app theme.
+ *
+ * The palette itself lives in [Tokens.kt] and the type scale in [Type.kt]; this file only wires the
+ * tokens into Compose for TV's `MaterialTheme`, so components that read from the theme and
+ * components that read the tokens directly always agree.
+ *
+ * Deliberately dark only: a television is watched in a dark room and a light variant would fight
+ * every poster in the catalog.
+ */
 private val NorthStreamColorScheme = darkColorScheme(
     primary = Accent,
-    onPrimary = Color(0xFF00131C),
-    secondary = Color(0xFF80CBC4),
+    onPrimary = OnPill,
+    primaryContainer = AccentDeep,
+    onPrimaryContainer = TextPrimary,
+    secondary = AccentSoft,
+    onSecondary = OnPill,
     background = Background,
     onBackground = TextPrimary,
     surface = SurfaceDark,
     onSurface = TextPrimary,
+    surfaceVariant = SurfaceRaised,
     onSurfaceVariant = TextSecondary,
+    border = PanelEdge,
+    inverseSurface = Pill,
+    inverseOnSurface = OnPill,
 )
 
-/** TV-first dark theme. Compose for TV's MaterialTheme is used throughout the app. */
 @Composable
 fun NorthStreamTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -48,3 +40,6 @@ fun NorthStreamTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Convenience for surfaces that need a translucent variant of a token. */
+fun Color.onDark(alpha: Float = 0.14f): Color = copy(alpha = alpha)

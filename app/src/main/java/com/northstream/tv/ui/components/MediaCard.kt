@@ -1,6 +1,7 @@
 package com.northstream.tv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,16 +15,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,19 +38,26 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.Glass
 import com.northstream.tv.ui.theme.OnPill
+import com.northstream.tv.ui.theme.Pill
+import com.northstream.tv.ui.theme.Radius
+import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.SurfaceDark
-import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
+import com.northstream.tv.ui.theme.Type
 
 /**
  * Shared card for channels, movies, series and guide rows.
  *
- * Posters use a fixed 2:3 area and a single lazy-loaded image, so a catalog with tens of
- * thousands of entries only ever composes (and decodes) what is on screen. The card itself is
- * transparent: the artwork carries the layout and focus adds a bright ring, which reads like a
- * receiver poster wall rather than a stack of boxes. The favourite star is its own focus target,
- * so it is reachable with the D-pad as well as with a tap.
+ * Posters use a fixed 2:3 area and a single lazily-loaded image, so a catalog with tens of thousands
+ * of entries only ever composes (and decodes) what is on screen. The card itself is transparent:
+ * the artwork carries the layout and focus adds a bright ring, which reads like a receiver poster
+ * wall rather than a stack of boxes. The favourite star is its own focus target, so it is reachable
+ * with the D-pad as well as with a tap.
+ *
+ * Type and spacing come from the shared scale, so a poster in Hem, Filmer and Favoriter is the same
+ * size and weight everywhere.
  */
 @Composable
 fun MediaCard(
@@ -54,6 +67,8 @@ fun MediaCard(
     favorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: (() -> Unit)? = null,
+    /** Reports focus so a row can remember the card a viewer came back to. */
+    onFocused: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     poster: Boolean = false,
     progress: Float? = null,
@@ -65,13 +80,14 @@ fun MediaCard(
         onClick = onClick,
         transparent = true,
         contentPadding = 6,
+        onFocused = onFocused,
         modifier = modifier.then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (poster) POSTER_RATIO else WIDE_RATIO)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(Radius.md))
                 .background(SurfaceDark),
             contentAlignment = Alignment.Center,
         ) {
@@ -90,20 +106,30 @@ fun MediaCard(
                 )
             }
 
+            // A short scrim under the top corners keeps the badge and the star readable on a bright
+            // poster without dimming the artwork itself.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.34f)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0x66000000), Color.Transparent),
+                        ),
+                    ),
+            )
+
             badge?.let { label ->
                 Text(
                     text = label,
-                    style = TextStyle(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = OnPill,
-                    ),
+                    style = Type.eyebrow.copy(fontSize = 9.sp, letterSpacing = 1.1.sp),
+                    color = OnPill,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .padding(Space.sm)
+                        .clip(RoundedCornerShape(Radius.xs))
                         .background(Accent)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
                 )
             }
 
@@ -113,24 +139,27 @@ fun MediaCard(
                 val favoriteDescription = stringResource(
                     if (favorite) R.string.favorite_remove else R.string.favorite_add,
                 )
+                // The star sits inside the card, so the direction search can only ever land on it
+                // by accident (for instance to the right of the last card in a row) and the viewer
+                // would see an invisible focus stop. It stays a tap target and is taken out of the
+                // D-pad order; favouriting with the remote is the card's detail pane.
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .padding(Space.xs)
                         .then(if (favoriteTestTag != null) Modifier.testTag(favoriteTestTag) else Modifier)
                         .clip(CircleShape)
-                        .background(Color(0x99000000))
+                        .background(Glass)
+                        .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                        .focusProperties { canFocus = false }
                         .clickable(onClick = toggle)
-                        .semantics {
-                            contentDescription = favoriteDescription
-                        }
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .semantics { contentDescription = favoriteDescription }
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = if (favorite) "★" else "☆",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            color = if (favorite) Accent else TextPrimary.copy(alpha = 0.85f),
-                        ),
+                        style = Type.caption.copy(fontSize = 13.sp),
+                        color = if (favorite) Accent else TextPrimary.copy(alpha = 0.9f),
                     )
                 }
             }
@@ -141,23 +170,23 @@ fun MediaCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color(0x66000000)),
+                        .background(Color(0x77000000)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(value.coerceIn(0f, 1f))
-                            .background(Accent),
+                            .background(Brush.horizontalGradient(listOf(Accent, Accent.copy(alpha = 0.7f)))),
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(7.dp))
+        Spacer(modifier = Modifier.height(Space.sm))
 
         Text(
             text = title,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TextPrimary),
+            style = Type.cardTitle.copy(fontWeight = FontWeight.Medium),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -165,7 +194,7 @@ fun MediaCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = subtitle.orEmpty(),
-                style = TextStyle(fontSize = 11.sp, color = TextMuted),
+                style = Type.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
