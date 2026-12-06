@@ -75,3 +75,31 @@ påverkas. Assets laddades upp av workflowen, inte för hand.
 * Inga hemligheter tillagda; signeringsnyckeln är oförändrad och är projektets avsiktliga debugnyckel.
 * Ingen spelar-, EPG- eller favoritlogik ändrad i den här fasen.
 * `v2.0.0`-releasen samt den rullande `latest`-releasen lämnades orörda.
+
+## 7. Publicerad release
+
+| Fält | Värde |
+| --- | --- |
+| Branch / commit | `main` / `f37cece464166ad770c4fb86fdf3838681bbbf6f` |
+| Release | https://github.com/peternorlin7777/NorthStreamTV/releases/tag/v2.1.0 |
+| Titel | NorthStream TV 2.1.0 – Testrelease |
+| Typ | GitHub prerelease (`isPrerelease: true`, `isLatest: false`) |
+| APK-asset | `NorthStreamTV-2.1.0.apk`, 16 787 363 byte, `sha256:e9be69489f696d535d09169569fbe3322fb7d163b88dd9724f9686733fb7a3b1` |
+| Checksumme-asset | `NorthStreamTV-2.1.0.apk.sha256`, 90 byte, `sha256:51f9e647a3a662e64559a57cd51cc24471d7419c10de611549fd060010e36ffb` |
+| Direktlänk APK | https://github.com/peternorlin7777/NorthStreamTV/releases/download/v2.1.0/NorthStreamTV-2.1.0.apk |
+| Direktlänk checksumma | https://github.com/peternorlin7777/NorthStreamTV/releases/download/v2.1.0/NorthStreamTV-2.1.0.apk.sha256 |
+| Uppladdnings-workflow | `upload-v2.1-release-asset.yml`, run `47707741885`, `workflow_dispatch` på `main`, conclusion **success** (2026-12-06 22:04 UTC) |
+
+Workflowens logg bekräftade storlek och hash före uppladdning och jämförde därefter GitHubs
+`digest` för båda assets; båda stämde. Releasen är en prerelease och `make_latest` sattes till
+`false`, så "Latest"-markeringen ligger kvar på v2.0.0.
+
+Kontroll efter publicering:
+
+* `v2.0.0`: `isLatest: true`, asset `NorthStreamTV-2.0.0.apk` 17 217 091 byte,
+  `sha256:6ff39fdc…c80ae`, `updatedAt 2026-12-06T19:41:49Z` – oförändrad.
+* `latest`: `isLatest: false`, asset `northstream-tv.apk` 15 620 463 byte,
+  `sha256:0d1b9b99…ec299`, `updatedAt 2026-11-19T11:56:44Z` – oförändrad, inget nytt bygge startade
+  eftersom commiten har `[skip ci]`.
+* `v2.1.0`: `isPrerelease: true`, `isLatest: false`, två assets med samma storlekar och digest som
+  de lokala filerna.
