@@ -166,6 +166,11 @@ fun LivePane(
     }
     val categories = state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
     val categoryFilter = rememberCategoryFilter(categories)
+    // Saved groups first, the provider's own order kept inside both halves. The filtered list is
+    // ordered too, so searching groups never changes the reading order a viewer has learned.
+    val orderedGroupNames = remember(categoryFilter.matches, favorites) {
+        orderGroups(categoryFilter.matches, GroupScope.LIVE, favorites.asSet())
+    }
     // Same rule as the catalog: favourites only narrow this list while the favourite filter is
     // on, so a star must not re-filter the channels the viewer is searching in.
     val favouriteFilterKey = if (uiState.onlyFavorites) favorites else null
@@ -225,7 +230,7 @@ fun LivePane(
         if (state !is Loadable.Ready || ordered.isEmpty() || focusRestore.key != null) {
             return@LaunchedEffect
         }
-        val index = uiState.category?.let { categoryFilter.matches.indexOf(it) } ?: -1
+        val index = uiState.category?.let { orderedGroupNames.indexOf(it) } ?: -1
         if (index >= 0) {
             groupListState.scrollToItem(index + 3)
             if (!focusGranted) focusGranted = selectedGroupFocus.requestFocusWhenReady()
@@ -350,7 +355,7 @@ fun LivePane(
                     LiveGroupColumn(
                         channels = channels,
                         visibleCount = visible.size,
-                        categories = categoryFilter.matches,
+                        categories = orderedGroupNames,
                         categoryQuery = categoryFilter.query,
                         onCategoryQueryChange = categoryFilter.onQueryChange,
                         uiState = uiState,
@@ -489,6 +494,31 @@ private fun LiveGroupColumn(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
+    // Toggling a star moves the row to the top of the list. The focus is put back on the control
+    // that was used once the new order is composed, so the remote never ends up outside the rail.
+    val starFocus = remember { FocusRequester() }
+    val pillFocus = remember { FocusRequester() }
+    var pendingStarFocus by remember { mutableStateOf<String?>(null) }
+    var pendingPillFocus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(favorites, categories, pendingStarFocus, pendingPillFocus) {
+        val starName = pendingStarFocus
+        val pillName = pendingPillFocus
+        val name = starName ?: pillName ?: return@LaunchedEffect
+        val index = categories.indexOf(name)
+        if (index >= 0) {
+            // Three header rows precede the groups: the filter field, Alla and Favoriter.
+            listState.scrollToItem(index + 3)
+            if (starName != null) {
+                starFocus.requestFocusWhenReady()
+            } else {
+                pillFocus.requestFocusWhenReady()
+            }
+        }
+        pendingStarFocus = null
+        pendingPillFocus = null
+    }
+
     val countText = buildString {
         append(stringResource(R.string.live_count, visibleCount, channels.size))
         fetchedAt?.let { fetched ->
@@ -659,27 +689,57 @@ private fun LiveGroupColumn(
                 val groupKey = GroupKey.of(GroupScope.LIVE, category)
                 val selectedGroup = uiState.category == category
                 Column {
-                    CategoryRow(
-                        label = category,
-                        selected = selectedGroup,
-                        starred = groupKey != null && favorites.contains(groupKey.key),
-                        onClick = { onUiStateChange(uiState.copy(category = category)) },
-                        modifier = Modifier
-                            .then(
-                                if (selectedGroup) {
-                                    Modifier.focusRequester(selectedGroupFocus)
-                                } else {
-                                    Modifier
+                    // The star is a sibling of the row, not a child: left/right on the remote moves
+                    // between the group and its favourite without selecting anything.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CategoryRow(
+                            label = category,
+                            selected = selectedGroup,
+                            starred = false,
+                            onClick = { onUiStateChange(uiState.copy(category = category)) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (selectedGroup) {
+                                        Modifier.focusRequester(selectedGroupFocus)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .testTag("live_category_$category"),
+                        )
+                        if (groupKey != null) {
+                            GroupFavoriteStar(
+                                starred = favorites.contains(groupKey.key),
+                                onClick = {
+                                    pendingStarFocus = category
+                                    onToggleFavorite(groupKey.key)
                                 },
+                                testTag = "live_group_star_$category",
+                                focusRequester = starFocus.takeIf {
+                                    pendingStarFocus == category
+                                },
+                                modifier = Modifier.padding(end = 4.dp),
                             )
-                            .testTag("live_category_$category"),
-                    )
+                        }
+                    }
                     if (selectedGroup && groupKey != null) {
                         GroupSavePill(
                             saved = favorites.contains(groupKey.key),
-                            onClick = { onToggleFavorite(groupKey.key) },
+                            onClick = {
+                                pendingPillFocus = category
+                                onToggleFavorite(groupKey.key)
+                            },
                             testTag = "live_group_save",
-                            modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 6.dp),
+                            modifier = Modifier
+                                .padding(start = 10.dp, top = 4.dp, bottom = 6.dp)
+                                .then(
+                                    if (pendingPillFocus == category) {
+                                        Modifier.focusRequester(pillFocus)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         )
                     }
                 }

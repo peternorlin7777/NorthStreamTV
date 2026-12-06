@@ -61,6 +61,7 @@ import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
@@ -503,6 +504,7 @@ fun MobileLibraryScreen(
                                     emptyMessage = stringResource(R.string.catalog_empty_movies),
                                     emptyHint = stringResource(R.string.catalog_empty_movies_hint),
                                     favoriteScope = "vod",
+                                    groupScope = GroupScope.MOVIES,
                                     favorites = favorites,
                                     onToggleFavorite = ::toggleFavorite,
                                     onRetry = viewModel::retryMovies,
@@ -548,6 +550,7 @@ fun MobileLibraryScreen(
                                     emptyMessage = stringResource(R.string.catalog_empty_series),
                                     emptyHint = stringResource(R.string.catalog_empty_series_hint),
                                     favoriteScope = "series",
+                                    groupScope = GroupScope.SERIES,
                                     favorites = favorites,
                                     onToggleFavorite = ::toggleFavorite,
                                     onRetry = viewModel::retrySeries,

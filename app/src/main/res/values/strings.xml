@@ -79,6 +79,8 @@
     <string name="catalog_no_groups">No groups match</string>
     <string name="group_save">Save group</string>
     <string name="group_remove">Remove group</string>
+    <string name="group_favorite_add">Add group to favorites</string>
+    <string name="group_favorite_remove">Remove group from favorites</string>
     <string name="catalog_favorites_on">★ Favorites</string>
     <string name="catalog_favorites_off">☆ Favorites</string>
     <string name="catalog_fetched_at">fetched %1$s</string>

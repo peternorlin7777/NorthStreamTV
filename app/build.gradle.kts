@@ -14,8 +14,10 @@ android {
         // Android TV 7.0+. Kept low so cheap TV boxes and phones can install the APK.
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "2.0.0"
+        // Fas 11.1: testrelease med gruppfavoriter. Samma applicationId och signeringsnyckel som
+        // 2.0.0 (versionCode 5), sa APK:n installeras som en uppdatering och appdata bevaras.
+        versionCode = 6
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

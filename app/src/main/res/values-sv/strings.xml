@@ -78,6 +78,8 @@
     <string name="catalog_no_groups">Inga grupper matchar</string>
     <string name="group_save">Spara gruppen</string>
     <string name="group_remove">Ta bort gruppen</string>
+    <string name="group_favorite_add">Lägg till gruppen i favoriter</string>
+    <string name="group_favorite_remove">Ta bort gruppen från favoriter</string>
     <string name="catalog_favorites_on">★ Favoriter</string>
     <string name="catalog_favorites_off">☆ Favoriter</string>
     <string name="catalog_fetched_at">hämtad %1$s</string>

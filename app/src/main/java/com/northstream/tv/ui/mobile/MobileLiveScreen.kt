@@ -34,6 +34,7 @@ import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.epg.MiniEpg
 import com.northstream.tv.data.epg.miniEpgByChannel
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.ui.components.EmptyPane
 import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.LoadingPane
@@ -41,6 +42,8 @@ import com.northstream.tv.ui.library.CatalogData
 import com.northstream.tv.ui.library.CatalogRefresh
 import com.northstream.tv.ui.library.CatalogUiState
 import com.northstream.tv.ui.library.Loadable
+import com.northstream.tv.ui.library.groupFavoriteKey
+import com.northstream.tv.ui.library.orderGroups
 import com.northstream.tv.ui.library.valueOrNull
 import com.northstream.tv.ui.theme.Divider
 import com.northstream.tv.ui.theme.Space
@@ -74,6 +77,10 @@ fun MobileLiveScreen(
     val channels = state.valueOrNull()?.items.orEmpty()
     val categories = remember(state) {
         state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
+    }
+    // Saved groups first, with the provider's own order kept inside both halves.
+    val orderedCategories = remember(categories, favorites) {
+        orderGroups(categories, GroupScope.LIVE, favorites)
     }
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -195,7 +202,8 @@ fun MobileLiveScreen(
                         },
                     )
                 }
-                items(categories, key = { it }) { category ->
+                items(orderedCategories, key = { it }) { category ->
+                    val groupKey = groupFavoriteKey(GroupScope.LIVE, category)
                     MobileFilterChip(
                         selected = selectedCategory == category,
                         label = category,
@@ -206,6 +214,14 @@ fun MobileLiveScreen(
                                 ),
                             )
                         },
+                        starred = groupKey != null && favorites.contains(groupKey),
+                        onToggleStar = if (groupKey != null) {
+                            { onToggleFavorite(groupKey) }
+                        } else {
+                            null
+                        },
+                        starTestTag = "mobile_live_group_star_$category",
+                        labelTestTag = "mobile_live_group_$category",
                     )
                 }
             }

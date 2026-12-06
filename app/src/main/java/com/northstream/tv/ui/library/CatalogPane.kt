@@ -142,6 +142,11 @@ fun <T> CatalogPane(
         state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
     }
     val categoryFilter = rememberCategoryFilter(categories)
+    // Favourite groups first in this catalog's own scope, with the provider's order kept inside
+    // both halves. A Live-TV star cannot reach this rail: the scope is part of the key.
+    val orderedGroupNames = remember(categoryFilter.matches, favorites, groupScope) {
+        orderGroups(categoryFilter.matches, groupScope, favorites.asSet())
+    }
 
     val allItems = state.valueOrNull()?.items.orEmpty()
     val sorter = sort
@@ -228,7 +233,7 @@ fun <T> CatalogPane(
                 } else {
                     Row(modifier = Modifier.fillMaxSize()) {
                         CategoryColumn(
-                            categories = categoryFilter.matches,
+                            categories = orderedGroupNames,
                             filterQuery = categoryFilter.query,
                             onFilterChange = categoryFilter.onQueryChange,
                             selected = selectedCategory,
@@ -691,6 +696,30 @@ private fun CategoryColumn(
     val selectedCategoryFocus = remember { FocusRequester() }
     val categoryState = rememberLazyListState()
     var focusGranted by remember { mutableStateOf(false) }
+    // A toggled star moves its group to the top of the rail. The focus is restored to the control
+    // that was used once the new order is composed, so the D-pad never loses its place.
+    val starFocus = remember { FocusRequester() }
+    val pillFocus = remember { FocusRequester() }
+    var pendingStarFocus by remember { mutableStateOf<String?>(null) }
+    var pendingPillFocus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(favorites, categories, pendingStarFocus, pendingPillFocus) {
+        val starName = pendingStarFocus
+        val pillName = pendingPillFocus
+        val name = starName ?: pillName ?: return@LaunchedEffect
+        val index = categories.indexOf(name)
+        if (index >= 0) {
+            // Two header rows precede the groups: the filter field and Alla.
+            categoryState.scrollToItem(index + 2)
+            if (starName != null) {
+                starFocus.requestFocusWhenReady()
+            } else {
+                pillFocus.requestFocusWhenReady()
+            }
+        }
+        pendingStarFocus = null
+        pendingPillFocus = null
+    }
 
     // A group can already be selected when the pane opens (a saved group from Favoriter), or the
     // viewer lands on a catalog whose rail should own the first press. Focus the selected row and
@@ -826,30 +855,59 @@ private fun CategoryColumn(
                 val groupKey = GroupKey.of(groupScope, category)
                 val isSelected = selected == category
                 Column {
-                    CategoryRow(
-                        label = category,
-                        selected = isSelected,
-                        starred = groupKey != null && favorites.contains(groupKey.key),
-                        onClick = { onSelect(category) },
-                        modifier = Modifier
-                            .then(
-                                if (isSelected) {
-                                    Modifier.focusRequester(selectedCategoryFocus)
-                                } else {
-                                    Modifier
+                    // The star sits beside the row as its own focus stop, so left/right on the
+                    // remote moves between the group and its favourite and OK toggles only that.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CategoryRow(
+                            label = category,
+                            selected = isSelected,
+                            starred = false,
+                            onClick = { onSelect(category) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.focusRequester(selectedCategoryFocus)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .testTag("category_$category"),
+                        )
+                        if (groupKey != null) {
+                            GroupFavoriteStar(
+                                starred = favorites.contains(groupKey.key),
+                                onClick = {
+                                    pendingStarFocus = category
+                                    onToggleGroupFavorite(groupKey.key)
                                 },
+                                testTag = "category_group_star_$category",
+                                focusRequester = starFocus.takeIf {
+                                    pendingStarFocus == category
+                                },
+                                modifier = Modifier.padding(end = 4.dp),
                             )
-                            .testTag("category_$category"),
-                    )
-                    // The save action sits under the selected group, so it is one press away even
-                    // in a provider list with hundreds of groups, and the rows keep one focus stop
-                    // each.
+                        }
+                    }
+                    // The save action stays under the selected group, so it is one press away even
+                    // in a provider list with hundreds of groups.
                     if (isSelected && groupKey != null) {
                         GroupSavePill(
                             saved = favorites.contains(groupKey.key),
-                            onClick = { onToggleGroupFavorite(groupKey.key) },
+                            onClick = {
+                                pendingPillFocus = category
+                                onToggleGroupFavorite(groupKey.key)
+                            },
                             testTag = "category_group_save",
-                            modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 6.dp),
+                            modifier = Modifier
+                                .padding(start = 10.dp, top = 4.dp, bottom = 6.dp)
+                                .then(
+                                    if (pendingPillFocus == category) {
+                                        Modifier.focusRequester(pillFocus)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         )
                     }
                 }

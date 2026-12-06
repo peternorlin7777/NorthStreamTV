@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -426,32 +427,96 @@ fun MobileSearchField(
     )
 }
 
-/** Pill-shaped filter chip that is readable without a focus state (there is no D-pad here). */
+/**
+ * Pill-shaped filter chip that is readable without a focus state.
+ *
+ * With [onToggleStar] the chip carries a star of its own on the leading edge, exactly like a
+ * "★ SWEDEN HD" entry in a receiver's group rail. The star is a separate clickable child: a tap on
+ * it toggles the favourite and never selects the group, a tap on the label still filters the list,
+ * and a horizontal swipe still scrolls the row (the star does not consume drags).
+ */
 @Composable
 fun MobileFilterChip(
     selected: Boolean,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    starred: Boolean = false,
+    onToggleStar: (() -> Unit)? = null,
+    starTestTag: String? = null,
+    labelTestTag: String? = null,
 ) {
     val shape = RoundedCornerShape(Radius.pill)
-    Box(
+    Row(
         modifier = modifier
             .clip(shape)
             .background(if (selected) Accent else SurfaceDark.copy(alpha = 0.8f))
             .border(1.dp, if (selected) Accent else PanelEdge, shape)
-            .mobileFocusRing(shape)
+            .heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onToggleStar != null) {
+            MobileChipStar(
+                starred = starred,
+                selected = selected,
+                onClick = onToggleStar,
+                testTag = starTestTag,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .mobileFocusRing(RoundedCornerShape(Radius.sm))
+                .clickable(onClick = onClick)
+                .then(if (labelTestTag != null) Modifier.testTag(labelTestTag) else Modifier)
+                .heightIn(min = 44.dp)
+                .padding(
+                    start = if (onToggleStar != null) 2.dp else Space.lg,
+                    end = Space.lg,
+                    top = Space.xs,
+                    bottom = Space.xs,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = Type.buttonSmall,
+                color = if (selected) OnPill else TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The star inside a filter chip: its own 44 dp target so a thumb never misses it. */
+@Composable
+private fun MobileChipStar(
+    starred: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String?,
+) {
+    val description = stringResource(
+        if (starred) R.string.group_favorite_remove else R.string.group_favorite_add,
+    )
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .mobileFocusRing(CircleShape)
             .clickable(onClick = onClick)
-            .heightIn(min = 40.dp)
-            .padding(horizontal = Space.lg, vertical = Space.sm),
+            .semantics { contentDescription = description }
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = label,
-            style = Type.buttonSmall,
-            color = if (selected) OnPill else TextPrimary,
+            text = if (starred) "★" else "☆",
+            style = Type.cardTitle,
+            color = when {
+                selected -> OnPill
+                starred -> Accent
+                else -> TextMuted
+            },
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text as TvText
 import com.northstream.tv.R
 import com.northstream.tv.core.text
+import com.northstream.tv.data.local.GroupScope
 import com.northstream.tv.data.model.ContentSort
 import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.EmptyPane
@@ -48,6 +49,8 @@ import com.northstream.tv.ui.library.CatalogRefresh
 import com.northstream.tv.ui.library.CatalogSort
 import com.northstream.tv.ui.library.CatalogUiState
 import com.northstream.tv.ui.library.Loadable
+import com.northstream.tv.ui.library.groupFavoriteKey
+import com.northstream.tv.ui.library.orderGroups
 import com.northstream.tv.ui.library.valueOrNull
 import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.Type
@@ -70,6 +73,7 @@ fun <T> MobileCatalogScreen(
     emptyMessage: String,
     emptyHint: String?,
     favoriteScope: String,
+    groupScope: GroupScope,
     favorites: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onRetry: () -> Unit,
@@ -117,6 +121,11 @@ fun <T> MobileCatalogScreen(
     val allItems = state.valueOrNull()?.items.orEmpty()
     val categories = remember(state) {
         state.valueOrNull()?.categories?.map { it.name }?.distinct().orEmpty()
+    }
+    // Saved groups first; the provider's order is kept inside both halves and the star of another
+    // section can never order this rail, because the scope is part of the key.
+    val orderedGroups = remember(categories, favorites, groupScope) {
+        orderGroups(categories, groupScope, favorites)
     }
 
     val query = uiState.query
@@ -283,7 +292,8 @@ fun <T> MobileCatalogScreen(
                                     },
                                 )
                             }
-                            items(categories, key = { it }) { category ->
+                            items(orderedGroups, key = { it }) { category ->
+                                val groupKey = groupFavoriteKey(groupScope, category)
                                 MobileFilterChip(
                                     selected = selectedCategory == category,
                                     label = category,
@@ -298,6 +308,14 @@ fun <T> MobileCatalogScreen(
                                             ),
                                         )
                                     },
+                                    starred = groupKey != null && favorites.contains(groupKey),
+                                    onToggleStar = if (groupKey != null) {
+                                        { onToggleFavorite(groupKey) }
+                                    } else {
+                                        null
+                                    },
+                                    starTestTag = "${testTagPrefix}_group_star_$category",
+                                    labelTestTag = "${testTagPrefix}_group_$category",
                                 )
                             }
                         }
