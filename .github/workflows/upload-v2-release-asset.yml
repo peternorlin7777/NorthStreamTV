@@ -1,0 +1,105 @@
+name: Upload release asset
+
+# Manual only. Attaches the already verified APK to the existing v2.0.0 release.
+# It never builds anything, never creates a release or tag, and never touches the
+# rolling "latest" release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-v2-release-asset
+  cancel-in-progress: false
+
+env:
+  REPO: peternorlin7777/NorthStreamTV
+  TAG: v2.0.0
+  ASSET_NAME: NorthStreamTV-2.0.0.apk
+  ASSET_PATH: release/NorthStreamTV-2.0.0.apk
+  ASSET_SHA256: 6ff39fdcf6921000af752c4698f4ff53df5eed8197be0315876eb619255c80ae
+  ASSET_SIZE: "17217091"
+
+jobs:
+  upload:
+    name: Attach the verified APK to v2.0.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Needed to upload an asset to an existing release; nothing else is written.
+      contents: write
+    steps:
+      - name: Check out the branch that holds the verified APK
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Check the workflow context and the target release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "::error::This workflow only runs on workflow_dispatch."
+            exit 1
+          fi
+          tag="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r '.tag_name')"
+          if [ "$tag" != "$TAG" ]; then
+            echo "::error::Expected release $TAG, got '$tag'."
+            exit 1
+          fi
+          if [ ! -f "$ASSET_PATH" ]; then
+            echo "::error::$ASSET_PATH is missing from this commit."
+            exit 1
+          fi
+          echo "Target release $TAG exists; $ASSET_PATH is present."
+
+      - name: Verify the APK size and SHA-256 before uploading
+        run: |
+          set -euo pipefail
+          size="$(stat -c%s "$ASSET_PATH")"
+          hash="$(sha256sum "$ASSET_PATH" | awk '{print $1}')"
+          echo "size=$size"
+          echo "sha256=$hash"
+          if [ "$size" != "$ASSET_SIZE" ]; then
+            echo "::error::Unexpected size $size (expected $ASSET_SIZE)."
+            exit 1
+          fi
+          if [ "$hash" != "$ASSET_SHA256" ]; then
+            echo "::error::Unexpected SHA-256 $hash (expected $ASSET_SHA256)."
+            exit 1
+          fi
+          echo "Verified: the file is the approved NorthStream TV 2.0.0 build."
+
+      - name: Upload the asset, idempotently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          digest="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg n "$ASSET_NAME" '.assets[] | select(.name==$n) | .digest // empty')"
+          if [ "$digest" = "sha256:$ASSET_SHA256" ]; then
+            echo "The release already carries $ASSET_NAME with the verified digest; nothing to upload."
+            exit 0
+          fi
+          if [ -n "$digest" ]; then
+            echo "Replacing the existing $ASSET_NAME (digest '$digest') with the verified file."
+            gh release upload "$TAG" "$ASSET_PATH" --repo "$REPO" --clobber
+          else
+            gh release upload "$TAG" "$ASSET_PATH" --repo "$REPO"
+          fi
+
+      - name: Confirm the published asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          published="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg n "$ASSET_NAME" '.assets[] | select(.name==$n) | "\(.size) \(.digest)"')"
+          echo "published asset: $published"
+          if [ "$published" != "$ASSET_SIZE sha256:$ASSET_SHA256" ]; then
+            echo "::error::The published asset does not match the verified build."
+            exit 1
+          fi
+          # Read-only record, so the log shows the rolling release was not touched by this job.
+          gh api "repos/$REPO/releases/tags/latest" | jq -r '"latest asset: \(.assets[0].name // "none") \(.assets[0].digest // "")"'
