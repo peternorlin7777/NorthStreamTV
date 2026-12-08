@@ -1,12 +1,12 @@
 # Fas 12.7 – Releasebygge 2.2.1
 
-**Typ:** releasebygge och verifiering. Inga appfunktioner är ändrade, inget är committat eller pushat,
-och ingen release är publicerad.
+**Typ:** releasebygge, verifiering och publicering. Inga appfunktioner är ändrade utöver de godkända
+faserna 12.6c/12.6e.
 
-**Resultat:** signerad release-APK byggd och verifierad lokalt, uppdateringen installerad över 2.2.0
-på emulatorn utan datarensning, och releasefilerna förberedda i `release/`. Publiceringen är
-**inte** genomförd – den kräver en commit med APK:n, en ny workflow för v2.2.1 och en release som
-inte finns ännu, vilket ligger utanför godkännandet. Se avsnitt 6.
+**Resultat:** signerad release-APK byggd och verifierad, uppdateringen installerad över 2.2.0 på
+emulatorn utan datarensning, commit `e5112fe` pushad till `main`, och GitHub-releasen **v2.2.1**
+publicerad med `make_latest: false`. Workflowen laddade upp exakt den verifierade APK:n, och GitHubs
+digest för båda tillgångarna matchar de lokala hasharna. Se avsnitt 6.
 
 ---
 
@@ -164,65 +164,106 @@ Emulator `emulator-5554` fanns tillgänglig med 2.2.0 installerad.
 
 ---
 
-## 6. Release och publicering
+## 6. Commit, push och publicering
 
-**Förberett i arbetskatalogen (inte committat):**
+### 6.1 Commit
 
-* `release/NorthStreamTV-2.2.1.apk` – 12 057 389 byte, SHA-256 `0a2e30de…f0ab54`
-* `release/NorthStreamTV-2.2.1.apk.sha256` – samma hash med filnamn, samma format som tidigare
+`e5112fe3844d16612e30fa541a50eb31082470c5` – *Release NorthStream TV 2.2.1 with the touch player
+controls [skip ci]*. 19 filer, 2 918 tillägg och 286 borttagningar:
 
-**Publicering är inte genomförd.** Det befintliga, godkända förfarandet kan inte användas för 2.2.1:
+| Status | Fil |
+| --- | --- |
+| M | `app/build.gradle.kts` |
+| M | `app/src/main/java/com/northstream/tv/ui/player/PlayerScreen.kt` |
+| M | `app/src/main/java/com/northstream/tv/ui/player/SeekTapAccumulator.kt` |
+| A | `app/src/main/res/drawable/ic_player_audio.xml` |
+| M | `app/src/main/res/values/strings.xml`, `values-sv/strings.xml` |
+| M | `app/src/test/.../PlayerDoubleTapSeekTest.kt`, `PlayerSeekTouchTest.kt`, `SeekTapAccumulatorTest.kt` |
+| A | `app/src/test/.../PlayerTouchUiTest.kt` |
+| A | `docs/phase-12.6c-report.md`, `phase-12.6d-review.md`, `phase-12.6e-ui-inventory.md`, `phase-12.6e-ui-report.md`, `phase-12.6f-review.md`, `phase-12.7-release-report.md` |
+| A | `release/NorthStreamTV-2.2.1.apk`, `release/NorthStreamTV-2.2.1.apk.sha256` |
+| A | `.github/workflows/upload-v2.2.1-release-asset.yml` |
 
-1. Workflowen `upload-v2.2-release-asset.yml` är hårdkodad till `TAG v2.2.0`, `NorthStreamTV-2.2.0.apk`
-   och 2.2.0:ns storlek/hash. Den skulle avvisa 2.2.1-filen.
-2. Workflowen hämtar APK:n från en **commit på `main`** (`release/NorthStreamTV-2.2.0.apk` är
-   force-addad trots `*.apk` i `.gitignore`). Att få dit 2.2.1 kräver en ny commit och push – och de
-   godkända 12.6c/12.6e-ändringarna är fortfarande ocommittade på en chattbranch.
-3. Ingen release `v2.2.1` finns, och ingen workflow för 2.2.1 finns. Att skapa dem är en ändring av
-   releaseförfarandet.
-4. `gh`-CLI finns inte i den här miljön, så uppladdningen kan inte ens verifieras härifrån.
+Ingen nyckel, `local.properties`, `artifacts/` eller `docs/screenshots/` ingick.
 
-Enligt stoppreglerna stoppade jag före publicering. **Ingen** release, tagg, asset, "latest"-flagga
-eller tidigare release är ändrad. `make_latest: false` är därmed inte tillämpat någonstans.
+### 6.2 Push
 
-Läget i GitHub kontrollerades read-only (GraphQL, `peternorlin7777/NorthStreamTV`):
+`d96a934..e5112fe  HEAD -> main` – `main` och taggen `v2.2.1` pekar båda på `e5112fe`.
 
-| Tagg | Status | Publicerad |
+### 6.3 Release
+
+| | |
+| --- | --- |
+| Release | **v2.2.1** – "NorthStream TV 2.2.1" |
+| URL | https://github.com/peternorlin7777/NorthStreamTV/releases/tag/v2.2.1 |
+| ID | 473561243 |
+| Status | publicerad 2026-12-08 10:25:54, ej draft, ej prerelease |
+| `make_latest` | **false** – `v2.2.1` är inte repositoryts latest |
+| Tag | `v2.2.1` → `e5112fe3844d16612e30fa541a50eb31082470c5` |
+
+### 6.4 Workflow
+
+`.github/workflows/upload-v2.2.1-release-asset.yml` motsvarar 2.2.0:ns upplägg: `workflow_dispatch`,
+`contents: read` globalt, kontroll av att releasen finns som vanlig publicerad release, att `latest`
+inte är `v2.2.1`, att filerna finns i commiten, att storlek och SHA-256 stämmer, att paketet är
+`com.northstream.tv 8 2.2.1` med rätt certifikat, att checksumman beskriver APK:n – och först därefter
+en idempotent uppladdning som jämför GitHubs digest och avslutar med att verifiera båda asseternas
+storlek och digest samt att tidigare releaser är orörda. Den bygger ingenting.
+
+Körning: **#48039634989**, `workflow_dispatch` på `main`, `conclusion: success`
+(2026-12-08 10:25:59–10:26:24).
+
+### 6.5 Publicerade assets
+
+| Asset | Storlek | GitHub-digest | Lokal SHA-256 |
+| --- | --- | --- | --- |
+| `NorthStreamTV-2.2.1.apk` | 12 057 389 | `sha256:0a2e30deaf5fba9ce4983add619590465f22ef6819084df8e3d063041cf0ab54` | identisk |
+| `NorthStreamTV-2.2.1.apk.sha256` | 90 | `sha256:4d0bb8aea96446958184df8a8a7263d8a3cf562d6d72f823da320f73ad443e08` | identisk |
+
+Direkta asset-URL:er:
+
+* https://github.com/peternorlin7777/NorthStreamTV/releases/download/v2.2.1/NorthStreamTV-2.2.1.apk
+* https://github.com/peternorlin7777/NorthStreamTV/releases/download/v2.2.1/NorthStreamTV-2.2.1.apk.sha256
+
+Checksummefilen innehåller `0a2e30de…f0ab54  NorthStreamTV-2.2.1.apk`, och workflowens
+`sha256sum --check` mot den publicerade filen gick igenom.
+
+### 6.6 "latest" och tidigare releaser
+
+| Release | Före publiceringen | Efter |
 | --- | --- | --- |
-| `v2.2.0` | vanlig release | 2026-12-08 08:37 |
-| `v2.1.0` | prerelease | 2026-12-06 22:03 |
-| `v2.0.0` | vanlig release | 2026-12-06 19:28 |
-| `latest` | rullande release | 2026-11-17 19:20 |
+| repositoryts "latest" | `v2.0.0` | **`v2.0.0`** (oförändrad) |
+| rullande `latest` (updatedAt) | 2026-11-19 11:56:44 | 2026-11-19 11:56:44 |
+| `v2.2.0` (updatedAt / digest) | 2026-12-08 08:43:37 / `9d17c35f…6bb6` | oförändrad / `9d17c35f…6bb6` |
+| `v2.1.0` (updatedAt / digest) | 2026-12-06 22:04:11 / `e9be6948…a3b1` | oförändrad / `e9be6948…a3b1` |
+| `v2.0.0` (updatedAt / digest) | 2026-12-06 19:41:49 / `6ff39fdc…80ae` | oförändrad / `6ff39fdc…80ae` |
 
-Ingen `v2.2.1` finns, och ingen av ovanstående är skapad, ändrad eller borttagen i den här fasen.
-
-För att publicera krävs separat godkännande av: (a) commit och push av 12.6c/12.6e plus
-`app/build.gradle.kts` och releasefilerna (APK:n force-addas), (b) en 2.2.1-workflow motsvarande
-2.2.0:ns, och (c) en `v2.2.1`-release som inte blir "latest".
+Alla tre tidigare APK-digest matchar dessutom de lokala filerna i `release/`.
 
 ---
 
 ## 7. Ej verifierade moment
 
-1. **Ingen publicering** – ingen release-URL och inga asset-URL:er finns att redovisa. GitHub-assetens
-   SHA-256-digest är därför inte verifierad, och `make_latest: false` är inte applicerat.
-2. **Ingen publicerad asset och ingen digest-kontroll** – releaselistan och avsaknaden av `v2.2.1` är
-   verifierad read-only, men varken APK eller checksumma är uppladdade, så GitHub-assetens storlek och
-   SHA-256-digest finns inte att jämföra. `gh`-CLI saknas i miljön; uppladdningen skulle kräva den
-   nya workflowen och en commit (avsnitt 6).
-3. **Ingen fysisk TV eller Android TV-box** – uppdateringstestet gjordes på emulatorn
+1. **Nedladdning över oautentiserad länk** – repositoryt är privat, så asset-URL:erna kräver
+   inloggning. Tillgångarna är verifierade via GitHubs API (storlek och `digest`) och workflowens
+   egen efterkontroll, men ingen oautentiserad `curl`-nedladdning har gjorts.
+2. **Ingen fysisk TV eller Android TV-box** – uppdateringstestet gjordes på emulatorn
    (`emulator-5554`), inte på en riktig enhet med TV-formfaktor och fjärrkontroll.
-4. **Ingen visuell granskning** – appen startades och låg resumed, men det nya pekskärmsgränssnittet
+3. **Ingen visuell granskning** – appen startades och låg resumed, men det nya pekskärmsgränssnittet
    (12.6e) är inte klickat igenom på enheten i denna fas.
-5. **Ingen play-/uppspelningskontroll** mot en riktig panel – appdata och start är verifierade, inte
+4. **Ingen play-/uppspelningskontroll** mot en riktig panel – appdata och start är verifierade, inte
    uppspelning.
-6. **Ingen verifiering av APK:n på en enhet med annan Android-version** än emulatorns.
+5. **Ingen verifiering av APK:n på en enhet med annan Android-version** än emulatorns.
+6. **Workflowloggen är inte läst rad för rad** – resultatet är verifierat via `conclusion: success`,
+   GitHubs asset-digest och API-metadata för releasen.
 
 ---
 
 ## 8. Bekräftelse
 
 `applicationId`, signeringsnyckel och certifikat är oförändrade. Ingen datarensning eller avinstallation
-har gjorts. Inga tidigare releaser eller "latest" är rörda. Ingen commit eller push har gjorts – endast
-`app/build.gradle.kts` (versionen), `release/`-filerna och den här rapporten är nya ändringar i
-arbetskatalogen. Arbetet stannar här och inväntar slutligt godkännande.
+har gjorts. Inga tidigare releaser och ingen "latest"-flagga är ändrade. Releasecommit
+`e5112fe` är pushad till `main` och `v2.2.1` är publicerad med `make_latest: false`.
+
+Publiceringsavsnittet (6) skrevs efter releasecommit `e5112fe` och lades in i en separat
+dokumentationscommit på `main` – ingen kod, APK, tagg, release eller workflow ändrades i den.
