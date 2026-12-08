@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -154,8 +157,8 @@ fun PlayerScreen(
     // the finger is down, so both pieces of state are owned here, next to the panel flag.
     var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
     var seeking by remember { mutableStateOf(false) }
-    // Touch only: the double tap seek. The accumulator owns the logical target of the sequence, so a
-    // step is measured from the last target and never from the position the player happens to
+    // Touch only: the accumulating tap seek. The accumulator owns the logical target of the series,
+    // so a step is measured from the last target and never from the position the player happens to
     // report while the previous seek is still being applied.
     val seekTaps = remember { SeekTapAccumulator() }
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
@@ -186,7 +189,7 @@ fun PlayerScreen(
     // The gesture reads the gate when the press happens, not when the detector was installed: the
     // duration arrives a moment after playback starts, and the panel opens and closes meanwhile.
     val currentSeekingAllowed by rememberUpdatedState(seekingAllowed)
-    // Two presses closer together than the framework's own double tap window are one double tap.
+    // Two presses closer together than the framework's own double tap window start the seek series.
     val doubleTapWindowMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
 
     /** Single closing path for the X button, the back gesture and the error panel. */
@@ -251,20 +254,27 @@ fun PlayerScreen(
     }
 
     /**
-     * The acknowledgement of a completed double tap: the pill on the tapped side, and the control bar
-     * kept up with its hide timer restarted.
+     * The acknowledgement of a seek the series applied: the pill on the tapped side, and the control
+     * bar kept up with its hide timer restarted.
      *
-     * Leaving the bar visible is deliberate: two presses must not be able to end with the controls in
-     * an accidental state, and a seek is an interaction the bar should react to.
+     * The pill shows the series' net move, so a series that has grown and then been tapped back to
+     * where it started has nothing to announce and the pill is cleared instead of showing `0 sek`.
+     *
+     * Leaving the bar visible is deliberate: presses must not be able to end with the controls in an
+     * accidental state, and a seek is an interaction the bar should react to.
      */
-    fun acknowledgeSeek(seek: DoubleTapSeek, side: SeekSide) {
-        seekFeedbackId++
-        seekFeedback = SeekFeedback(deltaMs = seek.deltaMs, side = side, id = seekFeedbackId)
+    fun acknowledgeSeek(seek: TapSeek, side: SeekSide) {
+        if (seek.deltaMs != 0L) {
+            seekFeedbackId++
+            seekFeedback = SeekFeedback(deltaMs = seek.deltaMs, side = side, id = seekFeedbackId)
+        } else {
+            seekFeedback = null
+        }
         controlsVisible = true
         interactionToken++
     }
 
-    // The acknowledgement disappears on its own; a new double tap replaces it and restarts the timer.
+    // The acknowledgement disappears on its own; a new step replaces it and restarts the timer.
     LaunchedEffect(seekFeedback) {
         if (seekFeedback == null) return@LaunchedEffect
         delay(SEEK_FEEDBACK_MS)
@@ -289,7 +299,9 @@ fun PlayerScreen(
     // frame that composes the controls. Requesting it from the key press itself (a focus property)
     // targets a requester that is not in the tree yet and drops the focus out of Compose.
     LaunchedEffect(controlsVisible) {
-        if (controlsVisible) playFocus.requestFocusWhenReady()
+        // Only the television's bar has a play button to focus; a touch player has no focus area
+        // and must not spend fifteen frames asking for one.
+        if (!touchFirst && controlsVisible) playFocus.requestFocusWhenReady()
     }
 
     LaunchedEffect(controller, controlsVisible) {
@@ -350,7 +362,9 @@ fun PlayerScreen(
     LaunchedEffect(settingsOpen) {
         // The panel focuses its own close button when it opens; here the focus only has to come
         // back to the tracks button when the panel closes.
-        if (!settingsOpen && previousSettingsOpen == true) settingsFocus.requestFocusWhenReady()
+        if (!touchFirst && !settingsOpen && previousSettingsOpen == true) {
+            settingsFocus.requestFocusWhenReady()
+        }
         // The panel owns the screen while it is open, and seeking is not allowed in it: a sequence
         // can never span a visit to the tracks panel.
         if (settingsOpen) {
@@ -380,7 +394,7 @@ fun PlayerScreen(
                 // One press per iteration, so the first press of a pair still toggles the overlay
                 // immediately - `detectTapGestures(onDoubleTap = …)` would hold every single tap back
                 // for the length of the double tap window. The accumulator decides whether a press
-                // completed a double tap; a press that did not is an ordinary single tap.
+                // starts or continues a seek series; a press that does neither is a single tap.
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val side =
@@ -390,7 +404,8 @@ fun PlayerScreen(
                     val seek = if (currentSeekingAllowed && controller.isSeekable) {
                         seekTaps.press(
                             side = side,
-                            nowMs = up.uptimeMillis,
+                            downMs = down.uptimeMillis,
+                            upMs = up.uptimeMillis,
                             positionMs = controller.positionMs,
                             minMs = 0L,
                             maxMs = (controller.durationMs - SEEK_END_GUARD_MS).coerceAtLeast(0L),
@@ -431,9 +446,9 @@ fun PlayerScreen(
     ) {
         videoSurface()
 
-        // The double tap acknowledgement sits on the side that was tapped: centre-left and
-        // centre-right are the only parts of the screen the title, the close button, the control bar,
-        // Media3's own subtitles and the track panel leave free.
+        // The seek acknowledgement sits on the side that was tapped: centre-left and centre-right
+        // are the only parts of the screen the title, the close button, the control bar, Media3's own
+        // subtitles and the track panel leave free.
         seekFeedback?.let { feedback ->
             SeekFeedbackPill(
                 deltaMs = feedback.deltaMs,
@@ -457,7 +472,9 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(start = 24.dp, top = 18.dp, end = 120.dp)
+                    // Touch keeps the title clear of the audio and close buttons in the corner;
+                    // television only has the close button there.
+                    .padding(start = 24.dp, top = 18.dp, end = if (touchFirst) 148.dp else 120.dp)
                     .background(Glass, RoundedCornerShape(Radius.md))
                     .border(1.dp, GlassEdge, RoundedCornerShape(Radius.md))
                     .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -491,25 +508,77 @@ fun PlayerScreen(
         }
 
         // The X follows the overlay on a phone so the video can play clean; on TV it stays
-        // visible for the remote.
+        // visible for the remote. On a phone the audio button shares the corner with it: the two
+        // buttons sit in one row so neither can drift into the title or the status message.
         OverlayAlpha(visible = controlsVisible || !touchFirst) {
-            CloseButton(
-                onClick = { closePlayer() },
-                focusRequester = closeFocus,
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(top = 16.dp, end = 20.dp)
-                    // Down from the X goes straight into the control bar. A geometric search from
-                    // the corner landed on the video's interop view instead, which took the focus
-                    // away from Compose and left the player without any focused node.
-                    // One focus area at a time: while the control bar is up the X leaves the focus
-                    // tree, so Right/Left walk the bar instead of jumping to the corner button.
-                    // When the bar is gone the X holds the focus, so a remote key still reaches the
-                    // player and can bring the bar back.
-                    .focusProperties { canFocus = !controlsVisible || failure != null }
-                    .testTag("btn_close_player"),
-            )
+                    .padding(top = 16.dp, end = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The track panel already exists and is built for touch; this is only a second way
+                // in to it. Tapping the note while the panel is open closes it again.
+                if (touchFirst && failure == null) {
+                    PlayerCircleButton(
+                        description = stringResource(R.string.player_audio_description),
+                        onClick = {
+                            settingsOpen = !settingsOpen
+                            interactionToken++
+                        },
+                        modifier = Modifier.testTag("btn_player_audio"),
+                        icon = painterResource(R.drawable.ic_player_audio),
+                    )
+                }
+                PlayerCircleButton(
+                    description = stringResource(R.string.player_close_description),
+                    onClick = { closePlayer() },
+                    modifier = Modifier
+                        .focusRequester(closeFocus)
+                        // Down from the X goes straight into the control bar. A geometric search
+                        // from the corner landed on the video's interop view instead, which took
+                        // the focus away from Compose and left the player without any focused
+                        // node. One focus area at a time: while the control bar is up the X leaves
+                        // the focus tree, so Right/Left walk the bar instead of jumping to the
+                        // corner button. When the bar is gone the X holds the focus, so a remote
+                        // key still reaches the player and can bring the bar back.
+                        .focusProperties { canFocus = !controlsVisible || failure != null }
+                        .testTag("btn_close_player"),
+                    glyph = "✕",
+                )
+            }
+        }
+
+        // Touch only: one round pause/play in the bottom-left corner, where a thumb reaches it. It
+        // follows the overlay exactly like the two buttons in the top corner, and it is a real
+        // button, not a picture: a press toggles playback through the same controller call the
+        // television's bar uses.
+        if (touchFirst && failure == null) {
+            OverlayAlpha(visible = controlsVisible) {
+                PlayerCircleButton(
+                    description = stringResource(
+                        if (playing) {
+                            R.string.player_pause_description
+                        } else {
+                            R.string.player_play_description
+                        },
+                    ),
+                    onClick = {
+                        controller.togglePlay()
+                        interactionToken++
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(start = 20.dp, bottom = 20.dp)
+                        .testTag("btn_play_pause"),
+                    icon = painterResource(
+                        if (playing) R.drawable.ic_playback_pause else R.drawable.ic_playback_play,
+                    ),
+                )
+            }
         }
 
         if (buffering && failure == null) {
@@ -520,7 +589,11 @@ fun PlayerScreen(
                     // sits above it so it never covers the time or the play head.
                     .padding(
                         end = Space.xl,
-                        bottom = if (controlsVisible) CONTROL_BAR_CLEARANCE else Space.xl,
+                        bottom = if (!touchFirst && controlsVisible) {
+                            CONTROL_BAR_CLEARANCE
+                        } else {
+                            Space.xl
+                        },
                     )
                     .clip(RoundedCornerShape(Radius.pill))
                     .background(Glass)
@@ -587,7 +660,10 @@ fun PlayerScreen(
             )
         }
 
-        if (failure == null) {
+        // The bottom bar belongs to the television: it carries the remote's focus chain, the seek
+        // rail, the time readout and the channel buttons. A touch player has the round buttons and
+        // the tap seek instead, and never composes this row.
+        if (failure == null && !touchFirst) {
             OverlayAlpha(visible = controlsVisible) {
                 PlayerControls(
                     playing = playing,
@@ -880,20 +956,27 @@ private fun PlayerControls(
     }
 }
 
-/** Always-visible close button; also reachable with the D-pad (Down → play/pause). */
+/**
+ * A round overlay button: the close button's recipe, shared by all three touch buttons.
+ *
+ * 52 dp is a comfortable thumb target, the glass surface belongs to the overlay, and the focus ring
+ * is kept for remotes and keyboards on touch devices. [icon] draws a vector; [glyph] is the text
+ * fallback the X uses, so its look on the television does not change.
+ */
 @Composable
-private fun CloseButton(
+private fun PlayerCircleButton(
+    description: String,
     onClick: () -> Unit,
-    focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    icon: Painter? = null,
+    glyph: String? = null,
 ) {
     val shape = CircleShape
-    val closeDescription = stringResource(R.string.player_close_description)
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "closeScale")
+    val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "circleButtonScale")
     val border by animateColorAsState(
         targetValue = if (focused) Color.White else Color(0x66FFFFFF),
-        label = "closeBorder",
+        label = "circleButtonBorder",
     )
     Box(
         modifier = modifier
@@ -906,9 +989,8 @@ private fun CloseButton(
             .background(Glass)
             .border(if (focused) 2.5.dp else 1.5.dp, border, shape)
             .onFocusChanged { focused = it.isFocused }
-            .focusRequester(focusRequester)
             // Activate on OK/Enter here as well: in touch mode `clickable` does not take the key,
-            // so the remote would focus the X without being able to press it.
+            // so the remote would focus the button without being able to press it.
             .onPreviewKeyEvent { event ->
                 val activate = event.key == Key.DirectionCenter ||
                     event.key == Key.Enter ||
@@ -924,25 +1006,42 @@ private fun CloseButton(
             // After `clickable`, so the click node itself is the focus target: the requester can
             // reach it and OK reaches `onClick` instead of stopping at a bare focus node.
             .focusable()
-            .semantics { contentDescription = closeDescription },
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "✕",
-            style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-        )
+        if (icon != null) {
+            Image(
+                painter = icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        } else {
+            Text(
+                text = glyph.orEmpty(),
+                style = TextStyle(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                ),
+            )
+        }
     }
 }
 
-/** One visible acknowledgement of a double tap seek. [id] restarts the dismissal timer. */
+/** One visible acknowledgement of a tap seek series. [id] restarts the dismissal timer. */
 private data class SeekFeedback(val deltaMs: Long, val side: SeekSide, val id: Int)
 
-/** The double tap acknowledgement: a quiet pill on the half of the video that was tapped. */
+/**
+ * The seek acknowledgement: a quiet pill on the half of the video that was tapped.
+ *
+ * The sign comes from the series' net move, not from the side: after tapping forward the viewer can
+ * tap left and still be ahead of where the series started, and the pill must say `+30 sek` then.
+ */
 @Composable
 private fun SeekFeedbackPill(deltaMs: Long, side: SeekSide, modifier: Modifier = Modifier) {
     val seconds = (abs(deltaMs) / 1_000L).coerceAtLeast(1L).toInt()
     Text(
-        text = if (side == SeekSide.RIGHT) {
+        text = if (deltaMs > 0L) {
             stringResource(R.string.player_seek_feedback_forward, seconds)
         } else {
             stringResource(R.string.player_seek_feedback_back, seconds)
@@ -1026,7 +1125,7 @@ private fun KeepScreenOn() {
 
 private const val CONTROLS_HIDE_MS = 6_000L
 
-/** How long the double tap acknowledgement stays on screen. */
+/** How long the seek acknowledgement stays on screen. */
 private const val SEEK_FEEDBACK_MS = 800L
 
 /**

@@ -27,14 +27,16 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The seek rail on a phone (phase 10.14).
+ * The seek rail's touch path (phase 10.14, moved to the television in phase 12.6e).
  *
- * A tap seeks where it lands; a drag previews the position and seeks exactly once when the finger
- * lifts; a cancelled drag seeks nothing; and none of it exists on a live channel.
+ * The rail is only composed by the television's control bar now: the phone has the round buttons and
+ * the tap seek instead. These tests keep guarding the component that television still uses - a tap
+ * seeks where it lands, a drag previews and seeks exactly once on release, a cancelled drag seeks
+ * nothing, and none of it exists on a live channel.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "sv-w411dp-h891dp")
+@Config(sdk = [33], qualifiers = "sv-w1280dp-h720dp")
 class PlayerSeekTouchTest {
 
     private companion object {
@@ -81,7 +83,6 @@ class PlayerSeekTouchTest {
                     onBack = { },
                     playerFactory = { player },
                     videoSurface = { },
-                    touchFirst = true,
                 )
             }
         }

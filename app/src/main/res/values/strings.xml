@@ -342,6 +342,9 @@
     <string name="player_seek_feedback_forward">+%1$d s</string>
     <string name="player_seek_feedback_back">−%1$d s</string>
     <string name="player_close_description">Close playback</string>
+    <string name="player_audio_description">Audio and subtitles</string>
+    <string name="player_pause_description">Pause</string>
+    <string name="player_play_description">Play</string>
     <string name="player_reason_http">The server refused access to the stream (HTTP error). Check the account and the connection limit.</string>
     <string name="player_reason_network">Network error: the server could not be reached.</string>
     <string name="player_reason_timeout">The server stopped responding. The connection timed out.</string>

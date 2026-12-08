@@ -341,6 +341,9 @@
     <string name="player_seek_feedback_forward">+%1$d sek</string>
     <string name="player_seek_feedback_back">−%1$d sek</string>
     <string name="player_close_description">Stäng uppspelningen</string>
+    <string name="player_audio_description">Ljud och undertext</string>
+    <string name="player_pause_description">Pausa</string>
+    <string name="player_play_description">Spela</string>
     <string name="player_reason_http">Servern nekade åtkomst till strömmen (HTTP-fel). Kontrollera konto och anslutningsgräns.</string>
     <string name="player_reason_network">Nätverksfel: servern gick inte att nå.</string>
     <string name="player_reason_timeout">Servern slutade svara. Anslutningen tog för lång tid.</string>

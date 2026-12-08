@@ -9,128 +9,154 @@ package com.northstream.tv.ui.player
 internal enum class SeekSide { LEFT, RIGHT }
 
 /**
- * One completed double tap: where to seek, and how far that moves from the logical target the
- * current direction started at (which is what the feedback shows).
+ * One seek produced by a press: where to seek, and the series' net move once it has been applied.
+ *
+ * [deltaMs] is measured from where the series started, which is what the viewer is shown: after
+ * `+45 s` a press on the left announces `+30 s`, not `-15 s`. It is 0 when the press moved the
+ * player but the series is back where it began, and it is always the move that was actually
+ * possible inside the media.
  */
-internal data class DoubleTapSeek(val targetMs: Long, val deltaMs: Long)
+internal data class TapSeek(val targetMs: Long, val deltaMs: Long)
 
 /**
- * Turns the viewer's presses into a chain of double tap seeks.
+ * Turns the viewer's presses into one accumulating seek series.
  *
- * Two presses that follow each other within the framework's double tap window are one double tap;
- * further double taps within [windowMs] continue the same sequence instead of starting over. Every
- * step is measured from **the last logical target**, never from the player's reported position: a
+ * The accumulator has three phases:
+ *
+ * 1. **Waiting for a second press.** The first press of a pair changes nothing: its caller keeps
+ *    its ordinary single tap behaviour (the overlay toggles immediately) and the press's release
+ *    time is remembered, so the pair window can be measured from it.
+ * 2. **Running series.** A second press within the framework's double tap window starts the series
+ *    with one [stepMs] step. From then on **every** press is another step - no new double tap is
+ *    needed - for as long as the viewer keeps tapping. Nothing is paired any more while the series
+ *    runs.
+ * 3. **Ended series.** A pause of more than [windowMs] without a press ends the series. The next
+ *    press is an ordinary first press again, and the pair after it starts a new series from the
+ *    position the video is at then.
+ *
+ * Every physical press advances the state exactly once and produces at most one [TapSeek].
+ *
+ * A step is measured from **the last logical target**, never from the player's reported position: a
  * seek the engine is still applying must not be counted twice or lost, which is exactly what would
- * happen if the position was read again between the taps of a sequence.
+ * happen if the position was read again between the presses of a series.
  *
- * The class owns no clock and no Compose state. Time arrives as a parameter (the pointer event's own
- * timestamp in the app), which is what makes the accumulation possible to test without any real
- * timer.
- *
- * At the start of a sequence the target is the player's position, clamped to the media. A direction
- * change keeps the target and starts counting the new direction from it, so a left double tap after
- * three right ones seeks one step back from `+45 s` and shows `−15 s`.
+ * A direction change keeps the target and steps from it, so a left press after four right ones
+ * seeks one step back from `+45 s` and announces the `+30 s` the series is now at.
  *
  * A step that cannot move (already at the start, or clamped at the end) returns `null`: nothing is
- * sought and nothing is announced. The sequence stays alive, so the next double tap still grows the
- * jump instead of restarting it.
+ * sought and nothing is announced. The series stays alive, so the next press still counts instead
+ * of starting a new series.
+ *
+ * The class owns no clock and no Compose state. Both times of a press arrive as parameters (the
+ * pointer event's own timestamps in the app), which is what makes the whole machine possible to
+ * test without a real timer.
  */
 internal class SeekTapAccumulator(
     private val stepMs: Long = SEEK_TAP_STEP_MS,
     private val windowMs: Long = SEEK_TAP_SEQUENCE_WINDOW_MS,
 ) {
 
-    /** When the previous press happened, while a double tap may still complete. */
-    private var previousPressAt: Long? = null
+    /** When the last release happened, while the press may still be the first of a pair. */
+    private var pendingUpAt: Long? = null
 
-    /** When the last completed double tap happened; the sequence window is measured from it. */
-    private var lastDoubleTapAt: Long? = null
+    /** Whether a seek series is running; while it is, every press is another step. */
+    private var seriesActive = false
 
-    /** The logical seek target of the sequence: where the viewer is, as far as the sequence knows. */
+    /** When the last press of the running series was released. */
+    private var lastPressUpAt: Long? = null
+
+    /** The position the series started from; the acknowledgement is relative to it. */
+    private var seriesStartMs: Long? = null
+
+    /** The logical seek target of the series: where the viewer is, as far as the series knows. */
     private var targetMs: Long? = null
 
-    /** The target the current direction started from, which is what the feedback is relative to. */
-    private var directionBaseMs: Long? = null
-
-    private var side: SeekSide? = null
-
     /**
-     * Records one physical press and, when it completes a double tap, returns the seek it means.
+     * Records one physical press and returns the seek it means, or `null` when it is an ordinary
+     * single tap (or a step that could not move).
      *
-     * A press that is the first of a pair returns `null` - the caller keeps its existing single tap
-     * behaviour for it - and so does a press that arrives after the double tap window.
-     *
-     * @param nowMs the press's own timestamp, in the same clock as every other call.
-     * @param positionMs the player's position, used only when a new sequence starts.
+     * @param downMs when the finger went down; the pair window is measured to this moment, exactly
+     *   as the platform measures its own double tap from the previous release.
+     * @param upMs when the finger lifted, i.e. when the tap happened; the series window is measured
+     *   from the previous release to the next press.
+     * @param positionMs the player's position, used only when a new series starts.
      * @param minMs lowest position the media allows, normally 0.
      * @param maxMs highest position the media allows, already short of the end.
      * @param doubleTapWindowMs how close two presses must be to be one double tap.
      */
     fun press(
         side: SeekSide,
-        nowMs: Long,
+        downMs: Long,
+        upMs: Long,
         positionMs: Long,
         minMs: Long,
         maxMs: Long,
         doubleTapWindowMs: Long,
-    ): DoubleTapSeek? {
-        val previous = previousPressAt
-        previousPressAt = nowMs
-        if (previous == null || nowMs - previous > doubleTapWindowMs) return null
-        // This press completed the pair: the next press starts a new one, whatever the sequence
-        // window says.
-        previousPressAt = null
-        return seek(side, nowMs, positionMs, minMs, maxMs)
+    ): TapSeek? {
+        // A running series takes every press as another step, however quickly it follows the last
+        // one. Only a quiet window ends it.
+        val lastUp = lastPressUpAt
+        if (seriesActive && lastUp != null && downMs - lastUp <= windowMs) {
+            pendingUpAt = null
+            lastPressUpAt = upMs
+            return step(side, minMs, maxMs)
+        }
+
+        // Too quiet to continue: the series is over and this press starts over as a new first press.
+        seriesActive = false
+        val previousUp = pendingUpAt
+        pendingUpAt = upMs
+        // The pair is measured from the previous release to this press's down, so a long second
+        // press still completes it as long as it began inside the window.
+        if (previousUp == null || downMs - previousUp > doubleTapWindowMs) return null
+        pendingUpAt = null
+        return start(side, upMs, positionMs, minMs, maxMs)
     }
 
-    /** Forgets the whole sequence: a new request, a closed panel, a finished sequence. */
+    /** Forgets the whole series: a new request, a closed panel, a finished sequence. */
     fun reset() {
-        previousPressAt = null
-        lastDoubleTapAt = null
+        pendingUpAt = null
+        seriesActive = false
+        lastPressUpAt = null
+        seriesStartMs = null
         targetMs = null
-        directionBaseMs = null
-        side = null
     }
 
-    private fun seek(
+    /** The second press of a pair: the series starts, measured from where the video is right now. */
+    private fun start(
         side: SeekSide,
-        nowMs: Long,
+        upMs: Long,
         positionMs: Long,
         minMs: Long,
         maxMs: Long,
-    ): DoubleTapSeek? {
-        val last = lastDoubleTapAt
-        val currentTarget = targetMs
-        val continuing = last != null && currentTarget != null && nowMs - last <= windowMs
+    ): TapSeek? {
+        val from = positionMs.coerceIn(minMs, maxMs)
+        val target = (from + stepOf(side)).coerceIn(minMs, maxMs)
 
-        val from: Long
-        val base: Long
-        if (continuing) {
-            from = currentTarget
-            // A direction change turns from the last logical target and starts counting the new
-            // direction there; the same direction keeps its original base so the jump grows.
-            base = if (this.side == side) directionBaseMs ?: currentTarget else currentTarget
-        } else {
-            from = positionMs.coerceIn(minMs, maxMs)
-            base = from
-            directionBaseMs = null
-        }
-
-        val step = if (side == SeekSide.RIGHT) stepMs else -stepMs
-        val target = (from + step).coerceIn(minMs, maxMs)
-
-        this.side = side
-        this.directionBaseMs = base
-        this.targetMs = target
-        this.lastDoubleTapAt = nowMs
+        seriesActive = true
+        lastPressUpAt = upMs
+        seriesStartMs = from
+        targetMs = target
 
         if (target == from) return null
-        return DoubleTapSeek(targetMs = target, deltaMs = target - base)
+        return TapSeek(targetMs = target, deltaMs = target - from)
     }
+
+    /** A press inside a running series: one more step from the last logical target. */
+    private fun step(side: SeekSide, minMs: Long, maxMs: Long): TapSeek? {
+        val from = targetMs ?: return null
+        val target = (from + stepOf(side)).coerceIn(minMs, maxMs)
+        targetMs = target
+
+        if (target == from) return null
+        return TapSeek(targetMs = target, deltaMs = target - (seriesStartMs ?: from))
+    }
+
+    private fun stepOf(side: SeekSide): Long = if (side == SeekSide.RIGHT) stepMs else -stepMs
 }
 
-/** How far one double tap moves playback. */
+/** How far one press moves playback. */
 internal const val SEEK_TAP_STEP_MS = 15_000L
 
-/** How long a sequence keeps accumulating after its last double tap. */
+/** How long a press series keeps accumulating after its last press. */
 internal const val SEEK_TAP_SEQUENCE_WINDOW_MS = 1_000L

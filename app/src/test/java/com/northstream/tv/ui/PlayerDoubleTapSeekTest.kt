@@ -38,12 +38,13 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Phase 12.6: the phone's double tap seek, driven through the real player overlay.
+ * Phase 12.6c: the phone's accumulating tap seek, driven through the real player overlay.
  *
- * The gesture is real touch input, the seek goes through `PlaybackController.seekTo`, and the
- * recording player is the same fake every other player test uses - so these tests prove the two
- * presses of a double tap reach exactly one seek, that a single press still toggles the overlay
- * immediately, and that live, an unseekable film and the television get nothing.
+ * The gestures are real touch input, the seeks go through `PlaybackController.seekTo`, and the
+ * recording player is the same fake every other player test uses. These tests prove that only the
+ * first press waits for a second one, that every press after it adds a step without another double
+ * tap, that a quiet second ends the series, that a single press still toggles the overlay
+ * immediately, and that live, an unseekable film, the tracks panel and the television get nothing.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -52,10 +53,14 @@ class PlayerDoubleTapSeekTest {
 
     private companion object {
         const val DURATION_MS = 7_200_000L
-
-        /** The gap between the two presses of a pair; far inside the framework's window. */
-        const val PAIR_GAP_MS = 80L
     }
+
+    /** One physical press: how long the finger stays down, and the air before it. */
+    private data class Press(
+        val xFraction: Float,
+        val holdMs: Long = 40L,
+        val pauseBeforeMs: Long = 80L,
+    )
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -122,25 +127,28 @@ class PlayerDoubleTapSeekTest {
         compose.waitForIdle()
     }
 
-    private fun surfaceTap(xFraction: Float) {
+    /**
+     * Sends the presses in one gesture, in event time: the pause before a press is the time the
+     * finger was off the screen, and a hold is the time it stayed down.
+     */
+    private fun gestures(vararg presses: Press) {
         compose.onNodeWithTag("player_surface").performTouchInput {
-            down(Offset(width * xFraction, height / 2f))
-            up()
+            presses.forEachIndexed { index, press ->
+                if (index > 0) advanceEventTime(press.pauseBeforeMs)
+                down(Offset(width * press.xFraction, height / 2f))
+                advanceEventTime(press.holdMs)
+                up()
+            }
         }
         compose.waitForIdle()
     }
 
-    /** One double tap: two physical presses on the same half of the video. */
-    private fun doubleTap(xFraction: Float) {
-        compose.onNodeWithTag("player_surface").performTouchInput {
-            down(Offset(width * xFraction, height / 2f))
-            up()
-            advanceEventTime(PAIR_GAP_MS)
-            down(Offset(width * xFraction, height / 2f))
-            up()
-        }
-        compose.waitForIdle()
+    /** Presses in the steady rhythm: 0.2 is the left half of the video, 0.8 the right one. */
+    private fun taps(vararg xFractions: Float) {
+        gestures(*xFractions.map { Press(it) }.toTypedArray())
     }
+
+    private fun tap(xFraction: Float) = taps(xFraction)
 
     private fun assertFeedback(stringRes: Int, seconds: Int) {
         compose.onNodeWithTag("seek_feedback")
@@ -152,7 +160,11 @@ class PlayerDoubleTapSeekTest {
      * recorded targets are compared with a negligible tolerance instead of exactly.
      */
     private fun assertSeeks(player: RecordingPlayer, vararg expected: Long) {
-        assertEquals("the number of seeks", expected.size, player.seekPositions.size)
+        assertEquals(
+            "the seeks were ${player.seekPositions}",
+            expected.size,
+            player.seekPositions.size,
+        )
         expected.forEachIndexed { index, value ->
             val actual = player.seekPositions[index]
             assertTrue(
@@ -170,41 +182,52 @@ class PlayerDoubleTapSeekTest {
         )
     }
 
-    // --- the two sides ---------------------------------------------------------
+    // --- the two sides and the press table ------------------------------------
 
     @Test
-    fun `a double tap on the left seeks fifteen seconds back`() {
+    fun `a left double tap seeks fifteen seconds back`() {
         val player = render(PlaybackRequests.movie(movie))
         // The fake's clock advances with every overlay read, so the base is pinned right before the
         // gesture instead of a second earlier.
         player.moveTo(120_000L)
 
-        doubleTap(0.2f)
+        taps(0.2f, 0.2f)
 
         assertSeeks(player, 105_000L)
         assertFeedback(R.string.player_seek_feedback_back, 15)
     }
 
     @Test
-    fun `a double tap on the right seeks fifteen seconds forward`() {
+    fun `a right double tap seeks fifteen seconds forward`() {
         val player = render(PlaybackRequests.movie(movie))
         player.moveTo(120_000L)
 
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
 
         assertSeeks(player, 135_000L)
         assertFeedback(R.string.player_seek_feedback_forward, 15)
     }
 
     @Test
-    fun `five right double taps add up to seventy five seconds`() {
+    fun `seven right presses add up to ninety seconds`() {
         val player = render(PlaybackRequests.movie(movie))
         player.moveTo(600_000L)
 
-        repeat(5) { doubleTap(0.8f) }
+        taps(0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f)
 
-        assertSeeks(player, 615_000L, 630_000L, 645_000L, 660_000L, 675_000L)
-        assertFeedback(R.string.player_seek_feedback_forward, 75)
+        assertSeeks(player, 615_000L, 630_000L, 645_000L, 660_000L, 675_000L, 690_000L)
+        assertFeedback(R.string.player_seek_feedback_forward, 90)
+    }
+
+    @Test
+    fun `seven left presses add up to ninety seconds back`() {
+        val player = render(PlaybackRequests.movie(movie))
+        player.moveTo(600_000L)
+
+        taps(0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f)
+
+        assertSeeks(player, 585_000L, 570_000L, 555_000L, 540_000L, 525_000L, 510_000L)
+        assertFeedback(R.string.player_seek_feedback_back, 90)
     }
 
     @Test
@@ -212,16 +235,61 @@ class PlayerDoubleTapSeekTest {
         val player = render(PlaybackRequests.movie(movie))
         player.moveTo(600_000L)
 
-        repeat(3) { doubleTap(0.8f) }
-        assertLastSeek(player, 645_000L)
+        // Four presses forward: +45 s. Then two presses back: +30 s and +15 s net.
+        taps(0.8f, 0.8f, 0.8f, 0.8f, 0.2f, 0.2f)
 
-        doubleTap(0.2f)
-        assertLastSeek(player, 630_000L)
-        assertFeedback(R.string.player_seek_feedback_back, 15)
+        assertSeeks(player, 615_000L, 630_000L, 645_000L, 630_000L, 615_000L)
+        assertFeedback(R.string.player_seek_feedback_forward, 15)
+    }
 
-        doubleTap(0.2f)
-        assertLastSeek(player, 615_000L)
-        assertFeedback(R.string.player_seek_feedback_back, 30)
+    @Test
+    fun `a series tapped back to its start has no acknowledgement`() {
+        val player = render(PlaybackRequests.movie(movie))
+        player.moveTo(600_000L)
+
+        // +45 s, then three presses back: the series is exactly where it began, so there is no net
+        // move to show even though the last press still seeks.
+        taps(0.8f, 0.8f, 0.8f, 0.8f, 0.2f, 0.2f, 0.2f)
+
+        assertLastSeek(player, 600_000L)
+        compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
+    }
+
+    // --- press lengths and the quiet second -----------------------------------
+
+    @Test
+    fun `a long second press still counts as one step`() {
+        val player = render(PlaybackRequests.movie(movie))
+        player.moveTo(600_000L)
+
+        // The second press is held for a quarter of a second: it still completes the double tap
+        // (the window is measured to its down) and it still produces exactly one step.
+        gestures(
+            Press(0.8f),
+            Press(0.8f, holdMs = 250L),
+            Press(0.8f),
+        )
+
+        assertSeeks(player, 615_000L, 630_000L)
+        assertFeedback(R.string.player_seek_feedback_forward, 30)
+    }
+
+    @Test
+    fun `a quiet second ends the series`() {
+        val player = render(PlaybackRequests.movie(movie))
+        player.moveTo(600_000L)
+
+        gestures(
+            Press(0.8f),
+            Press(0.8f),
+            Press(0.8f),
+            // More than a second of air: the next press is an ordinary first press again.
+            Press(0.8f, pauseBeforeMs = 1_400L),
+            Press(0.8f),
+        )
+
+        assertSeeks(player, 615_000L, 630_000L, 615_000L)
+        assertFeedback(R.string.player_seek_feedback_forward, 15)
     }
 
     // --- the single tap --------------------------------------------------------
@@ -231,7 +299,7 @@ class PlayerDoubleTapSeekTest {
         val player = render(PlaybackRequests.movie(movie))
 
         compose.onNodeWithText(movie.name).assertExists()
-        surfaceTap(0.5f)
+        tap(0.5f)
 
         // No clock was advanced between the tap and this assertion: the toggle is immediate, it is
         // not waiting for a second press.
@@ -244,15 +312,11 @@ class PlayerDoubleTapSeekTest {
         val player = render(PlaybackRequests.movie(movie))
         compose.onNodeWithText(movie.name).assertExists()
 
-        compose.onNodeWithTag("player_surface").performTouchInput {
-            down(Offset(width * 0.5f, height / 2f))
-            up()
+        gestures(
+            Press(0.5f),
             // Longer than the framework's double tap window: these are two separate taps.
-            advanceEventTime(400L)
-            down(Offset(width * 0.5f, height / 2f))
-            up()
-        }
-        compose.waitForIdle()
+            Press(0.5f, pauseBeforeMs = 400L),
+        )
 
         assertTrue("two separate taps report no seek", player.seekPositions.isEmpty())
         // Two toggles, so the bar is back where it started - never left half-hidden.
@@ -263,12 +327,13 @@ class PlayerDoubleTapSeekTest {
     fun `a double tap leaves the controls visible`() {
         val player = render(PlaybackRequests.movie(movie))
 
-        // Hide the overlay first, then double tap: the acknowledgement is visible and the bar is up.
-        surfaceTap(0.5f)
+        // Let the overlay hide itself: no press is involved, so the pair below is a real new pair
+        // instead of a continuation of a tap that was already on the surface.
+        readDuration(extraMs = 6_500L)
         compose.onNodeWithText(movie.name).assertDoesNotExist()
         player.moveTo(0L)
 
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
 
         compose.onNodeWithText(movie.name).assertExists()
         compose.onNodeWithTag("seek_feedback").assertExists()
@@ -278,7 +343,7 @@ class PlayerDoubleTapSeekTest {
     @Test
     fun `the acknowledgement disappears on its own`() {
         render(PlaybackRequests.movie(movie))
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
         compose.onNodeWithTag("seek_feedback").assertExists()
 
         readDuration(extraMs = 1_200L)
@@ -297,7 +362,7 @@ class PlayerDoubleTapSeekTest {
 
         // Prepare starts playback; the two presses then pause and play again, one call each.
         assertEquals(listOf(true, false, true), player.playWhenReadyCalls)
-        assertTrue("a button press must not become a double tap seek", player.seekPositions.isEmpty())
+        assertTrue("a button press must not become a tap seek", player.seekPositions.isEmpty())
     }
 
     @Test
@@ -311,6 +376,25 @@ class PlayerDoubleTapSeekTest {
         compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
     }
 
+    @Test
+    fun `the tracks panel never seeks`() {
+        val player = render(PlaybackRequests.movie(movie))
+        player.moveTo(600_000L)
+
+        // The phone opens the panel from the round audio button next to the close button; the
+        // television's "Spår" button no longer exists here.
+        compose.onNodeWithTag("btn_player_audio").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+
+        // Presses that land on the open panel's side of the surface are not seeks.
+        taps(0.1f, 0.1f, 0.1f)
+
+        assertTrue("the panel owns the screen", player.seekPositions.isEmpty())
+        compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
+        compose.onNodeWithTag("player_settings_panel").assertExists()
+    }
+
     // --- what must be ignored --------------------------------------------------
 
     @Test
@@ -318,7 +402,7 @@ class PlayerDoubleTapSeekTest {
         val player = render(PlaybackRequests.movie(movie), player = player(seekable = false))
         player.moveTo(600_000L)
 
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
 
         assertTrue("Media3 says this item cannot be seeked", player.seekPositions.isEmpty())
         compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
@@ -328,7 +412,7 @@ class PlayerDoubleTapSeekTest {
     fun `live television is ignored`() {
         val player = render(PlaybackRequests.live(source, channel), player = player(durationMs = 0L))
 
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
 
         assertTrue(player.seekPositions.isEmpty())
         compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
@@ -339,7 +423,7 @@ class PlayerDoubleTapSeekTest {
         // A DVR channel reports a length; the request is what says it is live.
         val player = render(PlaybackRequests.live(source, channel), player = player())
 
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
 
         assertTrue(player.seekPositions.isEmpty())
         compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
@@ -363,7 +447,7 @@ class PlayerDoubleTapSeekTest {
         compose.waitForIdle()
         readDuration()
         player.moveTo(600_000L)
-        repeat(3) { doubleTap(0.8f) }
+        taps(0.8f, 0.8f, 0.8f, 0.8f)
         assertLastSeek(player, 645_000L)
 
         compose.runOnIdle {
@@ -373,9 +457,38 @@ class PlayerDoubleTapSeekTest {
         readDuration()
         player.moveTo(600_000L)
 
-        doubleTap(0.8f)
+        taps(0.8f, 0.8f)
 
         assertLastSeek(player, 615_000L)
+    }
+
+    // --- the bounds ------------------------------------------------------------
+
+    @Test
+    fun `the seek stops one second before the end`() {
+        val player = render(PlaybackRequests.movie(movie))
+        player.moveTo(DURATION_MS - 5_000L)
+
+        // Two presses reach the guard (7 199 000 ms). Two more forward steps cannot move, and the
+        // press that turns around is measured from the guard.
+        taps(0.8f, 0.8f, 0.8f, 0.2f)
+
+        assertSeeks(player, 7_199_000L, 7_184_000L)
+        assertFeedback(R.string.player_seek_feedback_back, 11)
+    }
+
+    @Test
+    fun `the seek stops at zero`() {
+        val player = render(PlaybackRequests.movie(movie))
+        // Ten seconds in, not exactly zero: the fake player advances a millisecond or two per
+        // snapshot, and an exact zero would make the boundary assertion about that drift.
+        player.moveTo(10_000L)
+
+        // Two presses reach zero. The next press back cannot move, and the press that turns around
+        // steps forward from zero.
+        taps(0.2f, 0.2f, 0.2f, 0.8f)
+
+        assertSeeks(player, 0L, 15_000L)
     }
 
     // --- the television --------------------------------------------------------
@@ -385,8 +498,8 @@ class PlayerDoubleTapSeekTest {
         val player = render(PlaybackRequests.movie(movie), touchFirst = false)
         player.moveTo(600_000L)
 
-        doubleTap(0.8f)
-        doubleTap(0.2f)
+        taps(0.8f, 0.8f)
+        taps(0.2f, 0.2f)
 
         assertTrue("touchFirst is the phone's path only", player.seekPositions.isEmpty())
         compose.onNodeWithTag("seek_feedback").assertDoesNotExist()
