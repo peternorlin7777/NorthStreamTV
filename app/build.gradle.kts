@@ -17,9 +17,9 @@ android {
         // Fas 12.1-12.8: mobilens touch-forst-layout, pausfixen, slut pa uppspelningen,
         // dubbeltryckssokningen, de tre runda knapparna och tidslinjen langs nedre kanten.
         // Samma applicationId och signeringsnyckel som tidigare, sa APK:n installeras som en
-        // uppdatering av 2.2.1 och appdata bevaras.
-        versionCode = 9
-        versionName = "2.2.2"
+        // uppdatering av 2.2.2 och appdata bevaras.
+        versionCode = 10
+        versionName = "2.2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

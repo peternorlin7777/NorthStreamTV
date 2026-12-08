@@ -248,6 +248,7 @@ fun <T> CatalogPane(
                     Row(modifier = Modifier.fillMaxSize()) {
                         CategoryColumn(
                             categories = orderedGroupNames,
+                            providerOrder = categoryFilter.matches,
                             filterQuery = categoryFilter.query,
                             onFilterChange = categoryFilter.onQueryChange,
                             selected = selectedCategory,
@@ -683,6 +684,12 @@ private fun PosterTile(
 @Composable
 private fun CategoryColumn(
     categories: List<String>,
+    /**
+     * The same groups in the provider's own order, without the favourites-first reordering. It is
+     * only used to work out which group follows the one a viewer just starred; the rail keeps
+     * showing [categories].
+     */
+    providerOrder: List<String>,
     filterQuery: String,
     onFilterChange: (String) -> Unit,
     selected: String?,
@@ -709,8 +716,9 @@ private fun CategoryColumn(
     val selectedCategoryFocus = remember { FocusRequester() }
     val categoryState = rememberLazyListState()
     var focusGranted by remember { mutableStateOf(false) }
-    // A toggled star moves its group to the top of the rail. The focus is restored to the control
-    // that was used once the new order is composed, so the D-pad never loses its place.
+    // A toggled star moves its group to the top of the rail. Once the new order is composed the
+    // focus is handed to a named row: the same star after an undo, the next unstarred group after
+    // a save. It is never restored by position, because the positions are exactly what changed.
     val starFocus = remember { FocusRequester() }
     val pillFocus = remember { FocusRequester() }
     var pendingStarFocus by remember { mutableStateOf<String?>(null) }
@@ -828,7 +836,8 @@ private fun CategoryColumn(
             state = categoryState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .testTag("category_groups"),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
@@ -891,7 +900,13 @@ private fun CategoryColumn(
                             GroupFavoriteStar(
                                 starred = favorites.contains(groupKey.key),
                                 onClick = {
-                                    pendingStarFocus = category
+                                    pendingStarFocus = focusAfterGroupStar(
+                                        providerOrder = providerOrder,
+                                        scope = groupScope,
+                                        name = category,
+                                        starred = favorites.contains(groupKey.key),
+                                        favorites = favorites.asSet(),
+                                    )
                                     onToggleGroupFavorite(groupKey.key)
                                 },
                                 testTag = "category_group_star_$category",

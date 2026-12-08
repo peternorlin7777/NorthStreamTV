@@ -367,6 +367,7 @@ fun LivePane(
                         channels = channels,
                         visibleCount = visible.size,
                         categories = orderedGroupNames,
+                        providerOrder = categoryFilter.matches,
                         categoryQuery = categoryFilter.query,
                         onCategoryQueryChange = categoryFilter.onQueryChange,
                         uiState = uiState,
@@ -484,6 +485,12 @@ private fun LiveGroupColumn(
     channels: List<Channel>,
     visibleCount: Int,
     categories: List<String>,
+    /**
+     * The same groups in the provider's own order, without the favourites-first reordering. It is
+     * only used to work out which group follows the one a viewer just starred; the rail keeps
+     * showing [categories].
+     */
+    providerOrder: List<String>,
     categoryQuery: String,
     onCategoryQueryChange: (String) -> Unit,
     uiState: CatalogUiState,
@@ -505,8 +512,9 @@ private fun LiveGroupColumn(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
-    // Toggling a star moves the row to the top of the list. The focus is put back on the control
-    // that was used once the new order is composed, so the remote never ends up outside the rail.
+    // Toggling a star moves the row to the top of the list. Once the new order is composed the
+    // focus is handed to a named row: the same star after an undo, the next unstarred group after
+    // a save. It is never restored by position, because the positions are exactly what changed.
     val starFocus = remember { FocusRequester() }
     val pillFocus = remember { FocusRequester() }
     var pendingStarFocus by remember { mutableStateOf<String?>(null) }
@@ -723,7 +731,13 @@ private fun LiveGroupColumn(
                             GroupFavoriteStar(
                                 starred = favorites.contains(groupKey.key),
                                 onClick = {
-                                    pendingStarFocus = category
+                                    pendingStarFocus = focusAfterGroupStar(
+                                        providerOrder = providerOrder,
+                                        scope = GroupScope.LIVE,
+                                        name = category,
+                                        starred = favorites.contains(groupKey.key),
+                                        favorites = favorites.asSet(),
+                                    )
                                     onToggleFavorite(groupKey.key)
                                 },
                                 testTag = "live_group_star_$category",

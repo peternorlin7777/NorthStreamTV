@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -38,6 +39,7 @@ import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -184,16 +186,21 @@ class GroupFavoriteOrderTest {
         }
     }
 
-    private fun waitForFocus(tag: String) {
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
-                node.config.getOrNull(SemanticsProperties.Focused) == true
-            }
+    private fun focused(tag: String): Boolean =
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+            node.config.getOrNull(SemanticsProperties.Focused) == true
         }
+
+    private fun waitForFocus(tag: String) {
+        compose.waitUntil(timeoutMillis = 10_000) { focused(tag) }
     }
 
     private fun scrollGroupsTo(tag: String) {
         compose.onNodeWithTag("live_groups").performScrollToNode(hasTestTag(tag))
+    }
+
+    private fun scrollCategoriesTo(tag: String) {
+        compose.onNodeWithTag("category_groups").performScrollToNode(hasTestTag(tag))
     }
 
     private fun topOf(tag: String): Float = compose.onNodeWithTag(tag).getBoundsInRoot().top.value
@@ -287,6 +294,214 @@ class GroupFavoriteOrderTest {
         assertTrue(topOf("category_KOMEDI") < topOf("category_ACTION"))
         assertTrue(topOf("category_ACTION") < topOf("category_DRAMA"))
         assertEquals(setOf("group:live|UK"), favoritesStore.load("xt"))
+    }
+
+    // ---- focus after a star (12.8.1) -------------------------------------------------------
+
+    @Test
+    fun `saving live groups in a row keeps the focus on the next unsaved one`() {
+        openLibrary()
+        compose.onNodeWithTag("rail_live").performTouchInput { click() }
+        waitForText("Kanal Ett")
+
+        scrollGroupsTo("live_group_star_MTI MALTA")
+        compose.onNodeWithTag("live_group_star_MTI MALTA").requestFocus()
+        compose.onNodeWithTag("live_group_star_MTI MALTA").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(setOf("group:live|MTI MALTA"), favoritesStore.load("xt"))
+        // The saved group moved to the top, and the focus did not follow it there...
+        assertFalse("the saved star must hand the focus on", focused("live_group_star_MTI MALTA"))
+        // ...it is on the next group of the provider's own order.
+        waitForFocus("live_group_star_SWEDEN SPORT")
+        scrollGroupsTo("live_category_MTI MALTA")
+        assertTrue(
+            "the saved group must still lead the rail",
+            topOf("live_category_MTI MALTA") < topOf("live_category_SWEDEN SPORT"),
+        )
+
+        // OK again, without touching the D-pad, saves the next group and steps on once more.
+        compose.onNodeWithTag("live_group_star_SWEDEN SPORT").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(
+            setOf("group:live|MTI MALTA", "group:live|SWEDEN SPORT"),
+            favoritesStore.load("xt"),
+        )
+        waitForFocus("live_group_star_UK")
+        // Two saved groups keep the provider order between them: MTI MALTA, SWEDEN SPORT, UK.
+        scrollGroupsTo("live_category_MTI MALTA")
+        assertTrue(
+            "the saved half keeps the provider order",
+            topOf("live_category_MTI MALTA") < topOf("live_category_SWEDEN SPORT"),
+        )
+        assertTrue(topOf("live_category_SWEDEN SPORT") < topOf("live_category_UK"))
+
+        // The last group of the rail has no successor left, so its star keeps the focus.
+        compose.onNodeWithTag("live_group_star_UK").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(3, favoritesStore.load("xt").size)
+        waitForFocus("live_group_star_UK")
+        scrollGroupsTo("live_category_MTI MALTA")
+        assertTrue(
+            "with every group saved the provider order is the only order left",
+            topOf("live_category_MTI MALTA") < topOf("live_category_UK"),
+        )
+    }
+
+    @Test
+    fun `the last group keeps the focus and OK again takes the star back`() {
+        openLibrary()
+        compose.onNodeWithTag("rail_live").performTouchInput { click() }
+        waitForText("Kanal Ett")
+
+        scrollGroupsTo("live_group_star_UK")
+        compose.onNodeWithTag("live_group_star_UK").requestFocus()
+        compose.onNodeWithTag("live_group_star_UK").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertTrue(favoritesStore.isFavorite("xt", "group:live|UK"))
+        // UK is the end of the provider order: nothing to step on to.
+        waitForFocus("live_group_star_UK")
+        scrollGroupsTo("live_category_UK")
+        assertTrue(topOf("live_category_UK") < topOf("live_category_MTI MALTA"))
+
+        // Taking a star back is an undo, so the focus stays on the same group.
+        compose.onNodeWithTag("live_group_star_UK").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertTrue("the pill should toggle the group off", favoritesStore.load("xt").isEmpty())
+        waitForFocus("live_group_star_UK")
+        scrollGroupsTo("live_category_MTI MALTA")
+        assertTrue(topOf("live_category_MTI MALTA") < topOf("live_category_UK"))
+    }
+
+    @Test
+    fun `an already saved group is skipped when the focus moves on`() {
+        favoritesStore.toggle("xt", FavoriteKind.GROUP, "live|SWEDEN SPORT")
+        openLibrary()
+        compose.onNodeWithTag("rail_live").performTouchInput { click() }
+        waitForText("Kanal Ett")
+
+        scrollGroupsTo("live_group_star_MTI MALTA")
+        compose.onNodeWithTag("live_group_star_MTI MALTA").requestFocus()
+        compose.onNodeWithTag("live_group_star_MTI MALTA").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(
+            setOf("group:live|MTI MALTA", "group:live|SWEDEN SPORT"),
+            favoritesStore.load("xt"),
+        )
+        // SWEDEN SPORT already has a star, so the focus goes past it to UK.
+        waitForFocus("live_group_star_UK")
+    }
+
+    @Test
+    fun `the group filter decides which group follows`() {
+        openLibrary()
+        compose.onNodeWithTag("rail_live").performTouchInput { click() }
+        waitForText("Kanal Ett")
+
+        // "T" keeps MTI MALTA and SWEDEN SPORT; UK is not in the rail any more.
+        compose.onNodeWithTag("live_category_filter").requestFocus()
+        compose.onNodeWithTag("live_category_filter").performTextInput("T")
+        compose.waitForIdle()
+        compose.onNodeWithTag("live_group_star_UK").assertDoesNotExist()
+
+        scrollGroupsTo("live_group_star_MTI MALTA")
+        compose.onNodeWithTag("live_group_star_MTI MALTA").requestFocus()
+        compose.onNodeWithTag("live_group_star_MTI MALTA").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(setOf("group:live|MTI MALTA"), favoritesStore.load("xt"))
+        waitForFocus("live_group_star_SWEDEN SPORT")
+        scrollGroupsTo("live_category_MTI MALTA")
+        assertTrue(topOf("live_category_MTI MALTA") < topOf("live_category_SWEDEN SPORT"))
+    }
+
+    @Test
+    fun `a movie group star moves the focus on inside the movies only`() {
+        openLibrary()
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Film Ett")
+
+        // Provider order: KOMEDI, ACTION, DRAMA. Saving the middle one proves both halves move:
+        // ACTION leads the rail and the focus steps on to DRAMA.
+        compose.onNodeWithTag("category_group_star_ACTION").requestFocus()
+        compose.onNodeWithTag("category_group_star_ACTION").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(setOf("group:vod|ACTION"), favoritesStore.load("xt"))
+        waitForFocus("category_group_star_DRAMA")
+        scrollCategoriesTo("category_ACTION")
+        assertTrue("the saved movie group must lead the rail", topOf("category_ACTION") < topOf("category_KOMEDI"))
+
+        compose.onNodeWithTag("category_group_star_DRAMA").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(setOf("group:vod|ACTION", "group:vod|DRAMA"), favoritesStore.load("xt"))
+        // DRAMA is the last movie group, so its star keeps the focus.
+        waitForFocus("category_group_star_DRAMA")
+        scrollCategoriesTo("category_ACTION")
+        assertTrue(topOf("category_ACTION") < topOf("category_DRAMA"))
+        assertTrue(topOf("category_DRAMA") < topOf("category_KOMEDI"))
+    }
+
+    @Test
+    fun `a series group star moves the focus on inside the series only`() {
+        openLibrary()
+        compose.onNodeWithTag("rail_series").performTouchInput { click() }
+        waitForText("Serie Ett")
+
+        // Provider order: DOKUMENTÄR, DRAMA, KOMEDI. Saving the middle one proves both halves
+        // move: DRAMA leads the rail and the focus steps on to KOMEDI.
+        compose.onNodeWithTag("category_group_star_DRAMA").requestFocus()
+        compose.onNodeWithTag("category_group_star_DRAMA").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(setOf("group:series|DRAMA"), favoritesStore.load("xt"))
+        waitForFocus("category_group_star_KOMEDI")
+        scrollCategoriesTo("category_DRAMA")
+        assertTrue(
+            "the saved series group must lead the rail",
+            topOf("category_DRAMA") < topOf("category_DOKUMENTÄR"),
+        )
+
+        compose.onNodeWithTag("category_group_star_KOMEDI").performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+        compose.waitForIdle()
+
+        assertEquals(
+            setOf("group:series|DRAMA", "group:series|KOMEDI"),
+            favoritesStore.load("xt"),
+        )
+        // KOMEDI is the last series group, so its star keeps the focus.
+        waitForFocus("category_group_star_KOMEDI")
+        scrollCategoriesTo("category_DRAMA")
+        assertTrue(topOf("category_DRAMA") < topOf("category_KOMEDI"))
+        assertTrue(topOf("category_KOMEDI") < topOf("category_DOKUMENTÄR"))
     }
 
     @Test
