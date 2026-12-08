@@ -337,6 +337,7 @@
     <string name="player_live">live</string>
     <string name="player_time">%1$s / %2$s</string>
     <string name="player_seek_rail">Seek in the film</string>
+    <string name="player_timeline_description">Timeline</string>
 
     <!-- Phone double tap seek: the acknowledgement on the side that was tapped (U+2212 minus). -->
     <string name="player_seek_feedback_forward">+%1$d s</string>

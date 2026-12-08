@@ -14,12 +14,12 @@ android {
         // Android TV 7.0+. Kept low so cheap TV boxes and phones can install the APK.
         minSdk = 24
         targetSdk = 34
-        // Fas 12.1-12.6e: mobilens touch-forst-layout, pausfixen, slut pa uppspelningen,
-        // dubbeltryckssokningen och de tre runda knapparna. Samma applicationId och
-        // signeringsnyckel som tidigare, sa APK:n installeras som en uppdatering av 2.2.0 och
-        // appdata bevaras.
-        versionCode = 8
-        versionName = "2.2.1"
+        // Fas 12.1-12.8: mobilens touch-forst-layout, pausfixen, slut pa uppspelningen,
+        // dubbeltryckssokningen, de tre runda knapparna och tidslinjen langs nedre kanten.
+        // Samma applicationId och signeringsnyckel som tidigare, sa APK:n installeras som en
+        // uppdatering av 2.2.1 och appdata bevaras.
+        versionCode = 9
+        versionName = "2.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

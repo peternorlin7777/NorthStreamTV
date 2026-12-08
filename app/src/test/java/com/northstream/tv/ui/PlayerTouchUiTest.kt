@@ -181,6 +181,29 @@ class PlayerTouchUiTest {
     }
 
     @Test
+    fun `the timeline shares the bottom row with the play button`() {
+        render(PlaybackRequests.movie(movie))
+
+        val surface = compose.onNodeWithTag("player_surface").getUnclippedBoundsInRoot()
+        val play = compose.onNodeWithTag("btn_play_pause").getUnclippedBoundsInRoot()
+        val timeline = compose.onNodeWithTag("player_timeline").getUnclippedBoundsInRoot()
+
+        assertTrue("the play button sits left of the timeline", play.right <= timeline.left)
+        assertTrue(
+            "the row keeps 16 dp above the bottom edge",
+            timeline.bottom <= surface.bottom - 16.dp,
+        )
+        assertTrue(
+            "the whole row is anchored to the bottom",
+            timeline.top >= surface.bottom - 120.dp,
+        )
+        assertTrue(
+            "the play button shares the row's bottom inset",
+            play.bottom <= surface.bottom - 16.dp,
+        )
+    }
+
+    @Test
     fun `the audio button opens and closes the track panel`() {
         render(PlaybackRequests.movie(movie))
 

@@ -58,7 +58,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -69,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -157,6 +160,14 @@ fun PlayerScreen(
     // the finger is down, so both pieces of state are owned here, next to the panel flag.
     var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
     var seeking by remember { mutableStateOf(false) }
+    // Touch only: the position the timeline last seeked to. It is shown until the once-a-second
+    // position read catches up, so the elapsed time never jumps back to the old position after a
+    // seek.
+    var timelineSeekMs by remember { mutableStateOf<Long?>(null) }
+    // Touch only: the height of the transport row as it is actually laid out. The time labels grow
+    // with the system text size, so the row is taller than the button at large font scales; the
+    // buffering pill reads this instead of assuming 52 dp.
+    var transportRowHeight by remember { mutableStateOf(0.dp) }
     // Touch only: the accumulating tap seek. The accumulator owns the logical target of the series,
     // so a step is measured from the last target and never from the position the player happens to
     // report while the previous seek is still being applied.
@@ -189,6 +200,13 @@ fun PlayerScreen(
     // The gesture reads the gate when the press happens, not when the detector was installed: the
     // duration arrives a moment after playback starts, and the panel opens and closes meanwhile.
     val currentSeekingAllowed by rememberUpdatedState(seekingAllowed)
+    // Touch only: the timeline is only real for a film whose length is known and which the engine
+    // itself reports as seekable. Live, an unknown duration and unseekable media get no timeline at
+    // all - an inactive bar would look like a timeline that is broken.
+    val timelineAvailable = touchFirst && !request.isLive && durationMs > 0 &&
+        failure == null && controller.isSeekable
+    val timelineEnabled = timelineAvailable && seekingAllowed
+    val timelinePositionMs = timelineSeekMs ?: positionMs
     // Two presses closer together than the framework's own double tap window start the seek series.
     val doubleTapWindowMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
 
@@ -206,6 +224,7 @@ fun PlayerScreen(
         settingsOpen = false
         seekPreviewMs = null
         seeking = false
+        timelineSeekMs = null
         // A new stream is a new sequence: a jump counted on the previous channel or title must never
         // follow the viewer into the next one.
         seekTaps.reset()
@@ -279,6 +298,14 @@ fun PlayerScreen(
         if (seekFeedback == null) return@LaunchedEffect
         delay(SEEK_FEEDBACK_MS)
         seekFeedback = null
+    }
+
+    // The timeline's own target: shown at once, then handed back to the polled position. The read
+    // runs once a second, so a short window keeps the number honest without a second timer loop.
+    LaunchedEffect(timelineSeekMs) {
+        val target = timelineSeekMs ?: return@LaunchedEffect
+        delay(TIMELINE_CONFIRM_MS)
+        if (timelineSeekMs == target) timelineSeekMs = null
     }
 
     LaunchedEffect(request.title) {
@@ -555,29 +582,87 @@ fun PlayerScreen(
         // follows the overlay exactly like the two buttons in the top corner, and it is a real
         // button, not a picture: a press toggles playback through the same controller call the
         // television's bar uses.
+        // Touch only: the transport row along the bottom. The round pause/play keeps its corner and
+        // its 52 dp; the timeline fills the rest of the width, directly under its own time labels.
+        // A live stream, an unknown duration and unseekable media leave the row with the button
+        // alone, so nothing looks seekable when it is not.
         if (touchFirst && failure == null) {
             OverlayAlpha(visible = controlsVisible) {
-                PlayerCircleButton(
-                    description = stringResource(
-                        if (playing) {
-                            R.string.player_pause_description
-                        } else {
-                            R.string.player_play_description
-                        },
-                    ),
-                    onClick = {
-                        controller.togglePlay()
-                        interactionToken++
-                    },
+                val rowDensity = LocalDensity.current
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
+                        // Measured before the insets and the padding are applied, so the value
+                        // includes them: it is the full distance from the bottom edge the pill
+                        // has to clear.
+                        .onSizeChanged { size ->
+                            transportRowHeight = with(rowDensity) { size.height.toDp() }
+                        }
                         .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(start = 20.dp, bottom = 20.dp)
-                        .testTag("btn_play_pause"),
-                    icon = painterResource(
-                        if (playing) R.drawable.ic_playback_pause else R.drawable.ic_playback_play,
-                    ),
-                )
+                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PlayerCircleButton(
+                        description = stringResource(
+                            if (playing) {
+                                R.string.player_pause_description
+                            } else {
+                                R.string.player_play_description
+                            },
+                        ),
+                        onClick = {
+                            controller.togglePlay()
+                            interactionToken++
+                        },
+                        modifier = Modifier.testTag("btn_play_pause"),
+                        icon = painterResource(
+                            if (playing) R.drawable.ic_playback_pause else R.drawable.ic_playback_play,
+                        ),
+                    )
+                    if (timelineAvailable) {
+                        PlayerTimeline(
+                            positionMs = timelinePositionMs,
+                            durationMs = durationMs,
+                            previewMs = seekPreviewMs,
+                            enabled = timelineEnabled,
+                            description = stringResource(R.string.player_timeline_description),
+                            onSeekTo = { target ->
+                                // The controller refuses live, an unknown duration and unseekable
+                                // media itself, so a stray value can never become a seek. The label
+                                // shows the clamped target the rail actually applied.
+                                if (controller.seekTo(target)) {
+                                    timelineSeekMs = target.coerceIn(
+                                        minimumValue = 0L,
+                                        maximumValue = (durationMs - SEEK_END_GUARD_MS)
+                                            .coerceAtLeast(0L),
+                                    )
+                                    // A timeline move is a new interaction: an open tap series must
+                                    // not continue from the position before it.
+                                    seekTaps.reset()
+                                    seekFeedback = null
+                                    interactionToken++
+                                }
+                            },
+                            onPreview = { seekPreviewMs = it },
+                            // BACK on a phone with a keyboard attached leaves the player, exactly
+                            // as it does anywhere else; the rail must not swallow it.
+                            onExit = onBack,
+                            onSeekingChange = { active ->
+                                seeking = active
+                                // A drag is a new interaction too, even if it is cancelled and
+                                // never seeks: the pending tap series is dropped as the finger
+                                // lands on the timeline.
+                                if (active) {
+                                    seekTaps.reset()
+                                    seekFeedback = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
 
@@ -589,10 +674,12 @@ fun PlayerScreen(
                     // sits above it so it never covers the time or the play head.
                     .padding(
                         end = Space.xl,
-                        bottom = if (!touchFirst && controlsVisible) {
-                            CONTROL_BAR_CLEARANCE
-                        } else {
-                            Space.xl
+                        bottom = when {
+                            !touchFirst && controlsVisible -> CONTROL_BAR_CLEARANCE
+                            // The phone's transport row owns the bottom while it is up; the pill
+                            // sits above the row as it is actually laid out.
+                            touchFirst && controlsVisible -> timelineClearance(transportRowHeight)
+                            else -> Space.xl
                         },
                     )
                     .clip(RoundedCornerShape(Radius.pill))
@@ -1133,5 +1220,26 @@ private const val SEEK_FEEDBACK_MS = 800L
  * plus its outer padding, so the two never overlap.
  */
 private val CONTROL_BAR_CLEARANCE = 124.dp
+
+/**
+ * Minimum bottom offset for the buffering pill above the phone's transport row: the row's 16 dp
+ * inset, the 52 dp button and another 16 dp of air. [timelineClearance] raises it when the system
+ * text size grows the row beyond that.
+ */
+private val TIMELINE_CLEARANCE = 84.dp
+
+/**
+ * Bottom offset for the buffering pill above the phone's transport row.
+ *
+ * [TIMELINE_CLEARANCE] is the approved 84 dp for normal text. The row is not always 74 dp: at 2.0x
+ * system text the labels grow it to 90 dp, and a constant would leave the pill on top of the time
+ * readout. Reading the measured row keeps the normal size exactly as approved and moves the pill
+ * only when the row actually grows. The television never takes this branch.
+ */
+internal fun timelineClearance(rowHeight: Dp): Dp =
+    maxOf(TIMELINE_CLEARANCE, rowHeight + Space.sm)
+
+/** How long a timeline seek's target stays on the labels before the polled position takes over. */
+private const val TIMELINE_CONFIRM_MS = 1_500L
 private const val SKIP_MS = 10_000L
 private const val PROGRESS_SAVE_INTERVAL_MS = 10_000L

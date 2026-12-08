@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.northstream.tv.R
@@ -67,6 +68,10 @@ import kotlin.math.roundToLong
  *
  * The preview is lifted to the host through [onPreview] so the time readout above the rail can show
  * where the finger is before the seek happens.
+ *
+ * Phase 12.8: [tag], [height], [thumbSize] and [description] are parameters so the phone's timeline
+ * can reuse the same drag/tap model at a thumb-sized height. Every default preserves the television
+ * bar exactly: same tag, same 28 dp rail, same description and the same focus behaviour.
  */
 @Composable
 internal fun PlayerSeekRail(
@@ -79,8 +84,12 @@ internal fun PlayerSeekRail(
     onExit: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    tag: String = "player_seek_rail",
+    height: Dp = RAIL_HEIGHT,
+    thumbSize: Dp = THUMB_SIZE,
+    description: String? = null,
 ) {
-    val description = stringResource(R.string.player_seek_rail)
+    val description = description ?: stringResource(R.string.player_seek_rail)
     val density = LocalDensity.current
     var focused by remember { mutableStateOf(false) }
     var previewMs by remember { mutableStateOf<Long?>(null) }
@@ -114,8 +123,8 @@ internal fun PlayerSeekRail(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(RAIL_HEIGHT)
-            .testTag("player_seek_rail")
+            .height(height)
+            .testTag(tag)
             .semantics {
                 contentDescription = description
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
@@ -196,7 +205,7 @@ internal fun PlayerSeekRail(
         contentAlignment = Alignment.CenterStart,
     ) {
         val trackWidthPx = with(density) { maxWidth.toPx() }
-        val thumbPx = with(density) { THUMB_SIZE.toPx() }
+        val thumbPx = with(density) { thumbSize.toPx() }
 
         // The focus ring is its own layer, so the rail keeps the same 28 dp height whether the
         // border is drawn or not.
@@ -235,7 +244,7 @@ internal fun PlayerSeekRail(
                         .coerceIn(0f, (trackWidthPx - thumbPx).coerceAtLeast(0f))
                     IntOffset(x.roundToInt(), 0)
                 }
-                .requiredSize(THUMB_SIZE)
+                .requiredSize(thumbSize)
                 .clip(CircleShape)
                 .background(if (focused || previewMs != null) Accent else AccentSoft)
                 .testTag("player_seek_thumb"),

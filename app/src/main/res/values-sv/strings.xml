@@ -336,6 +336,7 @@
     <string name="player_live">live</string>
     <string name="player_time">%1$s / %2$s</string>
     <string name="player_seek_rail">Sök i filmen</string>
+    <string name="player_timeline_description">Tidslinje</string>
 
     <!-- Dubbeltryck på telefonen: kvittensen på den sida som trycktes (U+2212 minus). -->
     <string name="player_seek_feedback_forward">+%1$d sek</string>
