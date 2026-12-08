@@ -110,7 +110,17 @@ jobs:
             echo "::error::Unexpected package identity: '$identity'."
             exit 1
           fi
-          cert="$("$apksigner" verify --print-certs "$ASSET_PATH" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          # Capture stdout and stderr together: apksigner writes JVM warnings to stderr and the
+          # certificate lines have moved between build-tools versions, so neither a fixed stream
+          # nor a fixed prefix can be assumed. Accept the digest with or without colons.
+          "$apksigner" verify --print-certs "$ASSET_PATH" > apksigner.txt 2>&1 || {
+            cat apksigner.txt
+            echo "::error::apksigner could not verify the APK."
+            exit 1
+          }
+          cat apksigner.txt
+          cert="$(sed -n 's/.*Signer #1 certificate SHA-256 digest: *//p' apksigner.txt \
+            | head -n 1 | tr -d ': \r' | tr 'A-F' 'a-f')"
           echo "certificate sha256: $cert"
           if [ "$cert" != "457ea253ee80f3c843ccc18814a858482ba28b4e3c5d2372257c75fd9e03d944" ]; then
             echo "::error::The APK is not signed with the shared NorthStream key."
