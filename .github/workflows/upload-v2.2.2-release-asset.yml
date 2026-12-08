@@ -1,0 +1,209 @@
+name: Upload 2.2.2 release asset
+
+# Manual only. Attaches the already verified 2.2.2 APK and its SHA-256 checksum file to the
+# existing v2.2.2 release. It never builds anything, never creates a release or tag, never
+# changes which release is "latest", and never touches v2.0.0, v2.1.0, v2.2.0, v2.2.1 or the
+# rolling "latest" release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-v2.2.2-release-asset
+  cancel-in-progress: false
+
+env:
+  REPO: peternorlin7777/NorthStreamTV
+  TAG: v2.2.2
+  ASSET_NAME: NorthStreamTV-2.2.2.apk
+  ASSET_PATH: release/NorthStreamTV-2.2.2.apk
+  ASSET_SHA256: c0f267ccc6d626bce4c839f927e793ff78092ff762db02189bd4f5e14c1e1861
+  ASSET_SIZE: "12074217"
+  CHECKSUM_NAME: NorthStreamTV-2.2.2.apk.sha256
+  CHECKSUM_PATH: release/NorthStreamTV-2.2.2.apk.sha256
+
+jobs:
+  upload:
+    name: Attach the verified APK to v2.2.2
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Needed to upload assets to an existing release; nothing else is written.
+      contents: write
+    steps:
+      - name: Check out the branch that holds the verified APK
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Check the workflow context and the target release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "::error::This workflow only runs on workflow_dispatch."
+            exit 1
+          fi
+          release="$(gh api "repos/$REPO/releases/tags/$TAG")"
+          tag="$(jq -r '.tag_name' <<< "$release")"
+          prerelease="$(jq -r '.prerelease' <<< "$release")"
+          draft="$(jq -r '.draft' <<< "$release")"
+          if [ "$tag" != "$TAG" ]; then
+            echo "::error::Expected release $TAG, got '$tag'."
+            exit 1
+          fi
+          if [ "$prerelease" != "false" ]; then
+            echo "::error::$TAG must be a regular release, not a prerelease."
+            exit 1
+          fi
+          if [ "$draft" != "false" ]; then
+            echo "::error::$TAG must be published, not a draft."
+            exit 1
+          fi
+          latest="$(gh api "repos/$REPO/releases/latest" | jq -r '.tag_name')"
+          echo "repository latest release: $latest"
+          if [ "$latest" = "$TAG" ]; then
+            echo "::error::$TAG must not become the repository's latest release."
+            exit 1
+          fi
+          for file in "$ASSET_PATH" "$CHECKSUM_PATH"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::$file is missing from this commit."
+              exit 1
+            fi
+          done
+          echo "Target release $TAG exists as a regular release; both files are present."
+
+      - name: Verify the APK size and SHA-256 before uploading
+        run: |
+          set -euo pipefail
+          size="$(stat -c%s "$ASSET_PATH")"
+          hash="$(sha256sum "$ASSET_PATH" | awk '{print $1}')"
+          echo "size=$size"
+          echo "sha256=$hash"
+          if [ "$size" != "$ASSET_SIZE" ]; then
+            echo "::error::Unexpected size $size (expected $ASSET_SIZE)."
+            exit 1
+          fi
+          if [ "$hash" != "$ASSET_SHA256" ]; then
+            echo "::error::Unexpected SHA-256 $hash (expected $ASSET_SHA256)."
+            exit 1
+          fi
+          echo "Verified: the file is the approved NorthStream TV 2.2.2 build."
+
+      - name: Verify the package identity and signature of the APK
+        run: |
+          set -euo pipefail
+          # The APK must still be com.northstream.tv 2.2.2 (code 9) signed with the shared key,
+          # otherwise it cannot replace an installed 2.2.1 and keep its data.
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          aapt="$(find "$sdk/build-tools" -name aapt -type f | sort | tail -n 1)"
+          if [ -z "$aapt" ]; then
+            aapt="$(find "$sdk/build-tools" -name aapt2 -type f | sort | tail -n 1)"
+          fi
+          apksigner="$(find "$sdk/build-tools" -name apksigner -type f | sort | tail -n 1)"
+          badging="$("$aapt" dump badging "$ASSET_PATH")"
+          echo "$badging" | grep -E "^package|sdkVersion|targetSdkVersion"
+          identity="$(echo "$badging" | sed -n "s/^package: name='\([^']*\)' versionCode='\([0-9]*\)' versionName='\([^']*\)'.*/\1 \2 \3/p")"
+          if [ "$identity" != "com.northstream.tv 9 2.2.2" ]; then
+            echo "::error::Unexpected package identity: '$identity'."
+            exit 1
+          fi
+          # Capture stdout and stderr together: apksigner writes JVM warnings to stderr and the
+          # certificate lines have moved between build-tools versions, so neither a fixed stream
+          # nor a fixed prefix can be assumed. Accept the digest with or without colons.
+          "$apksigner" verify --print-certs "$ASSET_PATH" > apksigner.txt 2>&1 || {
+            cat apksigner.txt
+            echo "::error::apksigner could not verify the APK."
+            exit 1
+          }
+          cat apksigner.txt
+          # build-tools 37 labels the line "V2 Signer: certificate SHA-256 digest:" where older
+          # versions say "Signer #1 certificate SHA-256 digest:", so match the suffix only.
+          cert="$(sed -n 's/.*certificate SHA-256 digest: *//p' apksigner.txt \
+            | head -n 1 | tr -d ': \r' | tr 'A-F' 'a-f')"
+          echo "certificate sha256: $cert"
+          if [ "$cert" != "457ea253ee80f3c843ccc18814a858482ba28b4e3c5d2372257c75fd9e03d944" ]; then
+            echo "::error::The APK is not signed with the shared NorthStream key."
+            exit 1
+          fi
+          echo "Verified: com.northstream.tv 2.2.2 (code 9) with the shared signing certificate."
+
+      - name: Verify that the checksum file describes this APK
+        run: |
+          set -euo pipefail
+          expected="$ASSET_SHA256  $ASSET_NAME"
+          actual="$(cat "$CHECKSUM_PATH")"
+          echo "checksum file: $actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::The checksum file does not match the verified APK hash."
+            exit 1
+          fi
+          # Run the check where the file names in the checksum are relative to the release folder.
+          if ! ( cd "$(dirname "$ASSET_PATH")" && sha256sum --check "$(basename "$CHECKSUM_PATH")" ); then
+            echo "::error::sha256sum --check rejected the checksum file."
+            exit 1
+          fi
+          echo "Verified: the checksum file and the APK agree."
+
+      - name: Upload the assets, idempotently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          upload_if_changed() {
+            local name="$1" path="$2" wanted="$3"
+            local current
+            current="$(gh api "repos/$REPO/releases/tags/$TAG" \
+              | jq -r --arg n "$name" '.assets[] | select(.name==$n) | .digest // empty')"
+            if [ "$current" = "$wanted" ]; then
+              echo "$name already carries digest $wanted; nothing to upload."
+              return 0
+            fi
+            if [ -n "$current" ]; then
+              echo "Replacing $name (digest '$current') with the verified file."
+              gh release upload "$TAG" "$path" --repo "$REPO" --clobber
+            else
+              gh release upload "$TAG" "$path" --repo "$REPO"
+            fi
+          }
+          upload_if_changed "$ASSET_NAME" "$ASSET_PATH" "sha256:$ASSET_SHA256"
+          checksum_digest="sha256:$(sha256sum "$CHECKSUM_PATH" | awk '{print $1}')"
+          upload_if_changed "$CHECKSUM_NAME" "$CHECKSUM_PATH" "$checksum_digest"
+
+      - name: Confirm the published assets and that nothing else moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          published="$(gh api "repos/$REPO/releases/tags/$TAG" \
+            | jq -r --arg n "$ASSET_NAME" '.assets[] | select(.name==$n) | "\(.size) \(.digest)"')"
+          echo "published apk: $published"
+          if [ "$published" != "$ASSET_SIZE sha256:$ASSET_SHA256" ]; then
+            echo "::error::The published APK does not match the verified build."
+            exit 1
+          fi
+          checksum="$(gh api "repos/$REPO/releases/tags/$TAG" \
+            | jq -r --arg n "$CHECKSUM_NAME" '.assets[] | select(.name==$n) | "\(.size) \(.digest)"')"
+          echo "published checksum: $checksum"
+          expected_checksum="$(stat -c%s "$CHECKSUM_PATH") sha256:$(sha256sum "$CHECKSUM_PATH" | awk '{print $1}')"
+          if [ "$checksum" != "$expected_checksum" ]; then
+            echo "::error::The published checksum file does not match the verified file."
+            exit 1
+          fi
+          # The release must not have become the repository's latest one.
+          latest="$(gh api "repos/$REPO/releases/latest" | jq -r '.tag_name')"
+          echo "repository latest release: $latest"
+          if [ "$latest" = "$TAG" ]; then
+            echo "::error::$TAG must not become the repository's latest release."
+            exit 1
+          fi
+          # Read-only records, so the log shows the earlier releases were not touched by this job.
+          for older in v2.0.0 v2.1.0 v2.2.0 v2.2.1; do
+            gh api "repos/$REPO/releases/tags/$older" \
+              | jq -r --arg t "$older" '"\($t) asset: \(.assets[0].name // "none") \(.assets[0].digest // "")"'
+          done
