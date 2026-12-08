@@ -45,6 +45,12 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as NorthStreamApplication).container
 
+        // A recreation (a configuration change the activity does not handle itself, or a restore
+        // after process death) is not a start: the shells keep their documented behaviour and
+        // compose the profile list again. Only a fresh creation may open the one saved profile by
+        // itself, so the decision is taken here and handed to the shell once.
+        val coldStart = savedInstanceState == null
+
         setContent {
             if (television) {
                 NorthStreamTheme {
@@ -55,12 +61,12 @@ class MainActivity : ComponentActivity() {
                             contentColor = MaterialTheme.colorScheme.onBackground,
                         ),
                     ) {
-                        NorthStreamApp(container)
+                        NorthStreamApp(container, autoOpenSingleProfile = coldStart)
                     }
                 }
             } else {
                 NorthStreamMobileTheme {
-                    NorthStreamMobileApp(container)
+                    NorthStreamMobileApp(container, autoOpenSingleProfile = coldStart)
                 }
             }
         }

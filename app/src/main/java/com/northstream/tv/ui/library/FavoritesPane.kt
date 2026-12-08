@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -50,6 +54,7 @@ import com.northstream.tv.ui.components.MediaCard
 import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
+import com.northstream.tv.ui.theme.CardSize
 import com.northstream.tv.ui.theme.Divider
 import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
@@ -249,47 +254,83 @@ fun FavoritesPane(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
-                entries.isNotEmpty() -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 172.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(Space.xs),
-                    horizontalArrangement = Arrangement.spacedBy(Space.md),
-                    verticalArrangement = Arrangement.spacedBy(Space.md),
-                ) {
-                    itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-                        val focusModifier =
-                            if (index == 0) Modifier.focusRequester(firstFocus) else Modifier
-                        when (entry) {
-                            is FavoritesEntry.Group -> MediaCard(
-                                title = entry.name,
-                                subtitle = groupSubtitle(entry.scope, entry.itemCount),
-                                imageUrl = null,
-                                favorite = true,
-                                poster = false,
-                                badge = stringResource(R.string.favorites_group_badge),
-                                onClick = { onOpenGroup(entry.scope, entry.name) },
-                                onToggleFavorite = { onToggleFavorite(entry.key) },
-                                modifier = Modifier.width(240.dp).then(focusModifier),
-                                testTag = "favorites_group_${entry.scope.id}_${entry.name}",
-                                favoriteTestTag = "favorites_group_toggle_${entry.scope.id}_${entry.name}",
-                            )
+                entries.isNotEmpty() -> {
+                    // A saved group is a 16:9 card and a starred item is a 2:3 poster. They are
+                    // never mixed in one row: the cells follow the shape the chip holds, and the
+                    // groups get a row of their own as a full-width header item – so the row
+                    // scrolls away with the grid instead of permanently shortening it.
+                    val groups = entries.filterIsInstance<FavoritesEntry.Group>()
+                    val items = entries.filterIsInstance<FavoritesEntry.Item>()
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = favoritesGridMinSize(kind)),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(Space.xs),
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        verticalArrangement = Arrangement.spacedBy(Space.md),
+                    ) {
+                        if (groups.isNotEmpty()) {
+                            item(key = "favorites_groups", span = { GridItemSpan(maxLineSpan) }) {
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Space.md),
+                                ) {
+                                    itemsIndexed(groups, key = { _, group -> group.key }) { index, group ->
+                                        MediaCard(
+                                            title = group.name,
+                                            subtitle = groupSubtitle(group.scope, group.itemCount),
+                                            imageUrl = null,
+                                            favorite = true,
+                                            poster = false,
+                                            badge = stringResource(R.string.favorites_group_badge),
+                                            onClick = { onOpenGroup(group.scope, group.name) },
+                                            onToggleFavorite = { onToggleFavorite(group.key) },
+                                            modifier = Modifier
+                                                .width(favoritesCardWidth(poster = false))
+                                                .then(
+                                                    if (index == 0) {
+                                                        Modifier.focusRequester(firstFocus)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
+                                            testTag = "favorites_group_${group.scope.id}_${group.name}",
+                                            favoriteTestTag = "favorites_group_toggle_${group.scope.id}_${group.name}",
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
-                            is FavoritesEntry.Item -> MediaCard(
-                                title = entry.title,
-                                subtitle = entry.subtitle,
-                                imageUrl = entry.imageUrl,
-                                favorite = true,
-                                poster = entry.poster,
-                                onClick = {
-                                    entry.series?.let(onOpenSeries) ?: entry.request?.let(onPlay)
-                                },
-                                onToggleFavorite = { onToggleFavorite(entry.key) },
-                                modifier = Modifier
-                                    .width(if (entry.poster) 160.dp else 200.dp)
-                                    .then(focusModifier),
-                                testTag = "favorites_item_${entry.key.replace(':', '_')}",
-                                favoriteTestTag = "favorites_toggle_${entry.key.replace(':', '_')}",
-                            )
+                        itemsIndexed(items, key = { _, entry -> entry.key }) { index, entry ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MediaCard(
+                                    title = entry.title,
+                                    subtitle = entry.subtitle,
+                                    imageUrl = entry.imageUrl,
+                                    favorite = true,
+                                    poster = entry.poster,
+                                    onClick = {
+                                        entry.series?.let(onOpenSeries) ?: entry.request?.let(onPlay)
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(entry.key) },
+                                    modifier = Modifier
+                                        .width(favoritesCardWidth(entry.poster))
+                                        .then(
+                                            // Exactly one node owns the first focus: the group row
+                                            // when there is one, otherwise the first item.
+                                            if (index == 0 && groups.isEmpty()) {
+                                                Modifier.focusRequester(firstFocus)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                    testTag = "favorites_item_${entry.key.replace(':', '_')}",
+                                    favoriteTestTag = "favorites_toggle_${entry.key.replace(':', '_')}",
+                                )
+                            }
                         }
                     }
                 }
@@ -432,6 +473,21 @@ private fun buildEntries(
 
     return groups + items
 }
+
+/**
+ * The grid's cell width for a chip.
+ *
+ * Posters and wide channel cards get their own arithmetic: a grid sized for the 164 dp poster
+ * would squeeze a 240 dp channel card back towards the cell, which is exactly the mismatch this
+ * phase removes. `GridCells.Adaptive` keeps the cell at or above this value, so the card always
+ * fits with a symmetric gutter on both sides.
+ */
+internal fun favoritesGridMinSize(kind: FavoriteKind): Dp =
+    if (kind == FavoriteKind.CHANNEL) CardSize.wide else CardSize.poster
+
+/** The width of one favourites card: a 2:3 poster or a 16:9 wide card. */
+internal fun favoritesCardWidth(poster: Boolean): Dp =
+    if (poster) CardSize.poster else CardSize.wide
 
 /** What the chip says: every starred item of that type plus its saved groups. */
 private fun countFor(

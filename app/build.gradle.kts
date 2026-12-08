@@ -14,10 +14,11 @@ android {
         // Android TV 7.0+. Kept low so cheap TV boxes and phones can install the APK.
         minSdk = 24
         targetSdk = 34
-        // Fas 11.1: testrelease med gruppfavoriter. Samma applicationId och signeringsnyckel som
-        // 2.0.0 (versionCode 5), sa APK:n installeras som en uppdatering och appdata bevaras.
-        versionCode = 6
-        versionName = "2.1.0"
+        // Fas 12.1-12.6: mobilens touch-forst-layout, pausfixen, slut pa uppspelningen och
+        // dubbeltryckssokningen. Samma applicationId och signeringsnyckel som tidigare, sa APK:n
+        // installeras som en uppdatering av 2.1.0 och appdata bevaras.
+        versionCode = 7
+        versionName = "2.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -43,7 +44,10 @@ android {
             signingConfigs.findByName("shared")?.let { signingConfig = it }
         }
         release {
-            // Unsigned debug-only CI build; keep the release config simple for now.
+            // Signed with the same shared key as debug (and as every published APK since 2.0.0), so
+            // the release APK installs over the previous version and keeps the app data. Never
+            // leave this unsigned: an unsigned release APK cannot be installed at all.
+            signingConfigs.findByName("shared")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

@@ -38,9 +38,17 @@ private sealed interface MobileScreen {
  * profile added on the phone is the same stored profile the TV app opens.
  */
 @Composable
-fun NorthStreamMobileApp(container: AppContainer) {
+fun NorthStreamMobileApp(
+    container: AppContainer,
+    /**
+     * Open the only saved profile straight away. `true` only on a cold start (the activity was
+     * created without saved state): a recreation, a return from the profile list or a profile that
+     * was just deleted must still show the list.
+     */
+    autoOpenSingleProfile: Boolean = false,
+) {
     var sources by remember { mutableStateOf(container.sourceStore.load()) }
-    var screen by remember { mutableStateOf<MobileScreen>(MobileScreen.Sources) }
+    var screen by remember { mutableStateOf(initialScreen(sources, autoOpenSingleProfile)) }
     var playback by remember { mutableStateOf<PlaybackSession?>(null) }
     var playbackClosedToken by remember { mutableIntStateOf(0) }
 
@@ -63,16 +71,7 @@ fun NorthStreamMobileApp(container: AppContainer) {
                 SourcesScreen(
                     sources = sources,
                     connectionTester = connectionTester,
-                    onOpenSource = { source ->
-                        screen = if (
-                            source.type == SourceType.XTREAM &&
-                            !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
-                        ) {
-                            MobileScreen.Library(source)
-                        } else {
-                            MobileScreen.Browse(source)
-                        }
-                    },
+                    onOpenSource = { source -> screen = screenFor(source) },
                     onOpenDemo = { screen = MobileScreen.Browse(DemoPlaylist.source) },
                     onSaveSource = { source -> sources = container.sourceStore.save(source) },
                     onDeleteSource = { source ->
@@ -119,9 +118,12 @@ fun NorthStreamMobileApp(container: AppContainer) {
                     onBack = { screen = MobileScreen.Sources },
                     onPlay = { session -> playback = session },
                     onOpenDemo = { screen = MobileScreen.Browse(DemoPlaylist.source) },
-                    onProfileSaved = { updated ->
-                        sources = container.sourceStore.save(updated)
-                        screen = MobileScreen.Library(updated)
+                    onProfileSaved = { stored ->
+                        sources = container.sourceStore.save(stored)
+                        // An edit keeps the profile's id and reopens the workspace on the new
+                        // connection. A profile added in settings is new, so it is only stored:
+                        // the viewer stays where they are and finds the card in the list.
+                        if (stored.id == current.source.id) screen = MobileScreen.Library(stored)
                     },
                     onProfileDeleted = {
                         // Same as the TV shell: the deleted profile must leave the rendered list too.
@@ -171,4 +173,25 @@ fun NorthStreamMobileApp(container: AppContainer) {
             )
         }
     }
+}
+
+/** The one routing rule: who opens the library and who opens the browser. */
+private fun screenFor(source: PlaylistSource): MobileScreen =
+    if (
+        source.type == SourceType.XTREAM &&
+        !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
+    ) {
+        MobileScreen.Library(source)
+    } else {
+        MobileScreen.Browse(source)
+    }
+
+/**
+ * Where the app starts: the only saved profile opens on a cold start, everything else starts on the
+ * profile list. Decided once, when the shell is composed - never as a reaction to the number of
+ * profiles - so that going back to the list can never be undone by the list itself.
+ */
+private fun initialScreen(sources: List<PlaylistSource>, autoOpenSingleProfile: Boolean): MobileScreen {
+    val only = sources.singleOrNull() ?: return MobileScreen.Sources
+    return if (autoOpenSingleProfile) screenFor(only) else MobileScreen.Sources
 }

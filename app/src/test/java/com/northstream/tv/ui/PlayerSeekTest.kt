@@ -395,18 +395,16 @@ class PlayerSeekTest {
     }
 
     @Test
-    fun `a seek after the credits restarts the film`() {
+    fun `a film that reaches the end returns instead of leaving a rail to seek in`() {
         val player = render(PlaybackRequests.movie(movie), durationMs = 7_200_000L)
         readDuration()
         player.finish()
         compose.waitForIdle()
+
+        // Since phase 12.4 a finished film goes back to the library, so the overlay - and with it
+        // the rail - is on its way out. That a seek after the end leaves ENDED is still covered by
+        // PlayerSeekPositionTest, which drives the controller directly.
         assertTrue("the film has ended", player.isEnded)
-        focusRail()
-
-        compose.onNodeWithTag("player_seek_rail").performKeyInput { pressKey(Key.DirectionLeft) }
-        compose.waitForIdle()
-
-        assertTrue("the seek must reach the player", player.seekPositions.isNotEmpty())
-        assertFalse("a seek after the end must not stay ended", player.isEnded)
+        assertEquals("the end of the film returns to the previous screen", 1, backCount)
     }
 }

@@ -577,9 +577,14 @@ private fun TrustNote() {
     }
 }
 
-/** M3U import stays available as a secondary option; Xtream is the primary flow. */
+/**
+ * M3U import stays available as a secondary option; Xtream is the primary flow.
+ *
+ * `internal` so settings can open the same form: one URL rule, one normalisation, one save, whether
+ * the profile is added at the start or while another profile is open.
+ */
 @Composable
-private fun M3uSourceDialog(
+internal fun M3uSourceDialog(
     onDismiss: () -> Unit,
     onSave: (PlaylistSource) -> Unit,
 ) {

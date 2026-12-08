@@ -29,6 +29,16 @@ interface PlaybackEngine {
     val durationMs: Long
 
     /**
+     * Whether the item that is loaded right now can actually be seeked.
+     *
+     * The controller asks before it applies an absolute seek, so a stream the engine reports as
+     * unseekable (a live window without catch-up, an item Media3 still cannot search) is refused
+     * instead of guessed from the duration. Engines that cannot say keep this default, which is the
+     * rule the player already used: a known length is searchable.
+     */
+    val isSeekable: Boolean get() = durationMs > 0
+
+    /**
      * Loads [request] and starts playback.
      *
      * The engine owns the candidate chain in [PlaybackRequest.sources]: when a format fails it

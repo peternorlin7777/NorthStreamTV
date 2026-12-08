@@ -54,6 +54,7 @@ import com.northstream.tv.ui.components.MediaCard
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.CardSize
 import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
@@ -390,7 +391,7 @@ private fun HomeRowContent(
                         onCardFocused(card.key)
                     },
                     modifier = Modifier
-                        .width(if (card.poster) 168.dp else 240.dp)
+                        .width(if (card.poster) CardSize.poster else CardSize.wide)
                         .then(
                             when {
                                 restore != null && index == restore.index && restoreFocus != null ->

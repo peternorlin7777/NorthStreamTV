@@ -336,10 +336,16 @@
     <string name="player_live">live</string>
     <string name="player_time">%1$s / %2$s</string>
     <string name="player_seek_rail">Sök i filmen</string>
+
+    <!-- Dubbeltryck på telefonen: kvittensen på den sida som trycktes (U+2212 minus). -->
+    <string name="player_seek_feedback_forward">+%1$d sek</string>
+    <string name="player_seek_feedback_back">−%1$d sek</string>
     <string name="player_close_description">Stäng uppspelningen</string>
     <string name="player_reason_http">Servern nekade åtkomst till strömmen (HTTP-fel). Kontrollera konto och anslutningsgräns.</string>
     <string name="player_reason_network">Nätverksfel: servern gick inte att nå.</string>
     <string name="player_reason_timeout">Servern slutade svara. Anslutningen tog för lång tid.</string>
+    <string name="player_reason_start_timeout">Ingen bild kom fram i tid, så uppspelningen avbröts. Kanalen eller titeln började inte spela.</string>
+    <string name="player_reason_stalled">Uppspelningen stod stilla för länge och avbröts. Strömmen slutade skicka bild.</string>
     <string name="player_reason_not_found">Strömmen finns inte längre på servern.</string>
     <string name="player_reason_parse">Strömformatet kunde inte tolkas av spelaren.</string>
     <string name="player_reason_decoder">Enheten saknar dekoder för strömmen (codec).</string>
@@ -513,4 +519,9 @@
     <string name="notification_channel_playback_description">Visar vad som spelas och låter dig pausa.</string>
     <string name="notification_action_play">Spela</string>
     <string name="notification_action_pause">Pausa</string>
+
+    <!-- A second profile is added from settings, not from a profile picker. -->
+    <string name="settings_add_xtream">Lägg till Xtream-profil</string>
+    <string name="settings_add_m3u">Lägg till M3U-profil</string>
+    <string name="settings_profile_added">Profilen “%1$s” lades till och finns i profillistan.</string>
 </resources>

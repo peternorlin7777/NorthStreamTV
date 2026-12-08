@@ -50,6 +50,28 @@ internal class RecordingPlayer(looper: Looper) : SimpleBasePlayer(looper) {
      */
     var durationMs: Long = 0L
 
+    /**
+     * The state the fake reports, when a test wants a real player's *state*, not a flag: the engine's
+     * timeout reads `player.playbackState` and the overlay reads the listener, so both are driven
+     * through this. Null means "derive it": READY once an item is loaded, ENDED after [finish].
+     */
+    private var playbackStateOverride: Int? = null
+
+    /**
+     * Loading, the way `ExoPlayer` reports after `prepare()`: no picture yet, and the engine's
+     * start/stall ceilings are the only thing that will end the wait.
+     */
+    fun reportBuffering() {
+        playbackStateOverride = Player.STATE_BUFFERING
+        invalidateState()
+    }
+
+    /** A picture is on screen again; the watchdog must stand down. */
+    fun reportReady() {
+        playbackStateOverride = Player.STATE_READY
+        invalidateState()
+    }
+
     /** Whether the engine asked the platform to hand it audio focus. */
     var audioFocusHandled: Boolean? = null
 
@@ -76,6 +98,13 @@ internal class RecordingPlayer(looper: Looper) : SimpleBasePlayer(looper) {
     /** True while playback is held back by that call. */
     private var suppressed = false
 
+    /**
+     * Whether the loaded item reports a seekable window, the way Media3 answers for the item that is
+     * playing. True by default, because nearly every test seeks an ordinary film; a test that needs
+     * an unseekable stream turns it off and the controller must then refuse the seek.
+     */
+    var seekable: Boolean = true
+
     override fun getState(): State {
         val builder = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
@@ -92,7 +121,7 @@ internal class RecordingPlayer(looper: Looper) : SimpleBasePlayer(looper) {
                 when {
                     mediaItems.isEmpty() -> Player.STATE_IDLE
                     ended -> Player.STATE_ENDED
-                    else -> Player.STATE_READY
+                    else -> playbackStateOverride ?: Player.STATE_READY
                 },
             )
             .setContentPositionMs(reportedPositionMs)
@@ -105,6 +134,9 @@ internal class RecordingPlayer(looper: Looper) : SimpleBasePlayer(looper) {
                         .setDurationUs(
                             if (durationMs > 0) durationMs * 1_000L else C.TIME_UNSET,
                         )
+                        // Media3's own seekability for the item: `isCurrentMediaItemSeekable` reads
+                        // the timeline window, which is built from this flag.
+                        .setIsSeekable(seekable)
                         .build()
                 },
             )

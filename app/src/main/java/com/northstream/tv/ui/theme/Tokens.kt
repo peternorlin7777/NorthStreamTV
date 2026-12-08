@@ -151,6 +151,43 @@ object Radius {
     val pill: Dp = 999.dp
 }
 
+// --- Cards ------------------------------------------------------------------------------------
+
+/**
+ * Geometry of the content cards, in one place.
+ *
+ * A poster is the same size in Hem, Favoriter, Filmer and Serier; the caller picks the shape and
+ * the component owns the number. The two insets are what make the artwork the same size on every
+ * rail: 164 − 2×4 = 156 dp of poster, 240 − 2×6 = 228 dp of wide card. Both were the sizes the
+ * television UI already drew before the tokens existed, so no card moves when it reads them.
+ */
+object CardSize {
+    /** Width of a 2:3 poster card on a television rail or in a grid. */
+    val poster: Dp = 164.dp
+
+    /** Width of a 16:9 card: a channel logo, or a saved group. */
+    val wide: Dp = 240.dp
+
+    /** Inset inside a poster card. 4 dp keeps the 156 dp artwork Hem and Filmer already draw. */
+    val posterInset: Int = 4
+
+    /**
+     * Inset inside a wide card. 6 dp is the value `MediaCard` has always used, and it is kept so
+     * every wide card keeps its 228 dp artwork. It is intentionally not a `Space` step: it is the
+     * card's own geometry, not a spacing choice.
+     */
+    val wideInset: Int = 6
+}
+
+/** Artwork shapes. Posters are portrait, channel and group artwork is landscape. */
+object CardRatio {
+    /** 2:3 poster. */
+    const val poster: Float = 2f / 3f
+
+    /** 16:9 wide card. */
+    const val wide: Float = 16f / 9f
+}
+
 // --- Motion -----------------------------------------------------------------------------------
 
 /**

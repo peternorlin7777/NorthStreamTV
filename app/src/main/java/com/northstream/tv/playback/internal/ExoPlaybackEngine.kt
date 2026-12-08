@@ -2,6 +2,7 @@ package com.northstream.tv.playback.internal
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -23,6 +24,7 @@ import com.northstream.tv.playback.PlaybackFailureReason
 import com.northstream.tv.playback.PlaybackNotice
 import com.northstream.tv.playback.PlaybackProfile
 import com.northstream.tv.playback.PlaybackState
+import com.northstream.tv.playback.PlaybackTimeouts
 import com.northstream.tv.playback.PlaybackStatus
 import com.northstream.tv.playback.PlaybackTrack
 import com.northstream.tv.playback.TrackKind
@@ -67,6 +69,15 @@ class ExoPlaybackEngine internal constructor(
      * engine-only tests leave it null and get no session at all.
      */
     private val sessionFactory: ((Player) -> MediaSessionBridge)? = null,
+    /**
+     * The start/stall watchdog. It owns its own timer so a scheduled reconnect (a different job,
+     * on the reconnect scheduler above) can never cancel it or be cancelled by it.
+     */
+    private val watchdog: PlaybackWatchdog = PlaybackWatchdog(HandlerReconnectScheduler()),
+    /** The three ceilings; injected so tests never wait 25 seconds of real time. */
+    private val timeouts: PlaybackTimeouts = PlaybackTimeouts.DEFAULT,
+    /** Clock for the per-request start budget. Tests move it instead of sleeping. */
+    private val nowMillis: () -> Long = SystemClock::uptimeMillis,
 ) : PlaybackEngine {
 
     /**
@@ -88,6 +99,46 @@ class ExoPlaybackEngine internal constructor(
     private var resumeApplied = false
     private var released = false
     private var noticeId = 0
+
+    /**
+     * Identifies the current playback request. Every timer carries the token it was armed with, so
+     * a deadline that outlived its request can never touch the one that replaced it.
+     */
+    private var requestToken = 0
+
+    /**
+     * True once *this* request has produced a picture. It is what separates "never started" (the
+     * start ceiling) from "stopped making progress" (the stall ceiling), and it is cleared by every
+     * new prepare, so a previous channel's picture can never excuse a new channel's silence.
+     */
+    private var hasBeenReady = false
+
+    /** A timeout is reported once per waiting period; a new stream, a retry or a recovery allows one more. */
+    private var timeoutReported = false
+
+    /**
+     * What is left of the current request's start budget, measured in **active** time.
+     *
+     * It is not a wall-clock deadline: the clock can be frozen (see [startCountedAt]), so an outage
+     * does not spend the time the viewer still needs. Candidates and reconnects share the same
+     * budget, which is what keeps three formats from turning a 25-second wait into 75.
+     */
+    private var startRemainingMs = 0L
+
+    /**
+     * When the active start clock last began running, or 0 while it is frozen: before the first
+     * budget is set, during an outage, or once the budget is spent.
+     */
+    private var startCountedAt = 0L
+
+    /**
+     * The one extension a request gets.
+     *
+     * [PlaybackTimeouts.minCandidateMs] is handed out at most once, and only to a format candidate
+     * that has never been tried. A reconnect can neither use it nor buy a new one, so the number of
+     * candidates and retries can never lengthen the start beyond base + extension.
+     */
+    private var startExtensionUsed = false
 
     /**
      * Identifies the stream the engine currently expects callbacks for. A media item carries this
@@ -144,9 +195,22 @@ class ExoPlaybackEngine internal constructor(
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
-                Player.STATE_IDLE -> mutableState.update { it.copy(status = PlaybackStatus.IDLE) }
-                Player.STATE_BUFFERING ->
+                Player.STATE_IDLE -> {
+                    mutableState.update { it.copy(status = PlaybackStatus.IDLE) }
+                    watchdog.disarm()
+                }
+
+                Player.STATE_BUFFERING -> {
                     mutableState.update { it.copy(status = PlaybackStatus.BUFFERING) }
+                    // Only a stream that has already shown a picture can *stall*; before that the
+                    // start budget is the one that applies, and it is already running.
+                    val current = mutableState.value
+                    if (hasBeenReady && isActiveLoad() && player.playWhenReady &&
+                        !current.suppressedByAudioFocus && network.canReachProvider()
+                    ) {
+                        armWatchdog(PlaybackWatchdog.Phase.STALL)
+                    }
+                }
 
                 Player.STATE_READY -> {
                     if (!isActiveLoad()) return
@@ -155,14 +219,26 @@ class ExoPlaybackEngine internal constructor(
                     reconnectAttempt = 0
                     awaitingNetwork = false
                     reconnectScheduled = false
+                    // A picture after a reported timeout is a real recovery, not the same failure
+                    // seen twice: the rest of this request must be watched again, or a later stall
+                    // would spin with no timer at all. The flag is cleared with the failure it
+                    // belongs to, so the pair can never disagree.
+                    val recoveredFromTimeout = mutableState.value.failure?.reason.isTimeout()
                     mutableState.update {
                         it.copy(status = PlaybackStatus.READY, failure = null, notice = null)
                     }
+                    if (recoveredFromTimeout) timeoutReported = false
+                    // A picture is the one thing a timeout waits for.
+                    hasBeenReady = true
+                    watchdog.disarm()
                     applyResumeOnce()
                 }
 
-                Player.STATE_ENDED ->
+                // The film ended: that is a normal finish, not a stall.
+                Player.STATE_ENDED -> {
                     mutableState.update { it.copy(status = PlaybackStatus.ENDED) }
+                    watchdog.disarm()
+                }
             }
         }
 
@@ -177,11 +253,16 @@ class ExoPlaybackEngine internal constructor(
         }
 
         override fun onPlaybackSuppressionReasonChanged(suppressionReason: Int) {
-            mutableState.update {
-                it.copy(
-                    suppressedByAudioFocus = suppressionReason ==
-                        Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
-                )
+            val suppressed = suppressionReason ==
+                Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+            mutableState.update { it.copy(suppressedByAudioFocus = suppressed) }
+            // A call paused playback; the platform owns the wait now, so no stall may be counted.
+            if (suppressed) {
+                watchdog.disarm()
+            } else if (mutableState.value.status == PlaybackStatus.BUFFERING &&
+                player.playWhenReady && !timeoutReported
+            ) {
+                armWatchdog(if (hasBeenReady) PlaybackWatchdog.Phase.STALL else PlaybackWatchdog.Phase.START)
             }
         }
     }
@@ -204,6 +285,8 @@ class ExoPlaybackEngine internal constructor(
             // There is nothing to reconnect to: wait for the network instead of spending the
             // budget on attempts that cannot succeed and telling the viewer the stream failed.
             awaitingNetwork = true
+            // The wait belongs to the network, so it must not be charged to the stream's budget.
+            pauseStartClock(nowMillis())
             publishWaitingForNetwork()
             return
         }
@@ -215,8 +298,14 @@ class ExoPlaybackEngine internal constructor(
     }
 
     private fun scheduleReconnect(active: PlaybackRequest) {
+        // A request that has already reported a timeout is over: a reconnect would clear the panel
+        // and leave a loading stream with no deadline behind it.
+        if (timeoutReported) return
         // One process at a time: rapid network events must not stack timers or attempts.
         if (reconnectScheduled) return
+        // The reconnect is the active attempt now: it gets its own time instead of racing the
+        // watchdog, which would otherwise fail the stream while the retry was still loading.
+        watchdog.disarm()
         val attempt = ++reconnectAttempt
         val maxAttempts = reconnectPolicy.maxAttempts(active.isLive)
         // Live has nothing to lose by starting again at the live edge; a film keeps the second it
@@ -285,7 +374,9 @@ class ExoPlaybackEngine internal constructor(
                     ),
                 )
             }
-            loadCandidate(resumeFor(active))
+            // The next format has never been tried, so it is the only load that may spend the
+            // request's one extension.
+            loadCandidate(resumeFor(active), untriedCandidate = true)
         } else {
             mutableState.update {
                 it.copy(
@@ -305,6 +396,8 @@ class ExoPlaybackEngine internal constructor(
         reconnectScheduled = false
         awaitingNetwork = false
         scheduler.cancelPending()
+        // Every caller (new stream, retry, release) also ends the wait the watchdog was measuring.
+        watchdog.disarm()
     }
 
     /**
@@ -331,6 +424,11 @@ class ExoPlaybackEngine internal constructor(
         val cancelledAttempt = reconnectScheduled
         scheduler.cancelPending()
         reconnectScheduled = false
+        // Waiting for the network is a deliberate pause, not a stalled stream.
+        watchdog.disarm()
+        // The outage is not the stream's fault: freeze the start budget here, so what is left of it
+        // is still there when the connection comes back.
+        pauseStartClock(nowMillis())
         // An attempt that never reached the provider does not count against the viewer, so the
         // reconnect that runs when the network is back gets the same budget as before the outage.
         if (cancelledAttempt) reconnectAttempt = (reconnectAttempt - 1).coerceAtLeast(0)
@@ -346,11 +444,20 @@ class ExoPlaybackEngine internal constructor(
     }
 
     private fun onNetworkUsable() {
+        // The budget continues from where the outage froze it; it never starts over.
+        resumeStartClock(nowMillis())
         if (!awaitingNetwork) {
             // Playback never stopped, so there is nothing to resume - but the waiting message has
             // done its job and must not stay on screen once the connection works again.
             if (mutableState.value.notice?.kind.isWaitingForNetwork()) {
                 mutableState.update { it.copy(notice = null) }
+            }
+            // Playback never stopped but may still be buffering: the wait starts again now that
+            // there is something to wait for, with the phase the stream is actually in.
+            if (mutableState.value.status == PlaybackStatus.BUFFERING && !timeoutReported) {
+                armWatchdog(
+                    if (hasBeenReady) PlaybackWatchdog.Phase.STALL else PlaybackWatchdog.Phase.START,
+                )
             }
             return
         }
@@ -404,7 +511,12 @@ class ExoPlaybackEngine internal constructor(
     private fun PlaybackFailureReason.isRetryable(): Boolean =
         this == PlaybackFailureReason.NETWORK || this == PlaybackFailureReason.TIMEOUT
 
+    /** The two reasons the watchdog itself produces, as opposed to a Media3 error. */
+    private fun PlaybackFailureReason?.isTimeout(): Boolean =
+        this == PlaybackFailureReason.START_TIMEOUT || this == PlaybackFailureReason.STALLED
+
     init {
+        watchdog.onTimeout = ::onWatchdogTimeout
         player.addListener(listener)
         // Declare the stream as media so the platform can duck/pause it for calls and other apps,
         // and stop when headphones are unplugged. ExoPlayer pauses on AUDIOFOCUS_LOSS (and for a
@@ -428,11 +540,29 @@ class ExoPlaybackEngine internal constructor(
     override val durationMs: Long
         get() = if (released) 0L else player.duration
 
+    /**
+     * Media3's own answer for the item that is loaded right now.
+     *
+     * This is the platform's verdict, not a guess from the duration: a live window without DVR, and
+     * an item that is not ready yet, both report `false`, and the controller then refuses an
+     * absolute seek instead of sending one that would be dropped or clamped by the engine.
+     */
+    override val isSeekable: Boolean
+        get() = !released && request != null && player.currentMediaItem != null &&
+            player.isCurrentMediaItemSeekable
+
     override fun prepare(request: PlaybackRequest, startPositionMs: Long) {
         if (released) return
         cancelPendingReconnect()
         this.request = request
         this.startPositionMs = startPositionMs
+        // A new stream is a new generation: older deadlines are dead from here on, and the start
+        // budget begins now rather than at whatever the previous channel had left.
+        requestToken++
+        hasBeenReady = false
+        timeoutReported = false
+        startExtensionUsed = false
+        beginStartBudget(timeouts.startMs(request.isLive))
         candidateIndex = 0
         resumeApplied = false
         // A new stream has no failed position of its own; the previous stream's may never follow it.
@@ -453,6 +583,15 @@ class ExoPlaybackEngine internal constructor(
     override fun play() {
         if (released) return
         player.play()
+        // Resuming never buys more waiting: the start budget belongs to the request, so a play press
+        // continues it from where the pause froze it. [armWatchdog] resumes the frozen clock and arms
+        // what is left, which is also why a redundant press - the viewer tapping play on a stream that
+        // is already buffering, or the app coming back to the foreground - cannot postpone the timeout.
+        if (mutableState.value.status == PlaybackStatus.BUFFERING && !timeoutReported) {
+            armWatchdog(
+                if (hasBeenReady) PlaybackWatchdog.Phase.STALL else PlaybackWatchdog.Phase.START,
+            )
+        }
         // A retry that was held back because the viewer paused (or because the network was gone)
         // runs when the viewer asks for the picture again - never on its own.
         if (awaitingNetwork) {
@@ -464,11 +603,24 @@ class ExoPlaybackEngine internal constructor(
     override fun pause() {
         if (released) return
         player.pause()
+        // The pause freezes the start budget instead of dropping it: the time the viewer spends
+        // paused is not time the stream spent failing to start, so the resume continues with exactly
+        // what was left. A stream that already showed a picture has no start phase left to freeze
+        // (START is never armed again for the request), and STALL is timed on its own, so this is a
+        // no-op after READY.
+        pauseStartClock(nowMillis())
+        // The viewer decides how long a paused stream may stay paused.
+        watchdog.disarm()
     }
 
     override fun seekTo(positionMs: Long) {
         if (released) return
         player.seekTo(positionMs)
+        // Seeking into an unbuffered part legitimately buffers; the seek gets its own full wait
+        // instead of the remainder of the wait it interrupted.
+        if (hasBeenReady && !timeoutReported) {
+            armWatchdog(PlaybackWatchdog.Phase.STALL)
+        }
     }
 
     /**
@@ -481,6 +633,12 @@ class ExoPlaybackEngine internal constructor(
         if (released) return
         val active = request ?: return
         cancelPendingReconnect()
+        // A deliberate retry is a new attempt, so it may report one timeout again.
+        requestToken++
+        hasBeenReady = false
+        timeoutReported = false
+        startExtensionUsed = false
+        beginStartBudget(timeouts.startMs(active.isLive))
         candidateIndex = 0
         mutableState.update {
             it.copy(
@@ -687,7 +845,7 @@ class ExoPlaybackEngine internal constructor(
     private fun resumeFor(active: PlaybackRequest): Long =
         if (!active.isLive && resumeApplied) failedPositionMs else 0L
 
-    private fun loadCandidate(startPositionMs: Long = 0L) {
+    private fun loadCandidate(startPositionMs: Long = 0L, untriedCandidate: Boolean = false) {
         val active = request ?: return
         val candidate = active.sources.getOrNull(candidateIndex) ?: return
         val mediaId = "stream-${++loadGeneration}"
@@ -707,6 +865,138 @@ class ExoPlaybackEngine internal constructor(
         player.setMediaItem(mediaItem, startPositionMs)
         player.prepare()
         player.play()
+        // Every load - first candidate, reconnect or next format - gets a deadline of its own, and
+        // it carries this item's id so a firing from an earlier one is recognised as stale.
+        if (!hasBeenReady && !timeoutReported) {
+            armWatchdog(PlaybackWatchdog.Phase.START, untriedCandidate)
+        }
+    }
+
+    /**
+     * Arms the watchdog for the phase the stream is in, with the budget that phase has left.
+     *
+     * START is measured in **active** time: [startRemaining] only runs while the engine is really
+     * waiting for a picture, so an outage does not spend it. Every request also gets exactly one
+     * extension of [PlaybackTimeouts.minCandidateMs], and only when an [untriedCandidate] starts
+     * with less than that left - a reconnect can neither use it nor reset it. Once both are spent
+     * the timeout is reported at once, because arming a deadline that cannot be met would only
+     * lengthen the wait past the ceiling.
+     */
+    private fun armWatchdog(phase: PlaybackWatchdog.Phase, untriedCandidate: Boolean = false) {
+        val mediaId = activeMediaId ?: return
+        if (mutableState.value.failure != null || timeoutReported) return
+        val budget = when (phase) {
+            PlaybackWatchdog.Phase.STALL -> timeouts.stallMs
+
+            PlaybackWatchdog.Phase.START -> {
+                val now = nowMillis()
+                resumeStartClock(now)
+                val remaining = startRemaining(now)
+                if (untriedCandidate && !startExtensionUsed && remaining < timeouts.minCandidateMs) {
+                    startExtensionUsed = true
+                    maxOf(remaining, timeouts.minCandidateMs)
+                } else {
+                    remaining
+                }
+            }
+        }
+        if (budget <= 0L) {
+            publishTimeout(PlaybackWatchdog.Phase.START)
+            return
+        }
+        watchdog.arm(requestToken, mediaId, phase, budget)
+    }
+
+    /**
+     * Starts the active start clock with [budgetMs] of playback-relevant waiting.
+     *
+     * The clock only runs while the engine is waiting for a picture and the device can reach the
+     * provider; [pauseStartClock] freezes it, so the total *wall clock* time can be longer than the
+     * ceiling while the *active* start time still never is.
+     */
+    private fun beginStartBudget(budgetMs: Long) {
+        startRemainingMs = budgetMs
+        startCountedAt = 0L
+        resumeStartClock(nowMillis())
+    }
+
+    /** What is left of the budget, counting only the time the engine was really waiting. */
+    private fun startRemaining(now: Long): Long =
+        if (startCountedAt <= 0L) {
+            startRemainingMs
+        } else {
+            (startRemainingMs - (now - startCountedAt)).coerceAtLeast(0L)
+        }
+
+    /** Freezes the start budget: time spent waiting for the network is not the stream's fault. */
+    private fun pauseStartClock(now: Long) {
+        if (startCountedAt <= 0L) return
+        startRemainingMs = startRemaining(now)
+        startCountedAt = 0L
+    }
+
+    /**
+     * Unfreezes the start clock: the remaining budget continues from here instead of starting over.
+     *
+     * A clock is never started while the device cannot reach the provider, because that wait belongs
+     * to the network and must not be charged to the stream.
+     */
+    private fun resumeStartClock(now: Long) {
+        if (startCountedAt > 0L || !network.canReachProvider()) return
+        startCountedAt = now
+    }
+
+    /**
+     * Publishes the one timeout this waiting period may report.
+     *
+     * Any deadline still outstanding belongs to the wait that has just ended, so it is dropped
+     * first: a failure on screen must never coexist with a timer that could fire behind it.
+     */
+    private fun publishTimeout(phase: PlaybackWatchdog.Phase) {
+        if (released || timeoutReported) return
+        val active = request ?: return
+        timeoutReported = true
+        watchdog.disarm()
+        mutableState.update {
+            it.copy(
+                status = PlaybackStatus.BUFFERING,
+                failure = PlaybackFailure(
+                    reason = if (phase == PlaybackWatchdog.Phase.START) {
+                        PlaybackFailureReason.START_TIMEOUT
+                    } else {
+                        PlaybackFailureReason.STALLED
+                    },
+                    codeName = if (phase == PlaybackWatchdog.Phase.START) {
+                        "start-timeout"
+                    } else {
+                        "stall-timeout"
+                    },
+                    candidateCount = active.sources.size,
+                ),
+                notice = null,
+            )
+        }
+    }
+
+    /**
+     * The watchdog fired. Everything is re-checked here, on the main thread, because the deadline
+     * may have belonged to a stream the viewer has already left: a released engine, another
+     * generation, another media item, a picture that came back, a pause, a known network outage or
+     * an error that is already on screen all mean "this timeout no longer applies".
+     */
+    private fun onWatchdogTimeout(
+        requestToken: Int,
+        mediaId: String,
+        phase: PlaybackWatchdog.Phase,
+    ) {
+        if (released || timeoutReported) return
+        if (requestToken != this.requestToken) return
+        if (activeMediaId != mediaId || !isActiveLoad()) return
+        if (player.playbackState != Player.STATE_BUFFERING) return
+        if (!player.playWhenReady) return
+        if (!network.canReachProvider()) return
+        if (mutableState.value.failure != null) return
+        publishTimeout(phase)
     }
 
     /** False once the player has moved on to a newer stream than the callback belongs to. */

@@ -33,6 +33,9 @@ class PlaybackController(
 
     val durationMs: Long get() = engine.durationMs
 
+    /** Whether the loaded item can actually be seeked; see [PlaybackEngine.isSeekable]. */
+    val isSeekable: Boolean get() = engine.isSeekable
+
     /**
      * How the picture is fitted into the screen.
      *
@@ -168,6 +171,9 @@ class PlaybackController(
         if (closed || liveStream) return false
         val duration = engine.durationMs
         if (duration <= 0) return false
+        // A duration alone is not enough: the engine has the last word on whether this item can be
+        // seeked at all (a live window the platform reports as unseekable, an item still loading).
+        if (!engine.isSeekable) return false
         val lastAllowed = (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)
         engine.seekTo(positionMs.coerceIn(0L, lastAllowed))
         return true
@@ -206,5 +212,10 @@ class PlaybackController(
     }
 }
 
-/** Stop this far before the end so a seek to the edge cannot finish the film by accident. */
-private const val SEEK_END_GUARD_MS = 1_000L
+/**
+ * Stop this far before the end so a seek to the edge cannot finish the film by accident.
+ *
+ * Internal because the player's double tap seek clamps its logical target with the same margin: two
+ * copies of this number would let the acknowledgement and the seek disagree.
+ */
+internal const val SEEK_END_GUARD_MS = 1_000L

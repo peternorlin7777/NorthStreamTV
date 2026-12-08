@@ -337,10 +337,16 @@
     <string name="player_live">live</string>
     <string name="player_time">%1$s / %2$s</string>
     <string name="player_seek_rail">Seek in the film</string>
+
+    <!-- Phone double tap seek: the acknowledgement on the side that was tapped (U+2212 minus). -->
+    <string name="player_seek_feedback_forward">+%1$d s</string>
+    <string name="player_seek_feedback_back">−%1$d s</string>
     <string name="player_close_description">Close playback</string>
     <string name="player_reason_http">The server refused access to the stream (HTTP error). Check the account and the connection limit.</string>
     <string name="player_reason_network">Network error: the server could not be reached.</string>
     <string name="player_reason_timeout">The server stopped responding. The connection timed out.</string>
+    <string name="player_reason_start_timeout">No picture arrived in time, so playback was stopped. The channel or title did not start playing.</string>
+    <string name="player_reason_stalled">Playback stood still for too long and was stopped. The stream stopped sending picture.</string>
     <string name="player_reason_not_found">The stream no longer exists on the server.</string>
     <string name="player_reason_parse">The player could not parse the stream format.</string>
     <string name="player_reason_decoder">The device has no decoder for the stream (codec).</string>
@@ -514,4 +520,9 @@
     <string name="notification_channel_playback_description">Shows what is playing and lets you pause it.</string>
     <string name="notification_action_play">Play</string>
     <string name="notification_action_pause">Pause</string>
+
+    <!-- A second profile is added from settings, not from a profile picker. -->
+    <string name="settings_add_xtream">Add Xtream profile</string>
+    <string name="settings_add_m3u">Add M3U profile</string>
+    <string name="settings_profile_added">Profile “%1$s” was added and is in the profile list.</string>
 </resources>

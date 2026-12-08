@@ -9,7 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -55,6 +57,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,6 +79,7 @@ import com.northstream.tv.playback.PlaybackFailure
 import com.northstream.tv.playback.PlaybackFailureReason
 import com.northstream.tv.playback.PlaybackNotice
 import com.northstream.tv.playback.PlaybackStatus
+import com.northstream.tv.playback.SEEK_END_GUARD_MS
 import com.northstream.tv.ui.DeviceForm
 import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.TvButton
@@ -90,6 +94,7 @@ import com.northstream.tv.ui.theme.Space
 import com.northstream.tv.ui.theme.TextMuted
 import com.northstream.tv.ui.theme.TextPrimary
 import com.northstream.tv.ui.theme.Type
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /**
@@ -149,6 +154,12 @@ fun PlayerScreen(
     // the finger is down, so both pieces of state are owned here, next to the panel flag.
     var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
     var seeking by remember { mutableStateOf(false) }
+    // Touch only: the double tap seek. The accumulator owns the logical target of the sequence, so a
+    // step is measured from the last target and never from the position the player happens to
+    // report while the previous seek is still being applied.
+    val seekTaps = remember { SeekTapAccumulator() }
+    var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
+    var seekFeedbackId by remember { mutableIntStateOf(0) }
     val videoScale by controller.videoScale.collectAsState()
 
     val closeFocus = remember { FocusRequester() }
@@ -172,6 +183,11 @@ fun PlayerScreen(
     // Absolute seeking exists only for VOD with a known duration, and only while no panel is open:
     // a live stream has no searchable timeline and a panel owns the remote while it is up.
     val seekingAllowed = !request.isLive && durationMs > 0 && failure == null && !settingsOpen
+    // The gesture reads the gate when the press happens, not when the detector was installed: the
+    // duration arrives a moment after playback starts, and the panel opens and closes meanwhile.
+    val currentSeekingAllowed by rememberUpdatedState(seekingAllowed)
+    // Two presses closer together than the framework's own double tap window are one double tap.
+    val doubleTapWindowMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
 
     /** Single closing path for the X button, the back gesture and the error panel. */
     fun closePlayer() {
@@ -187,6 +203,10 @@ fun PlayerScreen(
         settingsOpen = false
         seekPreviewMs = null
         seeking = false
+        // A new stream is a new sequence: a jump counted on the previous channel or title must never
+        // follow the viewer into the next one.
+        seekTaps.reset()
+        seekFeedback = null
         interactionToken++
         controller.start(request, resumePositionMs)
     }
@@ -230,6 +250,27 @@ fun PlayerScreen(
         if (show) interactionToken++
     }
 
+    /**
+     * The acknowledgement of a completed double tap: the pill on the tapped side, and the control bar
+     * kept up with its hide timer restarted.
+     *
+     * Leaving the bar visible is deliberate: two presses must not be able to end with the controls in
+     * an accidental state, and a seek is an interaction the bar should react to.
+     */
+    fun acknowledgeSeek(seek: DoubleTapSeek, side: SeekSide) {
+        seekFeedbackId++
+        seekFeedback = SeekFeedback(deltaMs = seek.deltaMs, side = side, id = seekFeedbackId)
+        controlsVisible = true
+        interactionToken++
+    }
+
+    // The acknowledgement disappears on its own; a new double tap replaces it and restarts the timer.
+    LaunchedEffect(seekFeedback) {
+        if (seekFeedback == null) return@LaunchedEffect
+        delay(SEEK_FEEDBACK_MS)
+        seekFeedback = null
+    }
+
     LaunchedEffect(request.title) {
         delay(1_500)
         controller.clearNotice()
@@ -269,10 +310,30 @@ fun PlayerScreen(
         }
     }
 
-    // A finished VOD item must not be offered as "continue watching" again.
-    LaunchedEffect(state.status) {
-        if (state.status == PlaybackStatus.ENDED) {
+    // A film or an episode that played to its end is a normal finish, not a closing the viewer
+    // made: the player returns to the screen it came from, through the same [closePlayer] path as
+    // the X and the back gesture, so the position, the release and the focus restoration are the
+    // existing ones. Live keeps exactly what it had: the position is saved and the player stays.
+    //
+    // Both flags belong to one request. `armed` starts false, so an ENDED left behind by a stream
+    // this screen has already left can never close the next one; only a status of the current
+    // request arms it. `handled` makes the return happen exactly once, however many ENDED updates
+    // arrive. Nothing is delayed: a status that leaves ENDED before the overlay reacts cancels this
+    // effect, so a superseded end can never close the player later.
+    var endedArmed by remember(request) { mutableStateOf(false) }
+    var endedHandled by remember(request) { mutableStateOf(false) }
+    LaunchedEffect(state.status, request) {
+        if (state.status != PlaybackStatus.ENDED) {
+            endedArmed = true
+            return@LaunchedEffect
+        }
+        if (!endedArmed || endedHandled) return@LaunchedEffect
+        endedHandled = true
+        if (currentRequest.isLive) {
+            // Live keeps its existing behaviour: only VOD has a position worth saving.
             controller.saveProgress(currentRequest.isLive, progressSink)
+        } else {
+            closePlayer()
         }
     }
 
@@ -290,6 +351,12 @@ fun PlayerScreen(
         // The panel focuses its own close button when it opens; here the focus only has to come
         // back to the tracks button when the panel closes.
         if (!settingsOpen && previousSettingsOpen == true) settingsFocus.requestFocusWhenReady()
+        // The panel owns the screen while it is open, and seeking is not allowed in it: a sequence
+        // can never span a visit to the tracks panel.
+        if (settingsOpen) {
+            seekTaps.reset()
+            seekFeedback = null
+        }
         previousSettingsOpen = settingsOpen
     }
 
@@ -310,9 +377,33 @@ fun PlayerScreen(
             .testTag("player_surface")
             .pointerInput(touchFirst, settingsOpen) {
                 if (!touchFirst) return@pointerInput
-                detectTapGestures {
-                    // While the panel is open a tap on the video must not hide it.
-                    if (failure == null && !settingsOpen) toggleControls()
+                // One press per iteration, so the first press of a pair still toggles the overlay
+                // immediately - `detectTapGestures(onDoubleTap = …)` would hold every single tap back
+                // for the length of the double tap window. The accumulator decides whether a press
+                // completed a double tap; a press that did not is an ordinary single tap.
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val side =
+                        if (down.position.x < size.width / 2f) SeekSide.LEFT else SeekSide.RIGHT
+                    // A press a control consumed, a drag, or a cancelled gesture is not a tap at all.
+                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    val seek = if (currentSeekingAllowed && controller.isSeekable) {
+                        seekTaps.press(
+                            side = side,
+                            nowMs = up.uptimeMillis,
+                            positionMs = controller.positionMs,
+                            minMs = 0L,
+                            maxMs = (controller.durationMs - SEEK_END_GUARD_MS).coerceAtLeast(0L),
+                            doubleTapWindowMs = doubleTapWindowMs,
+                        )
+                    } else {
+                        null
+                    }
+                    if (seek != null) {
+                        if (controller.seekTo(seek.targetMs)) acknowledgeSeek(seek, side)
+                    } else if (controller.state.value.failure == null && !settingsOpen) {
+                        toggleControls()
+                    }
                 }
             }
             .onPreviewKeyEvent { event ->
@@ -339,6 +430,26 @@ fun PlayerScreen(
             },
     ) {
         videoSurface()
+
+        // The double tap acknowledgement sits on the side that was tapped: centre-left and
+        // centre-right are the only parts of the screen the title, the close button, the control bar,
+        // Media3's own subtitles and the track panel leave free.
+        seekFeedback?.let { feedback ->
+            SeekFeedbackPill(
+                deltaMs = feedback.deltaMs,
+                side = feedback.side,
+                modifier = Modifier
+                    .align(
+                        if (feedback.side == SeekSide.LEFT) {
+                            Alignment.CenterStart
+                        } else {
+                            Alignment.CenterEnd
+                        },
+                    )
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(horizontal = 40.dp),
+            )
+        }
 
         // Title block follows the same visibility rules as the rest of the overlay.
         OverlayAlpha(visible = controlsVisible) {
@@ -823,6 +934,29 @@ private fun CloseButton(
     }
 }
 
+/** One visible acknowledgement of a double tap seek. [id] restarts the dismissal timer. */
+private data class SeekFeedback(val deltaMs: Long, val side: SeekSide, val id: Int)
+
+/** The double tap acknowledgement: a quiet pill on the half of the video that was tapped. */
+@Composable
+private fun SeekFeedbackPill(deltaMs: Long, side: SeekSide, modifier: Modifier = Modifier) {
+    val seconds = (abs(deltaMs) / 1_000L).coerceAtLeast(1L).toInt()
+    Text(
+        text = if (side == SeekSide.RIGHT) {
+            stringResource(R.string.player_seek_feedback_forward, seconds)
+        } else {
+            stringResource(R.string.player_seek_feedback_back, seconds)
+        },
+        style = Type.body.copy(color = TextPrimary),
+        modifier = modifier
+            .clip(RoundedCornerShape(Radius.pill))
+            .background(Glass)
+            .border(1.dp, GlassEdge, RoundedCornerShape(Radius.pill))
+            .padding(horizontal = Space.lg, vertical = Space.sm)
+            .testTag("seek_feedback"),
+    )
+}
+
 /** Transient notice in the overlay; text is resolved here, never inside the engine. */
 private fun noticeText(context: Context, notice: PlaybackNotice): String = when (notice.kind) {
     PlaybackNotice.Kind.RECONNECTING ->
@@ -863,6 +997,8 @@ private fun reasonText(context: Context, failure: PlaybackFailure): String = whe
     PlaybackFailureReason.PARSE -> context.getString(R.string.player_reason_parse)
     PlaybackFailureReason.DECODER -> context.getString(R.string.player_reason_decoder)
     PlaybackFailureReason.OTHER -> context.getString(R.string.player_reason_code, failure.codeName)
+    PlaybackFailureReason.START_TIMEOUT -> context.getString(R.string.player_reason_start_timeout)
+    PlaybackFailureReason.STALLED -> context.getString(R.string.player_reason_stalled)
 }
 
 internal fun formatClock(millis: Long): String {
@@ -889,6 +1025,9 @@ private fun KeepScreenOn() {
 }
 
 private const val CONTROLS_HIDE_MS = 6_000L
+
+/** How long the double tap acknowledgement stays on screen. */
+private const val SEEK_FEEDBACK_MS = 800L
 
 /**
  * Bottom offset for the buffering pill while the control bar is on screen: the bar's own height

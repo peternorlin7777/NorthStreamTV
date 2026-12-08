@@ -14,8 +14,25 @@ enum class PlaybackStatus { IDLE, BUFFERING, READY, ENDED }
  * The engine deliberately does not know about `R.string` resources: it reports the category, and
  * the player overlay turns it into localised text. [PlaybackFailureReason.OTHER] carries the
  * engine's own code name so a diagnostic can still be shown without exposing a raw exception.
+ *
+ * The last two are the app's own ceilings rather than a provider error: the stream never produced
+ * a picture ([START_TIMEOUT]) or stopped producing them ([STALLED]).
  */
-enum class PlaybackFailureReason { HTTP, NETWORK, TIMEOUT, NOT_FOUND, PARSE, DECODER, OTHER }
+enum class PlaybackFailureReason {
+    HTTP,
+    NETWORK,
+    TIMEOUT,
+    NOT_FOUND,
+    PARSE,
+    DECODER,
+    OTHER,
+
+    /** Nothing was ever drawn: the start ceiling expired (live 25 s, on demand 30 s). */
+    START_TIMEOUT,
+
+    /** A stream that had a picture stopped making progress for the stall ceiling (45 s). */
+    STALLED,
+}
 
 /** A failed stream: the candidate list was exhausted. */
 data class PlaybackFailure(

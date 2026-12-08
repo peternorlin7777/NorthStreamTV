@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.northstream.tv.R
 import com.northstream.tv.core.text
+import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.CatalogSettings
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.XtreamAccount
@@ -32,6 +33,8 @@ import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.accountSummary
 import com.northstream.tv.ui.library.Loadable
+import com.northstream.tv.ui.sources.M3uSourceDialog
+import com.northstream.tv.ui.sources.XtreamLoginDialog
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.Danger
 import com.northstream.tv.ui.theme.Radius
@@ -57,6 +60,10 @@ fun MobileSettingsScreen(
     versionName: String,
     onRetryAccount: () -> Unit,
     onEditProfile: () -> Unit,
+    /** Verification for the Xtream form, the same tester the start screen uses. */
+    connectionTester: XtreamConnectionTester,
+    /** A profile added here: stored by the shell. Settings stays on screen. */
+    onAddProfile: (PlaylistSource) -> Unit,
     onDeleteProfile: () -> Unit,
     onOpenDemo: () -> Unit,
     onClearFavorites: () -> Unit,
@@ -67,6 +74,11 @@ fun MobileSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    // The same two forms the start screen uses: one validation, one encrypted save.
+    var addDialog by remember { mutableStateOf<AddProfileDialog?>(null) }
+    // Staying in settings is the point, so the added profile is confirmed here instead of on a
+    // screen the viewer was sent to.
+    var addedProfileName by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = modifier.testTag("mobile_settings"),
@@ -107,6 +119,33 @@ fun MobileSettingsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("btn_delete_profile"),
+                    )
+                }
+                // A second profile is added from here, not from a profile picker.
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    TvButton(
+                        label = stringResource(R.string.settings_add_xtream),
+                        onClick = { addDialog = AddProfileDialog.XTREAM },
+                        variant = ButtonVariant.SECONDARY,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("btn_add_profile_xtream"),
+                    )
+                    TvButton(
+                        label = stringResource(R.string.settings_add_m3u),
+                        onClick = { addDialog = AddProfileDialog.M3U },
+                        variant = ButtonVariant.GHOST,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("btn_add_profile_m3u"),
+                    )
+                }
+                addedProfileName?.let { added ->
+                    Text(
+                        text = stringResource(R.string.settings_profile_added, added),
+                        style = Type.caption,
+                        color = Success,
+                        modifier = Modifier.testTag("profile_added_note"),
                     )
                 }
             }
@@ -304,7 +343,33 @@ fun MobileSettingsScreen(
             },
         )
     }
+
+    when (addDialog) {
+        AddProfileDialog.XTREAM -> XtreamLoginDialog(
+            connectionTester = connectionTester,
+            onDismiss = { addDialog = null },
+            onSave = { added ->
+                addDialog = null
+                addedProfileName = added.name
+                onAddProfile(added)
+            },
+        )
+
+        AddProfileDialog.M3U -> M3uSourceDialog(
+            onDismiss = { addDialog = null },
+            onSave = { added ->
+                addDialog = null
+                addedProfileName = added.name
+                onAddProfile(added)
+            },
+        )
+
+        null -> Unit
+    }
 }
+
+/** Which add-profile form is open. */
+private enum class AddProfileDialog { XTREAM, M3U }
 
 @Composable
 private fun SettingsCard(

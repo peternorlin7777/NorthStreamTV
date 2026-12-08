@@ -55,6 +55,7 @@ import com.northstream.tv.ui.components.ChannelLogo
 import com.northstream.tv.ui.components.ProgressTrack
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.CardRatio
 import com.northstream.tv.ui.theme.Glass
 import com.northstream.tv.ui.theme.GlassEdge
 import com.northstream.tv.ui.theme.OnPill
@@ -152,7 +153,7 @@ fun MobilePosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(CardRatio.poster)
                 .clip(RoundedCornerShape(Radius.md))
                 .background(SurfaceDark),
         ) {

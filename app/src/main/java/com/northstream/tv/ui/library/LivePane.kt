@@ -81,6 +81,7 @@ import com.northstream.tv.ui.components.ErrorPane
 import com.northstream.tv.ui.components.FocusRestoreRequest
 import com.northstream.tv.ui.components.GroupSavePill
 import com.northstream.tv.ui.components.LoadingPane
+import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.ProgressTrack
 import com.northstream.tv.ui.components.StatusBadge
 import com.northstream.tv.ui.components.TvButton
@@ -329,6 +330,16 @@ fun LivePane(
             }
             .testTag("live_pane"),
     ) {
+        // The section names itself. The rail is icons only while the content has the focus and the
+        // channel column opens with a count, so "Live TV" was nowhere on screen (12.1). The header
+        // carries no actions: every control stays in the column below.
+        PageHeader(
+            title = stringResource(R.string.nav_live),
+            modifier = Modifier.testTag("live_header"),
+        )
+
+        Spacer(modifier = Modifier.height(Space.sm))
+
         when (state) {
             Loadable.Loading -> LoadingPane(
                 message = stringResource(R.string.live_loading),

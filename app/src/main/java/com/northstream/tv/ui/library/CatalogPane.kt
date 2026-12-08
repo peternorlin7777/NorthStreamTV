@@ -63,11 +63,14 @@ import com.northstream.tv.ui.components.FocusRestoreRequest
 import com.northstream.tv.ui.components.GroupSavePill
 import com.northstream.tv.ui.components.LoadingPane
 import com.northstream.tv.ui.components.MetaChipRow
+import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.Background
+import com.northstream.tv.ui.theme.CardRatio
+import com.northstream.tv.ui.theme.CardSize
 import com.northstream.tv.ui.theme.Motion
 import com.northstream.tv.ui.theme.PanelEdge
 import com.northstream.tv.ui.theme.Pill
@@ -198,6 +201,17 @@ fun <T> CatalogPane(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        // The section names itself, the same way Guide, Favorites, Search and Settings do. The
+        // rail shrinks to icons once the focus is in the content and this column starts with a
+        // count, so without a header nothing on screen says which catalog is open (12.1). No
+        // actions: the controls stay in their column, untouched.
+        PageHeader(
+            title = title,
+            modifier = Modifier.testTag("${testTagPrefix}_header"),
+        )
+
+        Spacer(modifier = Modifier.height(Space.sm))
+
         when (state) {
             Loadable.Loading -> {
                 Text(
@@ -294,9 +308,6 @@ private const val FILTER_DEBOUNCE_MILLIS = 120L
  * reads the same in every language.
  */
 private fun cursorCount(size: Int): String = size.toString()
-
-/** Poster rail height follows the fixed 2:3 artwork plus a one-line caption. */
-private val PosterWidth = 164.dp
 
 @Composable
 private fun <T> CatalogContent(
@@ -403,7 +414,7 @@ private fun <T> CatalogContent(
                     onClick = { onItemClick(item) },
                     onFocused = { focusedKey = key },
                     modifier = Modifier
-                        .width(PosterWidth)
+                        .width(CardSize.poster)
                         .then(
                             if (focusRestore.key != null && key == focusRestore.key) {
                                 Modifier.focusRequester(restoreRequester)
@@ -570,14 +581,16 @@ private fun PosterTile(
             }
             .clickable(onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .padding(4.dp),
+            .padding(CardSize.posterInset.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(CardRatio.poster)
                 .clip(shape)
                 .background(SurfaceDark)
+                // A tagged poster exposes its artwork, so a test can measure the shape itself.
+                .then(if (testTag != null) Modifier.testTag("${testTag}_artwork") else Modifier)
                 .border(
                     width = if (focused) 2.dp else 1.dp,
                     color = if (focused) Pill else PanelEdge,

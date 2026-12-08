@@ -5,6 +5,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -311,10 +316,44 @@ class LibraryScreenTest {
         openLive()
         waitForText("Testkanal Ett")
 
+        // The group list scrolls. Since the section header (12.1) lives above both columns, the
+        // third group sits below the fold on a 720 dp pane - just as it does on a 1080p TV - so
+        // scroll to it first: the point of the test is that the filter still works, not where the
+        // row happens to land.
+        compose.onNodeWithTag("live_groups")
+            .performScrollToNode(hasTestTag("live_category_Nyheter"))
         compose.onNodeWithTag("live_category_Nyheter").performTouchInput { click() }
 
         waitForText("Nyhetskanal")
         compose.onNodeWithTag("live_channel_xt_101").assertDoesNotExist()
+    }
+
+    @Test
+    fun `each tv section names itself in a page header above its content`() {
+        setLibrary(repository())
+        waitForText("Hem")
+
+        // Twelve point one: the rail is icons only once the content has the focus, so every
+        // catalog section has to say which one is open, exactly like Guide and Favorites do.
+        compose.onNodeWithTag("rail_live").performTouchInput { click() }
+        waitForText("Testkanal Ett")
+        compose.onNode(hasTestTag("live_header") and hasAnyDescendant(hasText("Live-TV")))
+            .assertExists()
+        // The header sits above the channel information, not beside or below it.
+        assertTrue(
+            compose.onNodeWithTag("live_header").getUnclippedBoundsInRoot().top <
+                compose.onNodeWithTag("live_info").getUnclippedBoundsInRoot().top,
+        )
+
+        compose.onNodeWithTag("rail_movies").performTouchInput { click() }
+        waitForText("Testfilm Ett")
+        compose.onNode(hasTestTag("movie_header") and hasAnyDescendant(hasText("Filmer")))
+            .assertExists()
+
+        compose.onNodeWithTag("rail_series").performTouchInput { click() }
+        waitForText("Testserie")
+        compose.onNode(hasTestTag("series_header") and hasAnyDescendant(hasText("Serier")))
+            .assertExists()
     }
 
     @Test

@@ -124,6 +124,10 @@ fun MobileLibraryScreen(
     onBack: () -> Unit,
     onPlay: (PlaybackSession) -> Unit,
     onOpenDemo: () -> Unit,
+    /**
+     * A profile was stored: an edit of the open profile, or a new profile added in settings. The
+     * shell stores it and decides what to show - an added profile is never opened by itself.
+     */
     onProfileSaved: (PlaylistSource) -> Unit,
     onProfileDeleted: () -> Unit,
     playbackClosedToken: Int = 0,
@@ -422,6 +426,8 @@ fun MobileLibraryScreen(
                                 versionName = versionName,
                                 onRetryAccount = viewModel::retryAccount,
                                 onEditProfile = { editingProfile = true },
+                                connectionTester = connectionTester,
+                                onAddProfile = onProfileSaved,
                                 onDeleteProfile = {
                                     favoritesStore.clear(source.id)
                                     continueWatchingStore.clear(source.id)

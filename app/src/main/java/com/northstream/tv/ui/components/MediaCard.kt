@@ -38,6 +38,8 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.northstream.tv.R
 import com.northstream.tv.ui.theme.Accent
+import com.northstream.tv.ui.theme.CardRatio
+import com.northstream.tv.ui.theme.CardSize
 import com.northstream.tv.ui.theme.Glass
 import com.northstream.tv.ui.theme.OnPill
 import com.northstream.tv.ui.theme.Pill
@@ -79,16 +81,21 @@ fun MediaCard(
     FocusableTile(
         onClick = onClick,
         transparent = true,
-        contentPadding = 6,
+        // The two shapes keep the insets they have always had: a poster 4 dp, a wide card 6 dp.
+        // That is what holds the 156 dp poster artwork and the 228 dp wide artwork still.
+        contentPadding = if (poster) CardSize.posterInset else CardSize.wideInset,
         onFocused = onFocused,
         modifier = modifier.then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(if (poster) POSTER_RATIO else WIDE_RATIO)
+                .aspectRatio(if (poster) CardRatio.poster else CardRatio.wide)
                 .clip(RoundedCornerShape(Radius.md))
-                .background(SurfaceDark),
+                .background(SurfaceDark)
+                // A tagged card exposes its artwork, so a test can measure the 2:3 / 16:9 area
+                // itself instead of the whole card, which also holds the captions.
+                .then(if (testTag != null) Modifier.testTag("${testTag}_artwork") else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (imageUrl.isNullOrBlank()) {
@@ -101,6 +108,8 @@ fun MediaCard(
                 AsyncImage(
                     model = imageUrl,
                     contentDescription = null,
+                    // A poster fills its 2:3 area; channel and group artwork is fitted instead,
+                    // because a logo with its edges cut off is unreadable.
                     contentScale = if (poster) ContentScale.Crop else ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -202,6 +211,3 @@ fun MediaCard(
         }
     }
 }
-
-private const val POSTER_RATIO = 2f / 3f
-private const val WIDE_RATIO = 16f / 9f

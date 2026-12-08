@@ -40,9 +40,17 @@ private sealed interface Screen {
  * viewer left off. Playback progress is stored centrally here (key + position only, never URLs).
  */
 @Composable
-fun NorthStreamApp(container: AppContainer) {
+fun NorthStreamApp(
+    container: AppContainer,
+    /**
+     * Open the only saved profile straight away. `true` only on a cold start (the activity was
+     * created without saved state): a recreation, a return from "switch profile" or a profile that
+     * was just deleted must still show the list.
+     */
+    autoOpenSingleProfile: Boolean = false,
+) {
     var sources by remember { mutableStateOf(container.sourceStore.load()) }
-    var screen by remember { mutableStateOf<Screen>(Screen.Sources) }
+    var screen by remember { mutableStateOf(initialScreen(sources, autoOpenSingleProfile)) }
     var playback by remember { mutableStateOf<PlaybackSession?>(null) }
     var playbackClosedToken by remember { mutableIntStateOf(0) }
 
@@ -66,16 +74,7 @@ fun NorthStreamApp(container: AppContainer) {
                 SourcesScreen(
                     sources = sources,
                     connectionTester = connectionTester,
-                    onOpenSource = { source ->
-                        screen = if (
-                            source.type == SourceType.XTREAM &&
-                            !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
-                        ) {
-                            Screen.Library(source)
-                        } else {
-                            Screen.Browse(source)
-                        }
-                    },
+                    onOpenSource = { source -> screen = screenFor(source) },
                     onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
                     onSaveSource = { source -> sources = container.sourceStore.save(source) },
                     onDeleteSource = { source ->
@@ -126,9 +125,12 @@ fun NorthStreamApp(container: AppContainer) {
                     playbackClosedToken = playbackClosedToken,
                     onOpenDemo = { screen = Screen.Browse(DemoPlaylist.source) },
                     catalogSettings = container.catalogSettings,
-                    onProfileSaved = { updated ->
-                        sources = container.sourceStore.save(updated)
-                        screen = Screen.Library(updated)
+                    onProfileSaved = { stored ->
+                        sources = container.sourceStore.save(stored)
+                        // An edit keeps the profile's id and reopens the workspace on the new
+                        // connection. A profile added in settings is new, so it is only stored:
+                        // the viewer stays where they are and finds the card in the list.
+                        if (stored.id == current.source.id) screen = Screen.Library(stored)
                     },
                     onProfileDeleted = {
                         // The deleted profile has to leave the list the sources screen is rendered
@@ -180,3 +182,27 @@ fun NorthStreamApp(container: AppContainer) {
     }
 }
 
+/** The one routing rule: who opens the library and who opens the browser. */
+private fun screenFor(source: PlaylistSource): Screen =
+    if (
+        source.type == SourceType.XTREAM &&
+        !source.url.startsWith(PlaylistDefaults.ASSET_SCHEME)
+    ) {
+        Screen.Library(source)
+    } else {
+        Screen.Browse(source)
+    }
+
+/**
+ * Where the app starts.
+ *
+ * Exactly one saved profile opens straight away on a cold start - to the same destination a click on
+ * its card gives. Nothing else does: no profiles show the welcome screen, two or more show the list.
+ * The decision is made here, once, when the shell is composed, which is what keeps the list reachable
+ * afterwards (back, "switch profile", a profile that was just deleted all set the screen directly and
+ * never bounce back into a profile).
+ */
+private fun initialScreen(sources: List<PlaylistSource>, autoOpenSingleProfile: Boolean): Screen {
+    val only = sources.singleOrNull() ?: return Screen.Sources
+    return if (autoOpenSingleProfile) screenFor(only) else Screen.Sources
+}
