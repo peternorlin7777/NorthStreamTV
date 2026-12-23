@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -66,12 +71,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -718,9 +725,9 @@ fun MytvTopBar(
             Text(
                 text = title,
                 style = MytvType.pageTitle,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
         } else {
             Spacer(modifier = Modifier.weight(1f))
@@ -742,10 +749,10 @@ fun MytvIconButton(
 ) {
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .mytvFocus(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -777,7 +784,7 @@ fun MytvRoundButton(
             .clip(CircleShape)
             .background(background)
             .mytvFocus(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -814,7 +821,7 @@ fun MytvPillButton(
     }
     Row(
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(shape)
             .background(background)
             .then(
@@ -825,9 +832,9 @@ fun MytvPillButton(
                 },
             )
             .mytvFocus(shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -845,7 +852,8 @@ fun MytvPillButton(
             style = MytvType.button.copy(
                 color = if (enabled) textColor else textColor.copy(alpha = 0.4f),
             ),
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -857,25 +865,33 @@ fun MytvSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    description: String? = null,
 ) {
     val track = if (checked) MytvColors.Blue else MytvColors.CardRaised
     Box(
         modifier = modifier
-            .width(46.dp)
-            .height(26.dp)
-            .clip(RoundedCornerShape(50))
-            .background(track)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .mytvFocus(RoundedCornerShape(50))
-            .clickable { onCheckedChange(!checked) }
-            .padding(3.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
+            .semantics { if (description != null) contentDescription = description },
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(Color.White),
-        )
+                .width(46.dp)
+                .height(26.dp)
+                .clip(RoundedCornerShape(50))
+                .background(track)
+                .padding(3.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+            )
+        }
     }
 }
 
@@ -885,25 +901,33 @@ fun MytvMiniSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    description: String? = null,
 ) {
     val track = if (checked) MytvColors.Accent else MytvColors.CardRaised
     Box(
         modifier = modifier
-            .width(36.dp)
-            .height(20.dp)
-            .clip(RoundedCornerShape(50))
-            .background(track)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .mytvFocus(RoundedCornerShape(50))
-            .clickable { onCheckedChange(!checked) }
-            .padding(2.5.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
+            .semantics { if (description != null) contentDescription = description },
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(15.dp)
-                .clip(CircleShape)
-                .background(if (checked) MytvColors.Black else Color.White),
-        )
+                .width(36.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(track)
+                .padding(2.5.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(15.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) MytvColors.Black else Color.White),
+            )
+        }
     }
 }
 
@@ -917,9 +941,11 @@ fun MytvTextTab(
 ) {
     Column(
         modifier = modifier
+            .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp)
             .mytvFocus(RoundedCornerShape(4.dp))
-            .clickable(onClick = onClick)
-            .padding(top = 10.dp),
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+            .padding(top = 10.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -927,7 +953,8 @@ fun MytvTextTab(
             style = MytvType.tab.copy(
                 color = if (selected) MytvColors.TextPrimary else MytvColors.TextMuted,
             ),
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Box(
@@ -971,7 +998,7 @@ fun MytvPosterCard(
     Column(
         modifier = modifier
             .mytvFocus(RoundedCornerShape(radius))
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
         Box(
             modifier = Modifier
@@ -1043,7 +1070,7 @@ fun MytvLandscapeCard(
     Column(
         modifier = modifier.then(
             if (onClick != null) {
-                Modifier.mytvFocus(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
+                Modifier.mytvFocus(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onClick)
             } else {
                 Modifier
             },
@@ -1153,11 +1180,11 @@ fun MytvCategoryRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 58.dp)
             .mytvFocus(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (favorite && showStarBefore) {
@@ -1180,7 +1207,7 @@ fun MytvCategoryRow(
         Text(
             text = title.uppercase(),
             style = MytvType.category,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -1275,7 +1302,7 @@ fun MytvGroupHeader(
                 color = MytvColors.TextPrimary,
                 fontWeight = FontWeight.Medium,
             ),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -1319,11 +1346,11 @@ fun MytvSearchField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MytvColors.SearchField)
             .mytvFocus(RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -1350,7 +1377,9 @@ fun MytvSearchField(
                 cursorBrush = SolidColor(MytvColors.Accent),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                 keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
-                modifier = fieldModifier.fillMaxWidth(),
+                modifier = fieldModifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = placeholder },
             )
         }
     }
@@ -1383,11 +1412,11 @@ fun MytvLabeledField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .background(Color.Transparent)
                 .border(1.dp, MytvColors.FieldBorder, RoundedCornerShape(9.dp))
-                .padding(start = 12.dp, end = 4.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(modifier = Modifier.weight(1f)) {
@@ -1406,7 +1435,8 @@ fun MytvLabeledField(
                     keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (fieldTestTag != null) Modifier.testTag(fieldTestTag) else Modifier),
+                        .then(if (fieldTestTag != null) Modifier.testTag(fieldTestTag) else Modifier)
+                        .semantics { contentDescription = label },
                 )
             }
             trailingIcon?.invoke()

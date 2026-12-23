@@ -1,4 +1,0 @@
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <string name="sources_json">[{&quot;id&quot;:&quot;demo1&quot;,&quot;name&quot;:&quot;Min portal&quot;,&quot;type&quot;:&quot;XTREAM&quot;,&quot;url&quot;:&quot;http://10.0.2.2:8099&quot;,&quot;username&quot;:&quot;demo&quot;,&quot;password&quot;:&quot;demo&quot;,&quot;outputFormats&quot;:[&quot;m3u8&quot;,&quot;ts&quot;]}]</string>
-</map>

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.mobile.MobileContinueWatchingTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:37:02" hostname="j06otm5459" time="3.647">
-  <properties/>
-  <testcase name="a hidden rail is not home content on a phone" classname="com.northstream.tv.ui.mobile.MobileContinueWatchingTest" time="1.838"/>
-  <testcase name="the rail comes back with the saved position" classname="com.northstream.tv.ui.mobile.MobileContinueWatchingTest" time="1.809"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

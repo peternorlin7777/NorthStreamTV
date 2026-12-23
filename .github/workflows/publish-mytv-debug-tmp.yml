@@ -1,0 +1,62 @@
+name: Publish MYTV debug APK
+
+# Temporary workflow for the 2.3.0 follow-up branch: builds the debug APK in a clean runner and
+# adds it to the existing "latest" release under a separate name. It never replaces the rolling
+# main APK (northstream-tv.apk) and is removed again once the asset is published.
+on:
+  push:
+    branches: [followups/2.3.0]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Build and publish MYTV debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null
+
+      - name: Make Gradle Wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Prepare release assets
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk release/NorthStreamTV-2.3.0-mytv-debug.apk
+          (cd release && sha256sum NorthStreamTV-2.3.0-mytv-debug.apk > NorthStreamTV-2.3.0-mytv-debug.apk.sha256)
+          cat release/NorthStreamTV-2.3.0-mytv-debug.apk.sha256
+
+      - name: Upload to latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release upload latest \
+            release/NorthStreamTV-2.3.0-mytv-debug.apk \
+            release/NorthStreamTV-2.3.0-mytv-debug.apk.sha256 \
+            --repo "$REPO" --clobber
+          echo "https://github.com/${REPO}/releases/download/latest/NorthStreamTV-2.3.0-mytv-debug.apk"

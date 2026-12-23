@@ -1,7 +1,9 @@
 # Skärmbilder – NorthStream TV 2.3.0 med MYTVOnline+-skalet
 
-Tagna på Android-emulatorn `phone` (Android 12 / API 31, 1080×2340, 440 dpi, sv-SE) med den
-debug-APK som ligger i `artifacts/NorthStreamTV-2.3.0-mytv-debug.apk`.
+Tagna på Android-emulatorn `phone` (Android 12 / API 31, 1080×2340, 440 dpi, sv-SE) med
+2.3.0-debug-APK:n. Den ligger som release-tillgången `NorthStreamTV-2.3.0-mytv-debug.apk` på
+releasen `latest`:
+https://github.com/peternorlin7777/NorthStreamTV/releases/download/latest/NorthStreamTV-2.3.0-mytv-debug.apk
 Innehållet kommer från en lokal mock-server (`mock_xtream.py`) med påhittade titlar, kanaler och
 genererad konst; inga riktiga leverantörsuppgifter eller riktiga inloggningsuppgifter används.
 Favoriter, "Fortsätt titta" och sökhistorik är ifyllda via appens egna SharedPreferences-filer i

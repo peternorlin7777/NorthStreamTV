@@ -1,4 +1,0 @@
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <string name="continue_demo1">[{&quot;key&quot;:&quot;vod:vod_501&quot;,&quot;title&quot;:&quot;Norrskenets hämnare&quot;,&quot;subtitle&quot;:&quot;2024 · Action / Thriller&quot;,&quot;imageUrl&quot;:&quot;http://10.0.2.2:8099/poster/501.png&quot;,&quot;positionMs&quot;:1920000,&quot;durationMs&quot;:6720000,&quot;updatedAtMillis&quot;:1797976000000},{&quot;key&quot;:&quot;series_ep:demo1_1_70112&quot;,&quot;title&quot;:&quot;Brottsplats Göteborg&quot;,&quot;subtitle&quot;:&quot;S1A2 · Avsnitt 2&quot;,&quot;imageUrl&quot;:&quot;http://10.0.2.2:8099/backdrop/701.png&quot;,&quot;positionMs&quot;:900000,&quot;durationMs&quot;:2700000,&quot;updatedAtMillis&quot;:1797975000000,&quot;seriesProviderId&quot;:&quot;701&quot;,&quot;seriesName&quot;:&quot;Brottsplats Göteborg&quot;,&quot;seasonNumber&quot;:1,&quot;episodeNumber&quot;:2,&quot;episodeTitle&quot;:&quot;Avsnitt 2&quot;}]</string>
-</map>

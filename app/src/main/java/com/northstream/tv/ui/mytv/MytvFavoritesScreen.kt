@@ -3,6 +3,7 @@ package com.northstream.tv.ui.mytv
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -34,6 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,6 +143,7 @@ fun MytvFavoritesScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -194,16 +203,16 @@ fun MytvFavoritesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .heightIn(min = 56.dp)
                             .mytvFocus(RoundedCornerShape(8.dp))
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 if (editing) {
                                     onToggleFavorite("live:${channel.id}")
                                 } else {
                                     onPlayChannel(channel)
                                 }
                             }
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -213,7 +222,7 @@ fun MytvFavoritesScreen(
                                 letterSpacing = 0.7.sp,
                                 color = MytvColors.TextSecondary,
                             ),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
@@ -305,22 +314,32 @@ private fun FavoritePoster(
             modifier = Modifier.fillMaxWidth(),
         )
         if (editing) {
+            val removeDescription = stringResource(R.string.favorite_remove)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(MytvColors.Red)
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
+                    .size(48.dp)
+                    .mytvFocus(CircleShape)
+                    .clickable(role = Role.Button, onClick = onRemove)
+                    .semantics { contentDescription = removeDescription }
+                    .testTag("mytv_fav_remove_$title"),
+                contentAlignment = Alignment.TopEnd,
             ) {
-                Icon(
-                    imageVector = MytvIcons.Close,
-                    contentDescription = stringResource(R.string.favorite_remove),
-                    tint = MytvColors.TextPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .padding(4.dp)
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MytvColors.Red),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MytvIcons.Close,
+                        contentDescription = null,
+                        tint = MytvColors.TextPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
@@ -369,7 +388,7 @@ fun MytvContinueScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .mytvFocus(RoundedCornerShape(8.dp))
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 when {
                                     resume.channel != null -> onPlayChannel(resume.channel)
                                     resume.movie != null -> onPlayMovie(resume.movie)
@@ -387,7 +406,8 @@ fun MytvContinueScreen(
                             imageUrl = resume.imageUrl,
                             progress = resume.progress,
                             onClick = null,
-                            modifier = Modifier.width(160.dp),
+                            // The cover repeats the title next to it; read the row once.
+                            modifier = Modifier.width(160.dp).clearAndSetSemantics {},
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {

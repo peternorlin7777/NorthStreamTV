@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -200,10 +202,10 @@ fun MytvSearchScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .heightIn(min = 52.dp)
                                     .mytvFocus(RoundedCornerShape(8.dp))
-                                    .clickable { onQueryChange(recent) }
-                                    .padding(start = 18.dp, end = 6.dp),
+                                    .clickable(role = Role.Button) { onQueryChange(recent) }
+                                    .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -219,7 +221,7 @@ fun MytvSearchScreen(
                                         color = MytvColors.TextPrimary,
                                         fontSize = 15.sp,
                                     ),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -292,9 +294,9 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .mytvFocus(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -331,14 +333,14 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
             Text(
                 text = hit.title,
                 style = MytvType.cardTitle.copy(fontSize = 14.sp),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (hit.subtitle.isNotBlank()) {
                 Text(
                     text = hit.subtitle,
                     style = MytvType.caption,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

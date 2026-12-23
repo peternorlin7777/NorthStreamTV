@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.mobile.MobileFocusRestoreTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:51:32" hostname="ggd5w7099z" time="4.442">
-  <properties/>
-  <testcase name="rail settings takes focus back when settings close" classname="com.northstream.tv.ui.mobile.MobileFocusRestoreTest" time="1.522"/>
-  <testcase name="search hit takes focus back when the movie detail closes" classname="com.northstream.tv.ui.mobile.MobileFocusRestoreTest" time="1.429"/>
-  <testcase name="catalog card takes focus back when the movie detail closes" classname="com.northstream.tv.ui.mobile.MobileFocusRestoreTest" time="1.491"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

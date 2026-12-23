@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.SourcesWelcomeDpadTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:35:12" hostname="j06otm5459" time="3.963">
-  <properties/>
-  <testcase name="OK on the demo action opens the demo flow" classname="com.northstream.tv.ui.SourcesWelcomeDpadTest" time="2.039"/>
-  <testcase name="dpad down from the M3U action reaches the stacked demo action" classname="com.northstream.tv.ui.SourcesWelcomeDpadTest" time="1.924"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

@@ -1,6 +1,7 @@
 package com.northstream.tv.ui.mytv
 
 import android.content.Context
+import android.os.Looper
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -27,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -221,7 +223,11 @@ class MytvBackupRestoreTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("mytv_restore_run").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { restoredDisabled != null }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            restoredDisabled != null
+        }
+        compose.waitForIdle()
 
         assertEquals(setOf(first.id), restoredDisabled)
         compose.onNodeWithTag("mytv_backup_status")

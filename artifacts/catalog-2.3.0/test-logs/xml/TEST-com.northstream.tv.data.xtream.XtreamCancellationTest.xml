@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.data.xtream.XtreamCancellationTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:26" hostname="ggd5w7099z" time="0.349">
-  <properties/>
-  <testcase name="a cancelled catalogue fetch is reported as cancellation and writes no cache" classname="com.northstream.tv.data.xtream.XtreamCancellationTest" time="0.349"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

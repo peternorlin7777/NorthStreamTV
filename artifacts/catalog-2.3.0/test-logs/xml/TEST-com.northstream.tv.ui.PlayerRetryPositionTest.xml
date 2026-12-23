@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.PlayerRetryPositionTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:44:55" hostname="ggd5w7099z" time="1.241">
-  <properties/>
-  <testcase name="retrying from the failure panel keeps the position and asks the engine once" classname="com.northstream.tv.ui.PlayerRetryPositionTest" time="1.241"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

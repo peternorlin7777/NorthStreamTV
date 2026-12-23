@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.data.xtream.XtreamRepositoryTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:24" hostname="j06otm5459" time="0.053">
-  <properties/>
-  <testcase name="loads live categories and channels from an xtream panel" classname="com.northstream.tv.data.xtream.XtreamRepositoryTest" time="0.05"/>
-  <testcase name="rejects sources without credentials" classname="com.northstream.tv.data.xtream.XtreamRepositoryTest" time="0.003"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

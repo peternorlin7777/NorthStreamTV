@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.library.ContinueWatchingRowsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:25" hostname="j06otm5459" time="0.038">
-  <properties/>
-  <testcase name="the home snapshot carries the row flag" classname="com.northstream.tv.ui.library.ContinueWatchingRowsTest" time="0.014"/>
-  <testcase name="turning the row on shows the same position again" classname="com.northstream.tv.ui.library.ContinueWatchingRowsTest" time="0.012"/>
-  <testcase name="turning the row off hides it from the home rows" classname="com.northstream.tv.ui.library.ContinueWatchingRowsTest" time="0.012"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

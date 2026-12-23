@@ -2,6 +2,7 @@ package com.northstream.tv.ui.mytv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +93,7 @@ internal fun MytvDetailTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(top = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
@@ -270,9 +275,10 @@ private fun ExpandablePlot(text: String?, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.SemiBold,
                 ),
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .mytvFocus(RoundedCornerShape(4.dp))
-                    .clickable { expanded = !expanded }
-                    .padding(vertical = 2.dp)
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .padding(vertical = 12.dp)
                     .testTag("mytv_plot_more"),
             )
         }
@@ -643,8 +649,9 @@ private fun SeasonSelector(
     ) {
         Row(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .mytvFocus(RoundedCornerShape(8.dp))
-                .clickable { onOpenChange(!open) }
+                .clickable(role = Role.Button) { onOpenChange(!open) }
                 .padding(horizontal = 6.dp, vertical = 8.dp)
                 .testTag("mytv_season_selector"),
             verticalAlignment = Alignment.CenterVertically,
@@ -695,7 +702,7 @@ private fun EpisodeRow(
         modifier = Modifier
             .fillMaxWidth()
             .mytvFocus(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("mytv_episode_${episode.id}"),
         verticalAlignment = Alignment.Top,

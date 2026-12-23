@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,9 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -215,11 +219,17 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .then(if (onClick != null) Modifier.mytvFocus(RoundedCornerShape(8.dp)) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -351,21 +361,32 @@ fun MytvUserPrefsScreen(
                         style = MytvType.caption,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CatalogSettings.OPTIONS.forEach { hours ->
-                            MytvPillButton(
-                                label = intervalLabel(hours),
-                                onClick = { onRefreshIntervalChange(hours) },
-                                enabled = !catalogsLoading,
-                                style = if (hours == refreshIntervalHours) {
-                                    MytvPillStyle.WHITE
-                                } else {
-                                    MytvPillStyle.DARK
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("btn_refresh_interval_$hours"),
-                            )
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val stackIntervals = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.5f
+                        if (stackIntervals) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CatalogSettings.OPTIONS.forEach { hours ->
+                                    RefreshIntervalButton(
+                                        hours = hours,
+                                        selected = hours == refreshIntervalHours,
+                                        enabled = !catalogsLoading,
+                                        onClick = { onRefreshIntervalChange(hours) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CatalogSettings.OPTIONS.forEach { hours ->
+                                    RefreshIntervalButton(
+                                        hours = hours,
+                                        selected = hours == refreshIntervalHours,
+                                        enabled = !catalogsLoading,
+                                        onClick = { onRefreshIntervalChange(hours) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -749,6 +770,7 @@ fun MytvEditPortalScreen(
                             errors = errors - "login"
                         },
                         modifier = Modifier.testTag("mytv_edit_login_switch"),
+                        description = stringResource(R.string.mytv_login_required),
                     )
                 }
                 if (requiresLogin) {
@@ -805,9 +827,10 @@ fun MytvEditPortalScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .mytvFocus(RoundedCornerShape(8.dp))
-                    .clickable { advanced = !advanced }
-                    .padding(vertical = 8.dp)
+                    .clickable(role = Role.Button) { advanced = !advanced }
+                    .padding(vertical = 10.dp)
                     .testTag("mytv_edit_advanced"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -848,80 +871,112 @@ fun MytvEditPortalScreen(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MytvPillButton(
-                label = stringResource(R.string.mytv_close),
-                onClick = onBack,
-                style = MytvPillStyle.DARK,
-                modifier = Modifier.weight(1f).testTag("mytv_edit_close"),
-            )
-            MytvPillButton(
-                label = stringResource(R.string.mytv_update),
-                onClick = {
-                    val nextErrors = mutableMapOf<String, String>()
-                    if (name.trim().isEmpty()) nextErrors["name"] = nameRequired
-                    if (url.trim().isEmpty()) nextErrors["url"] = urlRequired
-                    if (isXtream) {
-                        if (requiresLogin) {
-                            if (username.trim().isEmpty() || password.isEmpty()) {
-                                nextErrors["login"] = loginRequired
+            val stackButtons = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.5f
+            val closeButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+                MytvPillButton(
+                    label = stringResource(R.string.mytv_close),
+                    onClick = onBack,
+                    style = MytvPillStyle.DARK,
+                    modifier = buttonModifier.testTag("mytv_edit_close"),
+                )
+            }
+            val saveButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+                MytvPillButton(
+                    label = stringResource(R.string.mytv_update),
+                    onClick = {
+                        val nextErrors = mutableMapOf<String, String>()
+                        if (name.trim().isEmpty()) nextErrors["name"] = nameRequired
+                        if (url.trim().isEmpty()) nextErrors["url"] = urlRequired
+                        if (isXtream) {
+                            if (requiresLogin) {
+                                if (username.trim().isEmpty() || password.isEmpty()) {
+                                    nextErrors["login"] = loginRequired
+                                }
+                            }
+                        } else if (M3uUrl.problem(url) != null) {
+                            nextErrors["url"] = if (M3uUrl.problem(url) == M3uUrlProblem.BLANK) {
+                                urlRequired
+                            } else {
+                                urlInvalid
                             }
                         }
-                    } else if (M3uUrl.problem(url) != null) {
-                        nextErrors["url"] = if (M3uUrl.problem(url) == M3uUrlProblem.BLANK) {
-                            urlRequired
-                        } else {
-                            urlInvalid
-                        }
-                    }
-                    errors = nextErrors
-                    if (nextErrors.isNotEmpty()) return@MytvPillButton
+                        errors = nextErrors
+                        if (nextErrors.isNotEmpty()) return@MytvPillButton
 
-                    val updated = if (isXtream) {
-                        if (requiresLogin) {
-                            val draft = XtreamLoginDraft(
-                                name = name,
-                                server = url,
-                                username = username,
-                                password = password,
-                            )
-                            val validation = XtreamLoginValidator.validate(draft)
-                            if (!validation.isValid) {
-                                errors = mapOf("login" to loginRequired)
-                                return@MytvPillButton
+                        val updated = if (isXtream) {
+                            if (requiresLogin) {
+                                val draft = XtreamLoginDraft(
+                                    name = name,
+                                    server = url,
+                                    username = username,
+                                    password = password,
+                                )
+                                val validation = XtreamLoginValidator.validate(draft)
+                                if (!validation.isValid) {
+                                    errors = mapOf("login" to loginRequired)
+                                    return@MytvPillButton
+                                }
+                                val created = XtreamLoginValidator.toSource(
+                                    draft = draft,
+                                    id = source.id,
+                                    outputFormats = source.outputFormats,
+                                )
+                                if (created == null) {
+                                    errors = mapOf("login" to loginRequired)
+                                    return@MytvPillButton
+                                }
+                                created
+                            } else {
+                                // "Krävs inloggning?" off: keep the stored credentials untouched.
+                                source.copy(name = name.trim(), url = url.trim())
                             }
-                            val created = XtreamLoginValidator.toSource(
-                                draft = draft,
-                                id = source.id,
-                                outputFormats = source.outputFormats,
-                            )
-                            if (created == null) {
-                                errors = mapOf("login" to loginRequired)
-                                return@MytvPillButton
-                            }
-                            created
                         } else {
-                            // "Krävs inloggning?" off: keep the stored credentials untouched.
-                            source.copy(name = name.trim(), url = url.trim())
+                            source.copy(
+                                name = name.trim(),
+                                url = M3uUrl.normalize(url),
+                            )
                         }
-                    } else {
-                        source.copy(
-                            name = name.trim(),
-                            url = M3uUrl.normalize(url),
-                        )
-                    }
-                    onSave(updated)
-                },
-                style = MytvPillStyle.WHITE,
-                modifier = Modifier.weight(1f).testTag("mytv_edit_save"),
-            )
+                        onSave(updated)
+                    },
+                    style = MytvPillStyle.WHITE,
+                    modifier = buttonModifier.testTag("mytv_edit_save"),
+                )
+            }
+            if (stackButtons) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    closeButton(Modifier.fillMaxWidth())
+                    saveButton(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    closeButton(Modifier.weight(1f))
+                    saveButton(Modifier.weight(1f))
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun RefreshIntervalButton(
+    hours: Int,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MytvPillButton(
+        label = intervalLabel(hours),
+        onClick = onClick,
+        enabled = enabled,
+        style = if (selected) MytvPillStyle.WHITE else MytvPillStyle.DARK,
+        modifier = modifier.testTag("btn_refresh_interval_$hours"),
+    )
 }
 
 @Composable

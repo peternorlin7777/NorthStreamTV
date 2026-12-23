@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.library.ProfileActivityRecreationTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:51:13" hostname="ggd5w7099z" time="1.681">
-  <properties/>
-  <testcase name="the host keeps the profile's view model when the same profile is composed again" classname="com.northstream.tv.ui.library.ProfileActivityRecreationTest" time="1.681"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

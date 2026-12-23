@@ -26,6 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +40,7 @@ import com.northstream.tv.data.local.MytvBackupManager
 import com.northstream.tv.data.local.MytvRestoreResult
 import com.northstream.tv.data.local.SourceStore
 import com.northstream.tv.data.model.PlaylistSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -117,7 +121,7 @@ fun MytvBackupScreen(
                     busy = true
                     status = null
                     failed = false
-                    scope.launch {
+                    scope.launch(Dispatchers.Main.immediate) {
                         val ok = manager.backup(
                             sources = sources,
                             favoritesStore = favoritesStore,
@@ -150,7 +154,7 @@ fun MytvBackupScreen(
                     busy = true
                     status = null
                     failed = false
-                    scope.launch {
+                    scope.launch(Dispatchers.Main.immediate) {
                         val result = manager.restore(
                             sourceStore = sourceStore,
                             favoritesStore = favoritesStore,
@@ -185,7 +189,9 @@ fun MytvBackupScreen(
                         color = if (failed) MytvColors.Red else MytvColors.TextSecondary,
                     ),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("mytv_backup_status"),
+                    modifier = Modifier
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .testTag("mytv_backup_status"),
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))

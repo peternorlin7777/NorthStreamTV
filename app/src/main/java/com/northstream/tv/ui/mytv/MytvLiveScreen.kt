@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -207,10 +210,10 @@ private fun LiveChannelRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 58.dp)
             .mytvFocus(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(start = 20.dp, end = 6.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Uppercase, light grey, plenty of air - no logos in the list, like the original.
@@ -222,7 +225,7 @@ private fun LiveChannelRow(
                 letterSpacing = 0.7.sp,
                 color = MytvColors.TextSecondary,
             ),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -399,7 +402,8 @@ private fun GuideGrid(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onPlay(channel, channels) }
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button) { onPlay(channel, channels) }
                                 .mytvFocus(RoundedCornerShape(6.dp))
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -434,7 +438,7 @@ private fun GuideGrid(
                                     letterSpacing = 0.5.sp,
                                     color = MytvColors.TextSecondary,
                                 ),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
@@ -474,12 +478,12 @@ private fun GuideProgrammeBlock(
 ) {
     Column(
         modifier = Modifier
-            .width(150.dp)
-            .height(62.dp)
+            .widthIn(min = 150.dp)
+            .heightIn(min = 62.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(if (live) MytvColors.CardRaised else MytvColors.Card)
             .mytvFocus(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         Text(
@@ -546,10 +550,10 @@ private fun GuideUnavailable(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .mytvFocus(RoundedCornerShape(6.dp))
-                            .clickable { onSelectGuideChannel(channel) }
-                            .padding(horizontal = 16.dp),
+                            .clickable(role = Role.Button) { onSelectGuideChannel(channel) }
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -558,7 +562,7 @@ private fun GuideUnavailable(
                                 color = if (isSelected) MytvColors.TextPrimary else MytvColors.TextSecondary,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             ),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )

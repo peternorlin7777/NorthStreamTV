@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.mobile.MobileLibraryScreenTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:51:48" hostname="ggd5w7099z" time="4.483">
-  <properties/>
-  <testcase name="bottom navigation reaches live movies and series" classname="com.northstream.tv.ui.mobile.MobileLibraryScreenTest" time="1.608"/>
-  <testcase name="settings open from the gear in a phone layout" classname="com.northstream.tv.ui.mobile.MobileLibraryScreenTest" time="1.471"/>
-  <testcase name="series detail lists the episodes for touch" classname="com.northstream.tv.ui.mobile.MobileLibraryScreenTest" time="1.404"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

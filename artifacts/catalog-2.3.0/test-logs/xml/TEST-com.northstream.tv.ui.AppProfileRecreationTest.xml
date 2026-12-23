@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.AppProfileRecreationTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:56" hostname="ggd5w7099z" time="2.039">
-  <properties/>
-  <testcase name="a recreated activity returns to the profile list and releases the retained profile" classname="com.northstream.tv.ui.AppProfileRecreationTest" time="2.039"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.northstream.tv.ui.LargeCatalogCompositionTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:50" hostname="j06otm5459" time="0.328">
-  <properties/>
-  <testcase name="a large guide and a large channel list only compose what is on screen" classname="com.northstream.tv.ui.LargeCatalogCompositionTest" time="0.328"/>
-  <system-out><![CDATA[MEASURE guide programmes=80 of 3840 possible; live rows=8 of 80, live programmes=96
-]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

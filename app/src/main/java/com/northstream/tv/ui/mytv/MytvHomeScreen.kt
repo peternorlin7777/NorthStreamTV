@@ -439,7 +439,7 @@ private fun HomeRailHeader(
             text = title,
             style = MytvType.sectionTitle,
             modifier = Modifier.weight(1f),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (tmdbChecked != null && onTmdbChange != null) {
@@ -457,6 +457,7 @@ private fun HomeRailHeader(
                 checked = tmdbChecked,
                 onCheckedChange = onTmdbChange,
                 modifier = if (switchTag != null) Modifier.testTag(switchTag) else Modifier,
+                description = "TMDB",
             )
         }
     }

@@ -51,8 +51,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -251,27 +255,29 @@ internal fun MytvPlayerOverlay(
                     },
                     testTag = "mytv_player_rewind",
                 )
+                val playDescription = stringResource(
+                    if (playing) {
+                        R.string.player_pause_description
+                    } else {
+                        R.string.player_play_description
+                    },
+                )
                 Box(
                     modifier = Modifier
                         .size(62.dp)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             onTogglePlay()
                             onInteraction()
                         }
+                        .semantics { contentDescription = playDescription }
                         .testTag("mytv_player_play"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (playing) MytvIcons.Pause else MytvIcons.Play,
-                        contentDescription = stringResource(
-                            if (playing) {
-                                R.string.player_pause_description
-                            } else {
-                                R.string.player_play_description
-                            },
-                        ),
+                        contentDescription = null,
                         tint = Color.Black,
                         modifier = Modifier.size(28.dp),
                     )
@@ -462,9 +468,9 @@ private fun MytvPlayerIcon(
 ) {
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(testTag),
         contentAlignment = Alignment.Center,
@@ -490,7 +496,7 @@ private fun MytvMiddleButton(
             .size(48.dp)
             .clip(CircleShape)
             .background(Color(0x66000000))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(testTag),
         contentAlignment = Alignment.Center,
@@ -527,6 +533,19 @@ private fun MytvProgressLine(
             .fillMaxWidth()
             .height(20.dp)
             .testTag("mytv_player_timeline")
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                if (enabled) {
+                    setProgress { target ->
+                        val clamped = target.coerceIn(0f, 1f)
+                        onSeekTo(
+                            (clamped * durationMs).toLong()
+                                .coerceIn(0L, (durationMs - 500L).coerceAtLeast(0L)),
+                        )
+                        true
+                    }
+                }
+            }
             .then(
                 if (enabled) {
                     Modifier
