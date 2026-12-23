@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.components.ChannelLogoSitesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:12" hostname="j06otm5459" time="3.494">
+  <properties/>
+  <testcase name="the tv browse card shows the initial when the logo fails" classname="com.northstream.tv.ui.components.ChannelLogoSitesTest" time="1.75"/>
+  <testcase name="the phone channel row shows the initial when the logo fails" classname="com.northstream.tv.ui.components.ChannelLogoSitesTest" time="1.744"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

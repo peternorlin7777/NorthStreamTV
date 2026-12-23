@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.MediaMetadataTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:48" hostname="ggd5w7099z" time="0.267">
+  <properties/>
+  <testcase name="a movie carries its title, group and artwork" classname="com.northstream.tv.playback.MediaMetadataTest" time="0.034"/>
+  <testcase name="every loaded stream replaces the metadata of the previous one" classname="com.northstream.tv.playback.MediaMetadataTest" time="0.067"/>
+  <testcase name="a stream without artwork or category carries neither" classname="com.northstream.tv.playback.MediaMetadataTest" time="0.049"/>
+  <testcase name="an episode carries its series, season and episode number" classname="com.northstream.tv.playback.MediaMetadataTest" time="0.069"/>
+  <testcase name="a live channel carries its name, group and logo" classname="com.northstream.tv.playback.MediaMetadataTest" time="0.048"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

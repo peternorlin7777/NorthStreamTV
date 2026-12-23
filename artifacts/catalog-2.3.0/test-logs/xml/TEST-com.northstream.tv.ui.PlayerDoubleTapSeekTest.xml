@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerDoubleTapSeekTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:53" hostname="ggd5w7099z" time="17.903">
+  <properties/>
+  <testcase name="a live stream with a dvr window is still ignored" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.694"/>
+  <testcase name="seven left presses add up to ninety seconds back" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.654"/>
+  <testcase name="a single tap still toggles the overlay straight away" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.654"/>
+  <testcase name="the seek stops at zero" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.779"/>
+  <testcase name="a quiet second ends the series" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.693"/>
+  <testcase name="the acknowledgement disappears on its own" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.753"/>
+  <testcase name="a left double tap seeks fifteen seconds back" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.809"/>
+  <testcase name="a long second press still counts as one step" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.704"/>
+  <testcase name="a direction change turns from the last logical target" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.916"/>
+  <testcase name="a series tapped back to its start has no acknowledgement" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.711"/>
+  <testcase name="live television is ignored" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.598"/>
+  <testcase name="a new playback starts a new sequence" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.91"/>
+  <testcase name="the tracks panel never seeks" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.729"/>
+  <testcase name="a double tap on a control never seeks" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="1.296"/>
+  <testcase name="the seek stops one second before the end" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="1.252"/>
+  <testcase name="a double tap leaves the controls visible" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.819"/>
+  <testcase name="the television gets no seek from a double tap" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.827"/>
+  <testcase name="playing and pausing are unchanged" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.937"/>
+  <testcase name="an unseekable film is ignored" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.722"/>
+  <testcase name="a right double tap seeks fifteen seconds forward" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.796"/>
+  <testcase name="seven right presses add up to ninety seconds" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.834"/>
+  <testcase name="a second press after the window is another single tap" classname="com.northstream.tv.ui.PlayerDoubleTapSeekTest" time="0.815"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

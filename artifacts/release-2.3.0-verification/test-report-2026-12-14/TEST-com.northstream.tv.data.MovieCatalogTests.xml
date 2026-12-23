@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.MovieCatalogTests" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:28:32" hostname="j06otm5459" time="28.446">
+  <properties/>
+  <testcase name="the whole 217000 movie catalog parses in a 192 MB heap" classname="com.northstream.tv.data.MovieCatalogTests" time="1.389"/>
+  <testcase name="the next attempt recovers after an out of memory read" classname="com.northstream.tv.data.MovieCatalogTests" time="0.006"/>
+  <testcase name="250000 old movies stay in memory while the update builds the new list" classname="com.northstream.tv.data.MovieCatalogTests" time="3.773"/>
+  <testcase name="a truncated catalog is stored and reported" classname="com.northstream.tv.data.MovieCatalogTests" time="0.003"/>
+  <testcase name="search reaches the last title of a 5000 title catalog" classname="com.northstream.tv.data.MovieCatalogTests" time="0.143"/>
+  <testcase name="a memory failure in the catalog is reported apart from the provider cap" classname="com.northstream.tv.data.MovieCatalogTests" time="0.018"/>
+  <testcase name="a catalog above the safety ceiling is cut instead of crashing" classname="com.northstream.tv.data.MovieCatalogTests" time="0.296"/>
+  <testcase name="a panel without get_vod_info still opens the film" classname="com.northstream.tv.data.MovieCatalogTests" time="0.003"/>
+  <testcase name="an out of memory read with nothing stored is not written as fresh" classname="com.northstream.tv.data.MovieCatalogTests" time="0.002"/>
+  <testcase name="opening a film fetches its plot from get_vod_info" classname="com.northstream.tv.data.MovieCatalogTests" time="0.001"/>
+  <testcase name="a 217000 title catalog is updated with the old one on disk" classname="com.northstream.tv.data.MovieCatalogTests" time="3.309"/>
+  <testcase name="the catalog hero reuses the plot already fetched for that film" classname="com.northstream.tv.data.MovieCatalogTests" time="0.001"/>
+  <testcase name="memory stays stable across repeated catalog passes" classname="com.northstream.tv.data.MovieCatalogTests" time="12.337"/>
+  <testcase name="the format change reloads the movies exactly once" classname="com.northstream.tv.data.MovieCatalogTests" time="0.003"/>
+  <testcase name="playback builds the stream URL from the saved profile" classname="com.northstream.tv.data.MovieCatalogTests" time="0.002"/>
+  <testcase name="217000 old movies stay in memory while the update builds the new list" classname="com.northstream.tv.data.MovieCatalogTests" time="3.733"/>
+  <testcase name="250000 old movies stay in memory without explicit garbage collection" classname="com.northstream.tv.data.MovieCatalogTests" time="3.423"/>
+  <testcase name="an out of memory read keeps the working cache" classname="com.northstream.tv.data.MovieCatalogTests" time="0.003"/>
+  <system-out><![CDATA[OK movies=217000 jsonBytes=70672121 maxHeapMb=192 retainedAfterParseMb=75
+
+OK update-hold old=250000 new=250000 held=true beforeMb=86 peakMb=211 afterMb=169 budgetMb=220 sampleMs=5 samples=250 peakAt=1797240516741 gc=on cacheBytes=29944634
+
+TRUNCATED keep=2500 total=3000 truncated=true outOfMemory=false
+
+OK update movies=217000 calls=2 maxHeapMb=192 beforeMb=4 peakMb=0 afterMb=75 budgetMb=140 cacheBytes=25918634
+
+OK movies=217000 jsonBytes=70672121 maxHeapMb=192 retainedAfterParseMb=75
+CYCLES=200 retainedMb=75
+CYCLES2=200 retainedMb=75
+
+OK update-hold old=217000 new=217000 held=true beforeMb=76 peakMb=198 afterMb=147 budgetMb=220 sampleMs=5 samples=233 peakAt=1797240536729 gc=on cacheBytes=25918634
+
+OK update-hold old=250000 new=250000 held=true beforeMb=164 peakMb=209 afterMb=190 budgetMb=220 sampleMs=5 samples=267 peakAt=1797240540209 gc=off cacheBytes=29944634
+
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

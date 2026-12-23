@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.PlaybackProfileTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:53" hostname="ggd5w7099z" time="0.223">
+  <properties/>
+  <testcase name="the zap profile starts before the stable one does" classname="com.northstream.tv.playback.PlaybackProfileTest" time="0.098"/>
+  <testcase name="a profile change keeps the same allocator" classname="com.northstream.tv.playback.PlaybackProfileTest" time="0.05"/>
+  <testcase name="live streams are zapped with the fast profile" classname="com.northstream.tv.playback.PlaybackProfileTest" time="0.029"/>
+  <testcase name="movies keep the stable profile" classname="com.northstream.tv.playback.PlaybackProfileTest" time="0.046"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

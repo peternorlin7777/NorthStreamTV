@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerSeekTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:31:20" hostname="j06otm5459" time="18.914">
+  <properties/>
+  <testcase name="the thumb follows the position from the start through the middle to the end" classname="com.northstream.tv.ui.PlayerSeekTest" time="0.969"/>
+  <testcase name="the open track panel leaves no seekable rail" classname="com.northstream.tv.ui.PlayerSeekTest" time="0.943"/>
+  <testcase name="right and left on the rail seek thirty seconds" classname="com.northstream.tv.ui.PlayerSeekTest" time="0.938"/>
+  <testcase name="back on the rail returns the focus to play pause without seeking" classname="com.northstream.tv.ui.PlayerSeekTest" time="0.996"/>
+  <testcase name="down from every bar button lands on the rail" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.062"/>
+  <testcase name="a step close to the end stops one second before it" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.078"/>
+  <testcase name="the seek thumb is a full size knob outside the line" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.017"/>
+  <testcase name="arrows outside the rail never seek" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.043"/>
+  <testcase name="down from play pause focuses the seek rail" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.513"/>
+  <testcase name="a movie offers the seek rail" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.608"/>
+  <testcase name="the track panel opens and closes with the remote and gives the focus back" classname="com.northstream.tv.ui.PlayerSeekTest" time="0.966"/>
+  <testcase name="live playback has no searchable rail" classname="com.northstream.tv.ui.PlayerSeekTest" time="0.988"/>
+  <testcase name="on live the chain walks through the channel buttons to the tracks button" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.126"/>
+  <testcase name="repeated steps seek as many times as they are pressed" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.186"/>
+  <testcase name="right walks the bar from play pause to the tracks button" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.214"/>
+  <testcase name="a film that reaches the end returns instead of leaving a rail to seek in" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.147"/>
+  <testcase name="a movie with an unknown duration has no searchable rail" classname="com.northstream.tv.ui.PlayerSeekTest" time="1.118"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

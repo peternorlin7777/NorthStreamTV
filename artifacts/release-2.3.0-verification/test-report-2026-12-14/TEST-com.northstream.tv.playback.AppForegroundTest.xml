@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.AppForegroundTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:30" hostname="j06otm5459" time="0.151">
+  <properties/>
+  <testcase name="the app is in the foreground only while an activity is resumed" classname="com.northstream.tv.playback.AppForegroundTest" time="0.034"/>
+  <testcase name="the application follows its own activities" classname="com.northstream.tv.playback.AppForegroundTest" time="0.048"/>
+  <testcase name="an activity that goes away without a pause does not keep the app in the foreground" classname="com.northstream.tv.playback.AppForegroundTest" time="0.041"/>
+  <testcase name="a second resumed activity keeps the app in the foreground" classname="com.northstream.tv.playback.AppForegroundTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.PlaybackPositionTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:52" hostname="ggd5w7099z" time="0.771">
+  <properties/>
+  <testcase name="a channel change forgets the failed position" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.09"/>
+  <testcase name="the next format starts where the failed one stopped" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.053"/>
+  <testcase name="the controller saves the current position of a retried film, never a reset zero" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.05"/>
+  <testcase name="a film that failed near its end keeps that position" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.05"/>
+  <testcase name="a live fallback starts at the live edge" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.05"/>
+  <testcase name="duplicate failure callbacks restart only once" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.028"/>
+  <testcase name="a seek made during the backoff is where the stream resumes" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.036"/>
+  <testcase name="the controller does not save a position for live or before anything played" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.027"/>
+  <testcase name="a reconnect without a seek keeps the position it failed on" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.029"/>
+  <testcase name="a film that failed at the very start still restarts at the start" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.057"/>
+  <testcase name="a retry before the first READY starts from the stored resume" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.025"/>
+  <testcase name="each film applies its own stored resume position" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.042"/>
+  <testcase name="a movie retried after a failure resumes where it stopped" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.031"/>
+  <testcase name="a live channel retried after a failure returns to the live edge" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.036"/>
+  <testcase name="a retried film reports the resumed position, so progress is not written down to zero" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.074"/>
+  <testcase name="a duplicate error during the backoff does not spend the budget twice" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.048"/>
+  <testcase name="every format keeps the place, and the last failure still reports it" classname="com.northstream.tv.playback.PlaybackPositionTest" time="0.035"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

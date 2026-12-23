@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.LibraryFlowLifecycleTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:29" hostname="ggd5w7099z" time="1.73">
+  <properties/>
+  <testcase name="switching profile shows only the new profile's catalog" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.211"/>
+  <testcase name="the phone shell cancels its guide collector on profile switch" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.193"/>
+  <testcase name="rapid profile switches end on the last profile" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.273"/>
+  <testcase name="a slow guide load of the previous profile stays with that profile" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.178"/>
+  <testcase name="leaving the workspace cancels its collectors" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.167"/>
+  <testcase name="the guide is loaded once per visit, not on every catalog update" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.26"/>
+  <testcase name="a profile switch cancels the previous profile's guide collector" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.281"/>
+  <testcase name="leaving a guide section stops the live collector" classname="com.northstream.tv.ui.LibraryFlowLifecycleTest" time="0.166"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

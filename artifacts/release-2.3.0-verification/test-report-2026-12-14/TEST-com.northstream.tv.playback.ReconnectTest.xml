@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.ReconnectTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:33" hostname="j06otm5459" time="0.21">
+  <properties/>
+  <testcase name="changing channel throws the pending reconnect away" classname="com.northstream.tv.playback.ReconnectTest" time="0.016"/>
+  <testcase name="a timeout is retried as well" classname="com.northstream.tv.playback.ReconnectTest" time="0.019"/>
+  <testcase name="closing the player during a reconnect stops everything" classname="com.northstream.tv.playback.ReconnectTest" time="0.019"/>
+  <testcase name="a temporary network error is retried instead of failing" classname="com.northstream.tv.playback.ReconnectTest" time="0.02"/>
+  <testcase name="retries stop at the limit and end with a failure" classname="com.northstream.tv.playback.ReconnectTest" time="0.022"/>
+  <testcase name="a permanent error is not retried" classname="com.northstream.tv.playback.ReconnectTest" time="0.019"/>
+  <testcase name="a movie gets fewer reconnects than a live channel" classname="com.northstream.tv.playback.ReconnectTest" time="0.021"/>
+  <testcase name="a movie resumes where it stopped" classname="com.northstream.tv.playback.ReconnectTest" time="0.015"/>
+  <testcase name="live restarts at the live edge" classname="com.northstream.tv.playback.ReconnectTest" time="0.017"/>
+  <testcase name="the backoff doubles and stays inside its jitter window" classname="com.northstream.tv.playback.ReconnectTest" time="0.016"/>
+  <testcase name="the stream is loaded again when the network comes back" classname="com.northstream.tv.playback.ReconnectTest" time="0.025"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

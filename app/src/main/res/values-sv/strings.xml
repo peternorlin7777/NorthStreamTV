@@ -285,7 +285,14 @@
     <string name="info_runtime">Speltid</string>
     <string name="info_rating">Betyg</string>
     <string name="info_category">Kategori</string>
-    <string name="movie_no_plot">Leverantören skickade ingen beskrivning för den här filmen.</string>
+    <!-- Visas när leverantören har fler titlar än appen behåller (250 000). -->
+    <string name="catalog_truncated">Leverantören har fler titlar än appen kan visa. Listan stannar vid den högsta kapaciteten.</string>
+    <!-- Visas när listan stannade tidigt för att enheten fick slut på minne. -->
+    <string name="catalog_out_of_memory">Listan stannade tidigt eftersom enheten fick slut på minne. Filmerna som visas fungerar ändå.</string>
+    <!-- Visas när en misslyckad hämtning visar den sparade katalogen i stället. -->
+    <string name="catalog_saved_copy">Visar sparad katalog. Den nya hämtningen blev inte klar.</string>
+    <!-- Visas när en strömmande filmuppdatering inte gav någon giltig fil och inget fanns sparat. -->
+    <string name="catalog_load_failed">Filmkatalogen kunde inte läsas in. Försök igen.</string>
     <string name="movie_resume_progress">Fortsätt titta · %1$s spelat</string>
     <string name="movie_resume_of">" av %1$s"</string>
     <string name="movie_resume_from">▶  Fortsätt från %1$s</string>
@@ -427,6 +434,9 @@
     <string name="settings_saved_favorites">Sparade favoriter</string>
     <string name="settings_clear_favorites">Rensa favoriter</string>
     <string name="settings_continue">Fortsätt titta</string>
+    <string name="settings_show_continue">Visa Fortsätt titta på startsidan</string>
+    <string name="settings_on">På</string>
+    <string name="settings_off">Av</string>
     <string name="settings_saved_positions">Sparade positioner</string>
     <string name="settings_continue_explanation">Positioner sparas per profil utan strömadresser, så inga inloggningsuppgifter hamnar i historiken.</string>
     <string name="settings_clear_continue">Rensa fortsätt titta</string>

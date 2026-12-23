@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerEndOfPlaybackTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:44:11" hostname="ggd5w7099z" time="9.67">
+  <properties/>
+  <testcase name="an end that is gone before the overlay reacts closes nothing" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="1.05"/>
+  <testcase name="repeated end updates close the player exactly once" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="1.224"/>
+  <testcase name="back still closes playback exactly once" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="1.05"/>
+  <testcase name="a failure never closes the player" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="1.328"/>
+  <testcase name="a live stream that ends leaves the player open" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="0.916"/>
+  <testcase name="an episode that plays to the end returns to its series" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="1.149"/>
+  <testcase name="the end of a film saves a finished position" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="0.936"/>
+  <testcase name="a film that plays to the end returns to where it came from" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="1.158"/>
+  <testcase name="a stale end can never close the next playback" classname="com.northstream.tv.ui.PlayerEndOfPlaybackTest" time="0.859"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

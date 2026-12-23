@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.xtream.XtreamParserTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:24" hostname="j06otm5459" time="0.001">
+  <properties/>
+  <testcase name="unexpected response produces a readable error" classname="com.northstream.tv.data.xtream.XtreamParserTest" time="0.001"/>
+  <testcase name="parses live streams with numeric and string ids" classname="com.northstream.tv.data.xtream.XtreamParserTest" time="0.0"/>
+  <testcase name="a real empty array is empty while a blank body is an error" classname="com.northstream.tv.data.xtream.XtreamParserTest" time="0.0"/>
+  <testcase name="parses categories and drops blank names" classname="com.northstream.tv.data.xtream.XtreamParserTest" time="0.0"/>
+  <testcase name="failed authentication produces a readable error" classname="com.northstream.tv.data.xtream.XtreamParserTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

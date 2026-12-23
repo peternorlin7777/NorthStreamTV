@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerTimelineTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:45:54" hostname="ggd5w7099z" time="32.01">
+  <properties/>
+  <testcase name="a film shows the elapsed and the total time" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.331"/>
+  <testcase name="a drag forward previews and seeks once on release" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.203"/>
+  <testcase name="a double tap on the video still seeks fifteen seconds" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.549"/>
+  <testcase name="the elapsed time follows playback" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.304"/>
+  <testcase name="the track panel leaves the timeline visible but disabled" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.236"/>
+  <testcase name="a tap on the timeline is not a tap seek on the video" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.272"/>
+  <testcase name="live television has no timeline" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.334"/>
+  <testcase name="an unseekable film has no timeline" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.361"/>
+  <testcase name="back closes the player while the timeline has the keyboard focus" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.316"/>
+  <testcase name="a drag back seeks once" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.407"/>
+  <testcase name="a tap on the timeline seeks there" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.437"/>
+  <testcase name="the buffering pill clears the measured transport row" classname="com.northstream.tv.ui.PlayerTimelineTest" time="0.04"/>
+  <testcase name="a timeline move ends the running double tap series" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.578"/>
+  <testcase name="the timeline hides with the overlay and a drag keeps it up" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.249"/>
+  <testcase name="an unknown duration has no timeline" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.628"/>
+  <testcase name="the label shows the position after a seek" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.455"/>
+  <testcase name="the drag previews the time under the finger" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.436"/>
+  <testcase name="the timeline clamps at the start and at the end" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.701"/>
+  <testcase name="a failed stream has no timeline" classname="com.northstream.tv.ui.PlayerTimelineTest" time="2.071"/>
+  <testcase name="the television keeps its rail and gets no phone timeline" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.94"/>
+  <testcase name="a cancelled drag seeks nothing" classname="com.northstream.tv.ui.PlayerTimelineTest" time="1.771"/>
+  <testcase name="play and pause still work beside the timeline" classname="com.northstream.tv.ui.PlayerTimelineTest" time="2.344"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

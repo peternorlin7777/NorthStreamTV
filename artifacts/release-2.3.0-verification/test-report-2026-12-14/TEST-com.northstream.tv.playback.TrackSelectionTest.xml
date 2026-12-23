@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.TrackSelectionTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:34" hostname="j06otm5459" time="0.291">
+  <properties/>
+  <testcase name="a track choice is not carried into the next stream" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.028"/>
+  <testcase name="content with several audio tracks lists all of them" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.019"/>
+  <testcase name="choosing another audio track overrides the default one" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.02"/>
+  <testcase name="external subtitle files are side-loaded with the stream" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.023"/>
+  <testcase name="forced subtitles are labelled as forced" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.022"/>
+  <testcase name="track ids stay unique when the container repeats them" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.034"/>
+  <testcase name="a stream without external subtitles loads a plain media item" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.032"/>
+  <testcase name="subtitles can be turned off and on again" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.034"/>
+  <testcase name="a channel change replaces the track list" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.024"/>
+  <testcase name="content without subtitles has nothing to enable" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.015"/>
+  <testcase name="selecting a track never reloads or seeks the stream" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.014"/>
+  <testcase name="a format fallback keeps the viewer's choice" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.014"/>
+  <testcase name="an unsupported track is never offered" classname="com.northstream.tv.playback.TrackSelectionTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

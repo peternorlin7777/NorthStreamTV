@@ -27,6 +27,7 @@ import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.http.HttpStatusException
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.CatalogSettings
+import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
@@ -49,6 +50,7 @@ import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -608,6 +610,92 @@ class LibraryScreenTest {
             assertEquals("Testkanal Ett", request.title)
             assertTrue(request.sources.first().url.endsWith("/101.m3u8"))
             assertEquals("application/x-mpegURL", request.sources.first().mimeType)
+        }
+    }
+
+    @Test
+    fun `continue watching can be switched off and on for the profile`() {
+        continueWatchingStore.record(
+            "xt",
+            ContinueWatchingEntry(
+                key = "vod:vod_501",
+                title = "Testfilm Ett",
+                positionMs = 600_000,
+                durationMs = 3_600_000,
+            ),
+        )
+        setLibrary(repository())
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_home").performTouchInput { click() }
+        waitForText("Fortsätt titta")
+        compose.onNodeWithText("Testfilm Ett").assertExists()
+
+        compose.onNodeWithTag("rail_settings").performTouchInput { click() }
+        waitForText("Visa Fortsätt titta på startsidan")
+        compose.onNodeWithTag("btn_show_continue_off").performScrollTo()
+        compose.onNodeWithTag("btn_show_continue_off").performTouchInput { click() }
+        compose.runOnIdle {
+            assertFalse(
+                CatalogSettings(ApplicationProvider.getApplicationContext())
+                    .showContinueWatching("xt"),
+            )
+        }
+
+        compose.onNodeWithTag("rail_home").performTouchInput { click() }
+        waitForText("Inget att visa ännu")
+        assertTrue(
+            "the hidden row must not be drawn",
+            compose.onAllNodesWithText("Fortsätt titta").fetchSemanticsNodes().isEmpty(),
+        )
+
+        compose.onNodeWithTag("rail_settings").performTouchInput { click() }
+        waitForText("Visa Fortsätt titta på startsidan")
+        compose.onNodeWithTag("btn_show_continue_on").performScrollTo()
+        compose.onNodeWithTag("btn_show_continue_on").performTouchInput { click() }
+        compose.runOnIdle {
+            assertTrue(
+                CatalogSettings(ApplicationProvider.getApplicationContext())
+                    .showContinueWatching("xt"),
+            )
+        }
+
+        compose.onNodeWithTag("rail_home").performTouchInput { click() }
+        waitForText("Fortsätt titta")
+        compose.onNodeWithText("Testfilm Ett").assertExists()
+    }
+
+    @Test
+    fun `the clear button works while the home row is hidden`() {
+        continueWatchingStore.record(
+            "xt",
+            ContinueWatchingEntry(
+                key = "vod:vod_501",
+                title = "Testfilm Ett",
+                positionMs = 600_000,
+                durationMs = 3_600_000,
+            ),
+        )
+        CatalogSettings(ApplicationProvider.getApplicationContext())
+            .setShowContinueWatching("xt", false)
+        setLibrary(repository())
+        waitForText("Hem")
+
+        compose.onNodeWithTag("rail_settings").performTouchInput { click() }
+        waitForText("Visa Fortsätt titta på startsidan")
+        compose.onNodeWithTag("btn_clear_continue").performScrollTo()
+        compose.onNodeWithTag("btn_clear_continue").performTouchInput { click() }
+
+        compose.runOnIdle {
+            assertTrue(
+                "the explicit clear action must still empty the history",
+                continueWatchingStore.resumable("xt").isEmpty(),
+            )
+            assertFalse(
+                "clearing the history must not change the visibility choice",
+                CatalogSettings(ApplicationProvider.getApplicationContext())
+                    .showContinueWatching("xt"),
+            )
         }
     }
 

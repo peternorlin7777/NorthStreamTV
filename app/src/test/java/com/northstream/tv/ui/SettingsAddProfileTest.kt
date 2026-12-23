@@ -180,29 +180,45 @@ class SettingsAddProfileTest {
 
     // --- phone -----------------------------------------------------------------
 
+    /** MYTV-layout: settings -> Innehållskällor -> plus menu. */
+    private fun openPhoneSourceManager() {
+        compose.onNodeWithTag("mobile_settings").assertExists()
+        compose.onNodeWithTag("mytv_settings_sources").performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mytv_sources").assertExists()
+        compose.onNodeWithTag("mytv_sources_add").performTouchInput { click() }
+        compose.waitForIdle()
+    }
+
     @Test
     @Config(sdk = [33], qualifiers = "sv-w411dp-h891dp")
     fun `adding an m3u profile from the phone settings stays in settings`() {
         startPhoneInSettings()
+        openPhoneSourceManager()
 
-        compose.onNodeWithTag("btn_add_profile_m3u").performTouchInput { click() }
+        // The plus menu is a merged popup: its items are found in the unmerged tree.
+        compose.onNodeWithTag("btn_add_profile_m3u", useUnmergedTree = true)
+            .performTouchInput { click() }
         compose.waitForIdle()
         type("field_m3u_url", "http://panel.example:8080/list.m3u")
         compose.onNodeWithTag("btn_save").performTouchInput { click() }
         compose.waitForIdle()
 
         assertEquals(2, storedProfiles().size)
-        compose.onNodeWithTag("btn_add_profile_m3u").assertExists()
+        // Still in the source manager under settings, with the confirmation.
         compose.onNodeWithTag("profile_added_note").assertExists()
-        compose.onNodeWithTag("mobile_settings").assertExists()
+        compose.onNodeWithTag("mytv_sources").assertExists()
+        compose.onNodeWithTag("source_${profile.id}").assertExists()
     }
 
     @Test
     @Config(sdk = [33], qualifiers = "sv-w411dp-h891dp")
     fun `adding an xtream profile from the phone settings does not open it`() {
         startPhoneInSettings()
+        openPhoneSourceManager()
 
-        compose.onNodeWithTag("btn_add_profile_xtream").performTouchInput { click() }
+        compose.onNodeWithTag("btn_add_profile_xtream", useUnmergedTree = true)
+            .performTouchInput { click() }
         compose.waitForIdle()
         type("field_xtream_server", "panel.example:8080")
         type("field_xtream_username", "seconduser")
@@ -212,8 +228,8 @@ class SettingsAddProfileTest {
 
         assertEquals(2, storedProfiles().size)
         compose.onNodeWithTag("profile_added_note").assertExists()
-        compose.onNodeWithTag("mobile_settings").assertExists()
-        // The added profile was not opened: the profile list never appeared under the settings.
-        compose.onNodeWithTag("btn_add_xtream").assertDoesNotExist()
+        compose.onNodeWithTag("mytv_sources").assertExists()
+        // The added profile was not opened: the add form closed and the manager is still shown.
+        compose.onNodeWithTag("field_xtream_server").assertDoesNotExist()
     }
 }

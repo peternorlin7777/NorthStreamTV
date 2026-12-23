@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.AndroidNetworkMonitorTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:46" hostname="ggd5w7099z" time="0.764">
+  <properties/>
+  <testcase name="a validated network is reported as online" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.358"/>
+  <testcase name="losing the default network reports offline" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.09"/>
+  <testcase name="a handover does not report offline for the old network" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.035"/>
+  <testcase name="the callback is unregistered and closing twice is harmless" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.078"/>
+  <testcase name="a network without validation is reported as unvalidated" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.049"/>
+  <testcase name="opening and closing repeatedly leaves no callback registered" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.06"/>
+  <testcase name="callbacks that arrive after close are ignored" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.039"/>
+  <testcase name="a lost network is recognised even when Android passes another instance" classname="com.northstream.tv.playback.AndroidNetworkMonitorTest" time="0.054"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

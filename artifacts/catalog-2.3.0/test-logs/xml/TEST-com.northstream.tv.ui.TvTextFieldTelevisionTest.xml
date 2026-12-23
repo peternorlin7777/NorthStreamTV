@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.TvTextFieldTelevisionTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:49:50" hostname="ggd5w7099z" time="10.183">
+  <properties/>
+  <testcase name="Enter opens the keyboard too" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.523"/>
+  <testcase name="the Xtream form does not open the keyboard on focus" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.512"/>
+  <testcase name="UP and DOWN leave the field for the named neighbours" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.614"/>
+  <testcase name="leaving the field ends typing" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.354"/>
+  <testcase name="the M3U form does not open the keyboard on focus" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.445"/>
+  <testcase name="OK opens the keyboard on a television field" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.369"/>
+  <testcase name="a television field takes the focus without asking for the keyboard" classname="com.northstream.tv.ui.TvTextFieldTelevisionTest" time="1.366"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

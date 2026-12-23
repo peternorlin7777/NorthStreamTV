@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.PlaybackWatchdogTest" tests="32" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:53" hostname="ggd5w7099z" time="1.665">
+  <properties/>
+  <testcase name="a pause freezes the start budget and the resume continues with the remainder" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.085"/>
+  <testcase name="repeated firings produce exactly one timeout" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.025"/>
+  <testcase name="an outage during the start keeps the remaining budget" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.054"/>
+  <testcase name="a cancelled deadline cannot disturb the playback that recovered" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.088"/>
+  <testcase name="a pause during buffering cancels the deadline and resuming starts a new one" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.036"/>
+  <testcase name="two signals for the same waiting period still give one failure" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.051"/>
+  <testcase name="the timeout never releases the player itself" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.082"/>
+  <testcase name="a picture after a timeout clears the report and the flag behind it" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.057"/>
+  <testcase name="the buffering after a recovery can time out again" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.033"/>
+  <testcase name="a late format candidate gets its own floor and the old deadline cannot fire it" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.03"/>
+  <testcase name="a stream that had a picture and then stalls fails after the stall ceiling" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.082"/>
+  <testcase name="the load after an outage is watched again with the preserved budget" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.032"/>
+  <testcase name="repeated pause and play can never extend the active start time" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.185"/>
+  <testcase name="the deadline is armed again when the network comes back" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.046"/>
+  <testcase name="seeking and resuming do not turn into a permanent failure" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.06"/>
+  <testcase name="a deadline armed for an older request is rejected by the engine" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.061"/>
+  <testcase name="a reconnect can neither use nor reset the one extension" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.03"/>
+  <testcase name="no number of candidates can buy more than the ceiling" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.024"/>
+  <testcase name="a live start can never exceed the active ceiling" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.03"/>
+  <testcase name="normal playback never schedules a deadline" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.183"/>
+  <testcase name="buffering that returns to READY before the deadline is not a failure" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.048"/>
+  <testcase name="a film start can never exceed the on-demand ceiling" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.036"/>
+  <testcase name="a channel chosen during a deadline is not failed by the old one" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.021"/>
+  <testcase name="a play press while the stream is already buffering buys no new budget" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.023"/>
+  <testcase name="an offline network cancels the deadline instead of failing the stream" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.034"/>
+  <testcase name="the one extension stays spent across a pause and a play" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.024"/>
+  <testcase name="a film that never shows a picture fails after the on-demand ceiling" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.022"/>
+  <testcase name="repeated outages never hand out a new budget or a new extension" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.034"/>
+  <testcase name="leaving the player cancels the deadline and nothing fires afterwards" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.039"/>
+  <testcase name="a live channel that never shows a picture fails after the live ceiling" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.026"/>
+  <testcase name="a reconnect owns the wait and the watchdog takes over again after it" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.037"/>
+  <testcase name="an untried format candidate may use the one extension" classname="com.northstream.tv.playback.PlaybackWatchdogTest" time="0.039"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

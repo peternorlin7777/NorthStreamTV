@@ -244,7 +244,8 @@ class AppProfileRecreationTest {
                     items = listOf(channel),
                 ),
                 fetchedAtMillis = System.currentTimeMillis(),
-            ) { row -> encodeLive(row) }
+                encode = { row -> encodeLive(row) },
+            )
         }
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         showApp()

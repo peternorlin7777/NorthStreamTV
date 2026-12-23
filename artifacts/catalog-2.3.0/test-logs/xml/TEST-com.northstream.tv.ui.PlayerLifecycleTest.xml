@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerLifecycleTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:44:27" hostname="ggd5w7099z" time="27.19">
+  <properties/>
+  <testcase name="a call that already paused playback still gets paused in the background" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="6.942"/>
+  <testcase name="returning to the app resumes what the system paused" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="3.053"/>
+  <testcase name="a pause the viewer made is not undone by returning" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="3.123"/>
+  <testcase name="playback pauses when the app goes to the background" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="3.032"/>
+  <testcase name="returning after the call ended resumes playback" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="6.802"/>
+  <testcase name="rotation does not recreate the activity that owns the player" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="0.041"/>
+  <testcase name="the engine asks the platform for audio focus" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="1.199"/>
+  <testcase name="returning while the call is still active keeps the audio off" classname="com.northstream.tv.ui.PlayerLifecycleTest" time="2.998"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

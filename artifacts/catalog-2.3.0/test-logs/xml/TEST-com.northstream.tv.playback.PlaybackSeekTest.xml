@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.PlaybackSeekTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:53" hostname="ggd5w7099z" time="0.005">
+  <properties/>
+  <testcase name="a stream with no known length is refused without touching the engine" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.002"/>
+  <testcase name="an absolute seek reaches the engine once" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.0"/>
+  <testcase name="a closed controller seeks nothing" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.001"/>
+  <testcase name="a seek past the end stops one second before it" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.0"/>
+  <testcase name="a negative duration is refused without touching the engine" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.0"/>
+  <testcase name="a negative seek is clamped to the start" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.0"/>
+  <testcase name="repeated seeks keep their order and never accumulate" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.0"/>
+  <testcase name="a seek to the very start is allowed" classname="com.northstream.tv.playback.PlaybackSeekTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

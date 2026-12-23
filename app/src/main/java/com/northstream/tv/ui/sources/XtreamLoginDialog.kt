@@ -5,9 +5,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +38,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,8 +63,10 @@ import com.northstream.tv.ui.components.ButtonVariant
 import com.northstream.tv.ui.components.StatusBanner
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
+import com.northstream.tv.ui.DeviceForm
 import com.northstream.tv.ui.components.accountSummary
 import com.northstream.tv.ui.components.requestFocusWhenReady
+import com.northstream.tv.ui.deviceForm
 import com.northstream.tv.ui.theme.Danger
 import com.northstream.tv.ui.theme.Glass
 import com.northstream.tv.ui.theme.GlassEdge
@@ -76,6 +88,7 @@ import kotlinx.coroutines.launch
  * remote must never have to scroll to find "Anslut". Errors appear where the field is, not in a
  * toast, so the eye never leaves the form.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun XtreamLoginDialog(
     connectionTester: XtreamConnectionTester,
@@ -132,15 +145,61 @@ fun XtreamLoginDialog(
         )
     }
 
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    // On a television the dialog window is laid out edge to edge, so BACK reaches the dialog even
+    // while the keyboard is up. The keyboard is what the viewer wants to close first, so the form
+    // closes it and keeps the back press for itself. A phone already gets this from the system.
+    val dialogContext = LocalContext.current
+    val isTelevision = remember(dialogContext) {
+        dialogContext.deviceForm() == DeviceForm.TELEVISION
+    }
+    // True while a field on the television is in typing mode, which is exactly when the keyboard
+    // is up. The dialog window does not report the keyboard inset, so the field tells it instead.
+    var typing by remember { mutableStateOf(false) }
+
+    // A successful check is the end of the typing, not the start of a new field: the keyboard goes
+    // away and the remote lands on the action that finishes the form (Save). Without this the
+    // dialog could leave the focus in a text field with the keyboard open after Connect.
+    LaunchedEffect(account) {
+        if (account != null) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+            saveFocus.requestFocusWhenReady()
+        }
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = {
+            if (isTelevision && typing) {
+                // First back press: close the keyboard and leave the field. The form stays.
+                keyboard?.hide()
+                focusManager.clearFocus()
+            } else {
+                onDismiss()
+            }
+        },
+        // The dialog window has to see the real insets: with the default decor fitting the window
+        // already consumed them, so the form had no idea the keyboard was covering its buttons.
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
         val shape = RoundedCornerShape(Radius.lg)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xC902050A)),
+                .background(Color(0xC902050A))
+                // The card never grows past the space the system leaves: bars and cutout first, then
+                // the keyboard. With the keyboard up the form keeps its title and its action row
+                // and only the field area scrolls.
+                // The keyboard's inset already reaches over the navigation bar's strip while it
+                // is up, so the two sources are combined with `union` - per edge the larger value -
+                // rather than being added, which would reserve the bar's height twice and shrink
+                // the field area for nothing.
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -157,28 +216,32 @@ fun XtreamLoginDialog(
                     .padding(Space.xl),
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
+                // The title stays pinned so it is readable at 1,5x/2x without scrolling; the
+                // intro and the fields scroll, and the action row stays outside the scroll area
+                // (P6). Previously the intro sat in the fixed part, where it could grow above the
+                // window while the buttons were pushed below it.
                 Text(
                     text = stringResource(
                         if (existing == null) R.string.login_add_title else R.string.login_edit_title,
                     ),
                     style = Type.headline,
                 )
-                Text(
-                    text = stringResource(R.string.login_intro),
-                    style = Type.caption,
-                )
-
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
+                    Text(
+                        text = stringResource(R.string.login_intro),
+                        style = Type.caption,
+                    )
                     TvTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = stringResource(R.string.login_profile_name),
                         downFocus = serverFocus,
+                        onEditingChange = { typing = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(nameFocus)
@@ -195,6 +258,7 @@ fun XtreamLoginDialog(
                         keyboardType = KeyboardType.Uri,
                         upFocus = nameFocus,
                         downFocus = usernameFocus,
+                        onEditingChange = { typing = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(serverFocus)
@@ -211,6 +275,7 @@ fun XtreamLoginDialog(
                         label = stringResource(R.string.login_username),
                         upFocus = serverFocus,
                         downFocus = passwordFocus,
+                        onEditingChange = { typing = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(usernameFocus)
@@ -229,6 +294,7 @@ fun XtreamLoginDialog(
                         keyboardType = KeyboardType.Password,
                         upFocus = usernameFocus,
                         downFocus = toggleFocus,
+                        onEditingChange = { typing = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(passwordFocus)
@@ -291,9 +357,13 @@ fun XtreamLoginDialog(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                Row(
+                // A row that can wrap: at 1,5x and 2x three action labels no longer fit side by
+                // side, and a squeezed button broke its own label ("Con nect") instead of moving to
+                // a second line. Every action stays whole and reachable either way.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Space.md, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     TvButton(
                         label = stringResource(R.string.cancel),

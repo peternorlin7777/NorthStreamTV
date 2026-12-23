@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.library.FavoriteKeysTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:25" hostname="j06otm5459" time="0.001">
+  <properties/>
+  <testcase name="the snapshot keeps its own copy of the keys" classname="com.northstream.tv.ui.library.FavoriteKeysTest" time="0.001"/>
+  <testcase name="an empty profile shares one snapshot" classname="com.northstream.tv.ui.library.FavoriteKeysTest" time="0.0"/>
+  <testcase name="the snapshot answers the lookups the panes use" classname="com.northstream.tv.ui.library.FavoriteKeysTest" time="0.0"/>
+  <testcase name="two snapshots with the same keys are equal" classname="com.northstream.tv.ui.library.FavoriteKeysTest" time="0.0"/>
+  <testcase name="a different key makes a different snapshot" classname="com.northstream.tv.ui.library.FavoriteKeysTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

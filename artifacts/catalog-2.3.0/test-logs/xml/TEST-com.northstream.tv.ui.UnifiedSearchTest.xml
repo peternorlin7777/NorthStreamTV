@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.UnifiedSearchTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:50:00" hostname="ggd5w7099z" time="12.618">
+  <properties/>
+  <testcase name="short queries and empty results are explained" classname="com.northstream.tv.ui.UnifiedSearchTest" time="1.42"/>
+  <testcase name="a movie hit opens the information view" classname="com.northstream.tv.ui.UnifiedSearchTest" time="1.716"/>
+  <testcase name="one query finds channels movies and series" classname="com.northstream.tv.ui.UnifiedSearchTest" time="1.901"/>
+  <testcase name="a series hit opens the series view" classname="com.northstream.tv.ui.UnifiedSearchTest" time="1.941"/>
+  <testcase name="a query without hits says so" classname="com.northstream.tv.ui.UnifiedSearchTest" time="1.741"/>
+  <testcase name="a channel hit starts playback directly" classname="com.northstream.tv.ui.UnifiedSearchTest" time="2.01"/>
+  <testcase name="programmes in the guide are searchable and play their channel" classname="com.northstream.tv.ui.UnifiedSearchTest" time="1.889"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

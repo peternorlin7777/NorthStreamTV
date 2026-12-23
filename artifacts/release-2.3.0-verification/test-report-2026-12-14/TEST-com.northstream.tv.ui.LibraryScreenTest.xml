@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.LibraryScreenTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:52" hostname="j06otm5459" time="2.801">
+  <properties/>
+  <testcase name="movies and series sections load their own content" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.131"/>
+  <testcase name="typing a letter opens the search with that letter" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.098"/>
+  <testcase name="the clear button works while the home row is hidden" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.084"/>
+  <testcase name="a catalog is only read when its section is opened" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.102"/>
+  <testcase name="tv guide shows programme listings for the selected channel" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.139"/>
+  <testcase name="profile edit dialog is reachable from settings" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.139"/>
+  <testcase name="favorite can be toggled and used as a filter" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.123"/>
+  <testcase name="the category rail can be filtered" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.158"/>
+  <testcase name="the catalog refresh interval is chosen in settings" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.148"/>
+  <testcase name="channel keys zap in the live list without opening the info panel" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.173"/>
+  <testcase name="search narrows the channel grid" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.103"/>
+  <testcase name="filtering a movie catalog updates the grid and the count" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.244"/>
+  <testcase name="live section shows channels from the profile" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.084"/>
+  <testcase name="the catalog order is chosen in the sort menu and remembered" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.132"/>
+  <testcase name="continue watching can be switched off and on for the profile" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.179"/>
+  <testcase name="hämta nu downloads the catalogs again on demand" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.084"/>
+  <testcase name="each tv section names itself in a page header above its content" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.133"/>
+  <testcase name="category filters the channel grid" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.09"/>
+  <testcase name="favorites follow the order chosen in the catalogs" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.171"/>
+  <testcase name="dpad center on a channel starts playback with the right request" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.118"/>
+  <testcase name="failed section shows an error and retry loads the data" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.087"/>
+  <testcase name="settings show account details and never the password" classname="com.northstream.tv.ui.LibraryScreenTest" time="0.079"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.ProfileEditWorkspaceTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:32:51" hostname="j06otm5459" time="11.718">
+  <properties/>
+  <testcase name="editing one profile leaves the other profile alone" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="1.717"/>
+  <testcase name="an edited profile reloads its workspace with the new connection" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="2.009"/>
+  <testcase name="unchanged connection details do not build a second workspace" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="2.223"/>
+  <testcase name="the workspace identity follows the connection and never carries the password" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="0.035"/>
+  <testcase name="favourites and watch history survive the edit" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="1.722"/>
+  <testcase name="the phone workspace also reopens with the new connection" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="2.293"/>
+  <testcase name="a load that finishes after the edit cannot reach the new workspace" classname="com.northstream.tv.ui.ProfileEditWorkspaceTest" time="1.719"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

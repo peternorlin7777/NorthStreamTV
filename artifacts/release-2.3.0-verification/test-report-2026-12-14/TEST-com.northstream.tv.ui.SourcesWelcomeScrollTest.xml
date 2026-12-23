@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.SourcesWelcomeScrollTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:35:16" hostname="j06otm5459" time="0.863">
+  <properties/>
+  <testcase name="all three actions are on screen without scrolling at 960 by 540" classname="com.northstream.tv.ui.SourcesWelcomeScrollTest" time="0.098"/>
+  <testcase name="the demo action opens the bundled channels and back returns to a complete start screen" classname="com.northstream.tv.ui.SourcesWelcomeScrollTest" time="0.4"/>
+  <testcase name="the trust note stays at the bottom of a tall window" classname="com.northstream.tv.ui.SourcesWelcomeScrollTest" time="0.069"/>
+  <testcase name="the trust note stays below the actions in a short window" classname="com.northstream.tv.ui.SourcesWelcomeScrollTest" time="0.094"/>
+  <testcase name="the demo action is in the tree and scrolls into view at 350 dp" classname="com.northstream.tv.ui.SourcesWelcomeScrollTest" time="0.124"/>
+  <testcase name="the demo action is in the tree and scrolls into view at 375 dp" classname="com.northstream.tv.ui.SourcesWelcomeScrollTest" time="0.078"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

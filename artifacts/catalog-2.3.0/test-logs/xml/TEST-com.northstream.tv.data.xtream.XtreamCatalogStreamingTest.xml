@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:30" hostname="ggd5w7099z" time="0.427">
+  <properties/>
+  <testcase name="parses a large catalog from a file stream" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.391"/>
+  <testcase name="entries that are not objects are skipped" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.013"/>
+  <testcase name="elements are consumed lazily instead of reading the whole answer first" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.007"/>
+  <testcase name="empty and blank answers mean no movies rather than an error" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.0"/>
+  <testcase name="rejected login in a movie answer is reported as a login failure" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.001"/>
+  <testcase name="html answer is reported as a wrong server address" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.0"/>
+  <testcase name="the reader stops at the ceiling instead of decoding the rest" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.01"/>
+  <testcase name="movies without a stream id are dropped and missing names get a fallback" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.001"/>
+  <testcase name="byte order mark and surrounding whitespace are handled" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.0"/>
+  <testcase name="incomplete answer is reported as unreadable json" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.0"/>
+  <testcase name="object answer is reported as unexpected" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.0"/>
+  <testcase name="out of memory is reported as such, not disguised as invalid json" classname="com.northstream.tv.data.xtream.XtreamCatalogStreamingTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

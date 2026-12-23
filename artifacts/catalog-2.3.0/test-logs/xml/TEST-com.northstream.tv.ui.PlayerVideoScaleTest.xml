@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerVideoScaleTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:47:12" hostname="ggd5w7099z" time="4.356">
+  <properties/>
+  <testcase name="each picture format resizes the view without reloading the stream" classname="com.northstream.tv.ui.PlayerVideoScaleTest" time="4.356"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

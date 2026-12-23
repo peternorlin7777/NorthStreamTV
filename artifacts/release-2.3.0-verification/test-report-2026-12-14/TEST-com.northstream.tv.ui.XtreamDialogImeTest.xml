@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.XtreamDialogImeTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:35:46" hostname="j06otm5459" time="12.473">
+  <properties/>
+  <testcase name="titleAndActionsStayReachableAtDoubleText" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.695"/>
+  <testcase name="validationErrorShowsItsOwnTextAndKeepsEveryValue" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.772"/>
+  <testcase name="saveKeepsTheTypedValuesInTheStoredProfile" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.91"/>
+  <testcase name="fieldsKeepTheTypedTextAtDoubleText" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.794"/>
+  <testcase name="throwingCheckShowsTheConnectErrorAndKeepsEveryValue" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.754"/>
+  <testcase name="titleAndActionsStayReachableAtOneAndAHalfText" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.826"/>
+  <testcase name="actionsStayInTheLayoutInAShortWindowAtDoubleText" classname="com.northstream.tv.ui.XtreamDialogImeTest" time="1.721"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

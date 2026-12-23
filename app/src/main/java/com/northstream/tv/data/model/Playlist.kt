@@ -59,6 +59,12 @@ data class Playlist(
     val sourceId: String,
     val categories: List<Category>,
     val channels: List<Channel>,
+    /**
+     * True when a failed or empty answer left the stored catalogue on screen; it is not the
+     * result of a fresh download. Live-TV carries it so the library can tell the viewer that the
+     * list is the saved copy.
+     */
+    val servedFromCache: Boolean = false,
 )
 
 object PlaylistDefaults {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerScreenTest" tests="19" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:45:05" hostname="ggd5w7099z" time="19.547">
+  <properties/>
+  <testcase name="the panel stays open while playback controls would have faded" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.043"/>
+  <testcase name="play pause and skip controls are available" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.901"/>
+  <testcase name="channel keys zap on the same player instance" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.208"/>
+  <testcase name="the tracks button opens the panel and closes it again" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.899"/>
+  <testcase name="phone playback hides the overlay on tap and shows it again" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.204"/>
+  <testcase name="zap controls are hidden for movies" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.839"/>
+  <testcase name="the on screen channel buttons are blocked while the track panel is open" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.907"/>
+  <testcase name="rapid channel changes keep the last one on one player" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.938"/>
+  <testcase name="on screen zap buttons are offered for live playback" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.122"/>
+  <testcase name="episode playback shows a close button" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.835"/>
+  <testcase name="phone playback hides the overlay after the delay and a tap restarts it" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.969"/>
+  <testcase name="close button is reachable with the d-pad and closes on OK" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.287"/>
+  <testcase name="close button releases the player and returns to the previous screen" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.065"/>
+  <testcase name="movie playback shows a close button" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.91"/>
+  <testcase name="back closes the panel before it closes playback" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.131"/>
+  <testcase name="live playback shows a close button" classname="com.northstream.tv.ui.PlayerScreenTest" time="0.845"/>
+  <testcase name="back gesture uses the same close path" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.146"/>
+  <testcase name="remote channel keys are blocked while the track panel is open" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.259"/>
+  <testcase name="the open panel does not block play pause" classname="com.northstream.tv.ui.PlayerScreenTest" time="1.036"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

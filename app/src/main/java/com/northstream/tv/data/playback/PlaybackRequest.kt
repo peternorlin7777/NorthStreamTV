@@ -3,6 +3,7 @@ package com.northstream.tv.data.playback
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Episode
 import com.northstream.tv.data.model.Movie
+import com.northstream.tv.data.xtream.XtreamUrls
 import com.northstream.tv.data.model.PlaylistDefaults
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesDetail
@@ -107,6 +108,31 @@ object PlaybackRequests {
         contentKey = "vod:${movie.id}",
         posterUrl = movie.logoUrl,
     )
+
+    /**
+     * A film for playback, with the stream URL built now rather than stored with the catalog.
+     *
+     * A catalog row carries only the provider's `stream_id`, so the authenticated URL is composed
+     * from the saved profile at the moment the viewer presses play. A source that is not Xtream
+     * (or a row that already carries a URL) is used as it is.
+     */
+    fun movie(source: PlaylistSource, movie: Movie): PlaybackRequest {
+        val url = movie.streamUrl.takeIf { it.isNotBlank() }
+            ?: XtreamUrls.movieStreamUrl(
+                host = source.url,
+                username = source.username.orEmpty(),
+                password = source.password.orEmpty(),
+                streamId = movie.providerId,
+                extension = movie.containerExtension,
+            )
+        return PlaybackRequest(
+            title = movie.name,
+            subtitle = movie.groupTitle,
+            sources = candidatesFrom(url, fallbacks(movie.containerExtension, MOVIE_EXTENSIONS)),
+            contentKey = "vod:${movie.id}",
+            posterUrl = movie.logoUrl,
+        )
+    }
 
     fun episode(series: SeriesDetail, episode: Episode): PlaybackRequest = PlaybackRequest(
         title = series.name,

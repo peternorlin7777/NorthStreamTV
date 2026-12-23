@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.GroupFavoriteOrderTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:42" hostname="j06otm5459" time="2.57">
+  <properties/>
+  <testcase name="an already saved group is skipped when the focus moves on" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.221"/>
+  <testcase name="the remote keeps the focus on the star when its group moves up" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.255"/>
+  <testcase name="a missing group is simply absent and the rail still works" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.221"/>
+  <testcase name="a live star never reorders the movie rail" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.142"/>
+  <testcase name="the group filter decides which group follows" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.268"/>
+  <testcase name="the last group keeps the focus and OK again takes the star back" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.269"/>
+  <testcase name="a series group is ordered for series only" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.177"/>
+  <testcase name="a movie group is ordered for movies only" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.188"/>
+  <testcase name="saving live groups in a row keeps the focus on the next unsaved one" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.203"/>
+  <testcase name="a series group star moves the focus on inside the series only" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.234"/>
+  <testcase name="starring a live group puts it first without changing the selection" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.211"/>
+  <testcase name="a movie group star moves the focus on inside the movies only" classname="com.northstream.tv.ui.GroupFavoriteOrderTest" time="0.181"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

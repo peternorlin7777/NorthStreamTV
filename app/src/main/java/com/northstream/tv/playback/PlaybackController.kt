@@ -46,6 +46,11 @@ class PlaybackController(
     private val mutableVideoScale = MutableStateFlow(VideoScale.FIT)
     val videoScale: StateFlow<VideoScale> = mutableVideoScale.asStateFlow()
 
+    private val mutableMuted = MutableStateFlow(false)
+
+    /** True while the viewer has muted this player. The engine owns the actual audio level. */
+    val muted: StateFlow<Boolean> = mutableMuted.asStateFlow()
+
     private var closed = false
 
     /** What the current request is: a live stream can never be searched, even when it reports a duration. */
@@ -97,6 +102,16 @@ class PlaybackController(
     fun setVideoScale(scale: VideoScale) {
         if (closed) return
         mutableVideoScale.value = scale
+    }
+
+    /**
+     * Mutes or unmutes this player only. The device's music volume is never touched, so leaving
+     * the player cannot change the phone's sound.
+     */
+    fun setMuted(muted: Boolean) {
+        if (closed) return
+        mutableMuted.value = muted
+        engine.setMuted(muted)
     }
 
     fun clearNotice() = engine.clearNotice()

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.xtream.XtreamCatalogMemoryTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:21" hostname="j06otm5459" time="1.029">
+  <properties/>
+  <testcase name="the previous whole body approach is what this guard protects against" classname="com.northstream.tv.data.xtream.XtreamCatalogMemoryTest" time="0.52"/>
+  <testcase name="a twelve thousand movie catalog fits in a 40 MB heap" classname="com.northstream.tv.data.xtream.XtreamCatalogMemoryTest" time="0.509"/>
+  <system-out><![CDATA[Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.LinkedHashMap.newNode(LinkedHashMap.java:257)
+	at java.base/java.util.HashMap.putVal(HashMap.java:629)
+	at java.base/java.util.HashMap.put(HashMap.java:610)
+	at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:130)
+	at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:101)
+	at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:60)
+	at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:106)
+	at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeJsonElement(StreamingJsonDecoder.kt:50)
+	at kotlinx.serialization.json.JsonElementSerializer.deserialize(JsonElementSerializers.kt:50)
+	at kotlinx.serialization.json.JsonElementSerializer.deserialize(JsonElementSerializers.kt:27)
+	at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableValue(StreamingJsonDecoder.kt:69)
+	at kotlinx.serialization.json.Json.decodeFromString(Json.kt:165)
+	at kotlinx.serialization.json.Json.parseToJsonElement(Json.kt:195)
+	at com.northstream.tv.data.xtream.XtreamJson.parse(XtreamJson.kt:134)
+	at com.northstream.tv.data.xtream.XtreamJson.array(XtreamJson.kt:69)
+	at com.northstream.tv.data.xtream.XtreamParser.parseMovies(XtreamParser.kt:183)
+	at com.northstream.tv.data.xtream.CatalogHeapProbeKt.main(CatalogHeapProbe.kt:91)
+
+OK movies=12000 jsonBytes=3806365 maxHeapMb=40 retainedAfterParseMb=9
+
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

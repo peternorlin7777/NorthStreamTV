@@ -111,19 +111,16 @@ class XtreamContentParserTest {
         assertEquals("Action", first.groupTitle)
         assertEquals("mp4", first.containerExtension)
         assertEquals("7.1", first.rating)
-        assertEquals(
-            "http://panel.example:8080/movie/testuser/synthetic-pass/501.mp4",
-            first.streamUrl,
-        )
+        // A catalog row keeps the provider's id, not an authenticated URL.
+        assertEquals("501", first.providerId)
+        assertTrue("the catalog row keeps no stream URL", first.streamUrl.isEmpty())
 
         val second = movies.first { it.name == "Testfilm Två" }
         assertEquals("mkv", second.containerExtension)
         assertEquals("Komedi", second.groupTitle)
         assertEquals("8", second.rating)
-        assertEquals(
-            "http://panel.example:8080/movie/testuser/synthetic-pass/502.mkv",
-            second.streamUrl,
-        )
+        assertEquals("502", second.providerId)
+        assertTrue("the catalog row keeps no stream URL", second.streamUrl.isEmpty())
 
         // Movies without a stream id cannot be played and are dropped.
         assertTrue(movies.none { it.name == "Film utan id" })
@@ -142,7 +139,10 @@ class XtreamContentParserTest {
         val withMetadata = movies.first { it.name == "Metafilm" }
         assertEquals("2021", withMetadata.year)
         assertEquals("Drama", withMetadata.genre)
-        assertEquals("Handling", withMetadata.plot)
+        // The light row keeps neither the plot nor the stream URL: both are fetched later.
+        assertTrue(withMetadata.streamUrl.isEmpty())
+        assertEquals("7", withMetadata.providerId)
+        assertEquals("Handling", XtreamParser.parseMoviePlot("""{"info":{"plot":"Handling"}}"""))
         assertEquals("01:32:00", withMetadata.duration)
         assertEquals("7.5", withMetadata.rating)
 
@@ -150,7 +150,6 @@ class XtreamContentParserTest {
         val bare = movies.first { it.name == "Utan metadata" }
         assertNull(bare.year)
         assertNull(bare.genre)
-        assertNull(bare.plot)
         assertNull(bare.duration)
         assertNull(bare.rating)
     }
@@ -161,7 +160,8 @@ class XtreamContentParserTest {
         val movie = XtreamParser.parseMovies(body, source, vodCategories).single()
 
         assertEquals("mp4", movie.containerExtension)
-        assertTrue(movie.streamUrl.endsWith("/7.mp4"))
+        assertEquals("7", movie.providerId)
+        assertTrue("a catalog row carries no stream URL", movie.streamUrl.isEmpty())
         assertEquals(PlaylistDefaults.UNCATEGORIZED_GROUP, movie.groupTitle)
     }
 

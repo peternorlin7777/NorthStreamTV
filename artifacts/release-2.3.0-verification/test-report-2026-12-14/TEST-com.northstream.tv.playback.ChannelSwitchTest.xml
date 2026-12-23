@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.playback.ChannelSwitchTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:30" hostname="j06otm5459" time="0.176">
+  <properties/>
+  <testcase name="a channel change replaces the item on the same player" classname="com.northstream.tv.playback.ChannelSwitchTest" time="0.081"/>
+  <testcase name="the previous stream's position is never applied to the next one" classname="com.northstream.tv.playback.ChannelSwitchTest" time="0.023"/>
+  <testcase name="rapid channel changes end on the last channel" classname="com.northstream.tv.playback.ChannelSwitchTest" time="0.027"/>
+  <testcase name="a released engine ignores everything that arrives afterwards" classname="com.northstream.tv.playback.ChannelSwitchTest" time="0.023"/>
+  <testcase name="the buffer profile follows the stream on the same player" classname="com.northstream.tv.playback.ChannelSwitchTest" time="0.021"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.LibrarySectionFlowTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:54" hostname="j06otm5459" time="0.631">
+  <properties/>
+  <testcase name="a catalog reload shows the new content" classname="com.northstream.tv.ui.LibrarySectionFlowTest" time="0.106"/>
+  <testcase name="every section shows its own catalog after switching between them" classname="com.northstream.tv.ui.LibrarySectionFlowTest" time="0.215"/>
+  <testcase name="rapid updates end in the last state, in order" classname="com.northstream.tv.ui.LibrarySectionFlowTest" time="0.04"/>
+  <testcase name="a profile switch never shows the previous profile's catalog" classname="com.northstream.tv.ui.LibrarySectionFlowTest" time="0.111"/>
+  <testcase name="a favourite change updates the star and the favourites pane" classname="com.northstream.tv.ui.LibrarySectionFlowTest" time="0.11"/>
+  <testcase name="an epg update only changes guide state" classname="com.northstream.tv.ui.LibrarySectionFlowTest" time="0.049"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

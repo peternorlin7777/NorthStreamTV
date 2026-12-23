@@ -1,5 +1,6 @@
 package com.northstream.tv.ui.components
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -151,7 +152,7 @@ fun TvButton(
             // overlay: a FocusRequester could not reach it and the remote could not leave the
             // close button. Placed after `clickable` the focus lands on the click node, so OK
             // still fires `onClick`.
-            .focusable(interactionSource = interactionSource)
+            .focusable(enabled = enabled, interactionSource = interactionSource)
             .defaultMinSize(minHeight = if (compact) 38.dp else 46.dp)
             .widthIn(min = if (compact) 0.dp else 56.dp)
             .padding(
@@ -165,8 +166,12 @@ fun TvButton(
                 text = label,
                 style = if (compact) Type.buttonSmall else Type.button,
                 color = contentColor,
-                maxLines = 1,
+                // Two lines at 1,5x/2x: a primary action such as "Play the first episode" is the
+                // one label the viewer must be able to read in full, so it wraps instead of
+                // being cut to "Play the first ep…".
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.GuideRefreshUiTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:48" hostname="j06otm5459" time="0.195">
+  <properties/>
+  <testcase name="a refresh of the same window keeps the focused cell and the scroll position" classname="com.northstream.tv.ui.GuideRefreshUiTest" time="0.137"/>
+  <testcase name="a guide refresh never touches playback" classname="com.northstream.tv.ui.GuideRefreshUiTest" time="0.057"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

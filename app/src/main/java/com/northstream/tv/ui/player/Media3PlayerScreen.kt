@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,10 +48,14 @@ fun Media3PlayerScreen(
     onProgress: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
     onZap: ((direction: Int) -> Unit)? = null,
     touchFirst: Boolean = false,
+    /** Draws the MYTVOnline+ player overlay instead of the classic touch overlay. */
+    mytvStyle: Boolean = false,
     /** Tests inject a fake; production uses the engine's own player, built with the buffer profiles. */
     playerFactory: ((Context) -> Player)? = null,
     /** Tests pass an empty surface so no real `PlayerView` is inflated. */
     videoSurface: (@Composable BoxScope.() -> Unit)? = null,
+    /** Passed straight to [PlayerScreen]; tests hand it a known padding. */
+    safePadding: PaddingValues = rememberWindowSafePadding(),
 ) {
     val context = LocalContext.current
     // Pauses made from the lock screen or a headset reach the session, not the overlay. Handing the
@@ -108,6 +113,8 @@ fun Media3PlayerScreen(
         onProgress = onProgress,
         onZap = onZap,
         touchFirst = touchFirst,
+        mytvStyle = mytvStyle,
+        safePadding = safePadding,
     )
 }
 

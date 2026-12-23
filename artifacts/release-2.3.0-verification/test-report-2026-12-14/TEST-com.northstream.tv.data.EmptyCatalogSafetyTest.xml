@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.EmptyCatalogSafetyTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:28:32" hostname="j06otm5459" time="0.036">
+  <properties/>
+  <testcase name="blank and bad live answers fail and leave the stored catalog byte for byte" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.011"/>
+  <testcase name="a legitimate empty series answer keeps the old catalog and its stamp" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.006"/>
+  <testcase name="a legitimate empty live answer reports the saved catalog" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.003"/>
+  <testcase name="blank and bad series answers fail and leave the stored catalog byte for byte" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.006"/>
+  <testcase name="a legitimate empty live answer keeps the old catalog and its stamp" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.005"/>
+  <testcase name="a legitimate empty series answer with nothing stored is shown but not saved" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.002"/>
+  <testcase name="a legitimate empty live answer with nothing stored is shown but not saved" classname="com.northstream.tv.data.EmptyCatalogSafetyTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

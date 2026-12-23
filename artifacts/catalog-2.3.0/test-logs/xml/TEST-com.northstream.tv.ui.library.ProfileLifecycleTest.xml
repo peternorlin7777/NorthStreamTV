@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.library.ProfileLifecycleTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:51:15" hostname="ggd5w7099z" time="9.556">
+  <properties/>
+  <testcase name="leaving a profile releases the catalogue it loaded" classname="com.northstream.tv.ui.library.ProfileLifecycleTest" time="2.095"/>
+  <testcase name="the mobile workspace gets its own profile view model too" classname="com.northstream.tv.ui.library.ProfileLifecycleTest" time="1.573"/>
+  <testcase name="a profile switch shows only the new profile and keeps the favourites" classname="com.northstream.tv.ui.library.ProfileLifecycleTest" time="1.478"/>
+  <testcase name="leaving a profile cancels its running catalogue load" classname="com.northstream.tv.ui.library.ProfileLifecycleTest" time="1.512"/>
+  <testcase name="leaving and reopening a profile reloads it from the repository" classname="com.northstream.tv.ui.library.ProfileLifecycleTest" time="1.466"/>
+  <testcase name="favourites and resume positions survive the destruction of the view model" classname="com.northstream.tv.ui.library.ProfileLifecycleTest" time="1.432"/>
+  <system-out><![CDATA[PERF profileHeap whileOpenMb=228
+PERF profileHeap afterLeavingMb=196
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:21" hostname="ggd5w7099z" time="0.223">
+  <properties/>
+  <testcase name="an address that is not a url is refused before anything is fetched" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.067"/>
+  <testcase name="an address with a port, path and query parameters is fetched unchanged" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.021"/>
+  <testcase name="a non http scheme is refused before anything is fetched" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.028"/>
+  <testcase name="playlist without channels is rejected" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.045"/>
+  <testcase name="bundled demo playlist parses into playable channels" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.015"/>
+  <testcase name="http errors surface as io exceptions" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.033"/>
+  <testcase name="loads a playlist over http" classname="com.northstream.tv.data.m3u.M3uPlaylistRepositoryTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

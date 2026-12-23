@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.LiveFocusPathTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:37" hostname="ggd5w7099z" time="1.256">
+  <properties/>
+  <testcase name="rightFromTheChannelSearchReachesTheChannelList" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.162"/>
+  <testcase name="leftFromTheFirstChannelRowReturnsToTheGroupFilter" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.097"/>
+  <testcase name="theFollowingRowsKeepTheirNaturalLeftAndRight" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.132"/>
+  <testcase name="downFromTheGroupFilterStillReachesAllGroups" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.216"/>
+  <testcase name="rightFromTheGroupFilterReachesTheChannelList" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.108"/>
+  <testcase name="upFromTheChannelSearchReachesTheHeaderStar" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.132"/>
+  <testcase name="sortIsStillReachableFromTheChannelSearch" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.117"/>
+  <testcase name="leftFromTheChannelListReturnsToTheGroupColumn" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.088"/>
+  <testcase name="upFromTheGroupFilterReachesTheChannelKey" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.112"/>
+  <testcase name="upFromTheHeaderStarComesBackIntoTheColumn" classname="com.northstream.tv.ui.LiveFocusPathTest" time="0.091"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.m3u.M3uParserTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:13" hostname="j06otm5459" time="0.012">
+  <properties/>
+  <testcase name="commas inside quoted attributes do not break the channel name" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.006"/>
+  <testcase name="empty playlist yields no channels" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.0"/>
+  <testcase name="duplicate stream urls still get unique ids" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.002"/>
+  <testcase name="parses attributes, groups and stream urls" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.001"/>
+  <testcase name="keeps category order and removes duplicates" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.0"/>
+  <testcase name="handles crlf, blank lines, comments and headers" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.001"/>
+  <testcase name="channel numbers come from tvg-chno and channel-number" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.001"/>
+  <testcase name="uses extgrp when group-title is missing" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.0"/>
+  <testcase name="channel ids are derived from the stream url and survive reordering" classname="com.northstream.tv.data.m3u.M3uParserTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

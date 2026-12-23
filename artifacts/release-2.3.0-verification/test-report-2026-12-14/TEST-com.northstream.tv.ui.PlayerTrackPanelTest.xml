@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlayerTrackPanelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:32:35" hostname="j06otm5459" time="13.443">
+  <properties/>
+  <testcase name="every picture format is offered and reported" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.716"/>
+  <testcase name="every audio track is listed with its details" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.795"/>
+  <testcase name="content without subtitles says so instead of offering a choice" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.706"/>
+  <testcase name="forced and external subtitles are marked" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.618"/>
+  <testcase name="subtitles can be switched off and on again" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.653"/>
+  <testcase name="the same panel is usable by touch on a phone" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.574"/>
+  <testcase name="the panel can be closed" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.663"/>
+  <testcase name="choosing an audio track reports its id" classname="com.northstream.tv.ui.PlayerTrackPanelTest" time="1.718"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

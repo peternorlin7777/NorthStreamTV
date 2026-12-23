@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.TvTextFieldPhoneTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:35:17" hostname="j06otm5459" time="3.779">
+  <properties/>
+  <testcase name="a phone field still opens the keyboard on focus" classname="com.northstream.tv.ui.TvTextFieldPhoneTest" time="1.995"/>
+  <testcase name="the phone Xtream form still opens the keyboard on focus" classname="com.northstream.tv.ui.TvTextFieldPhoneTest" time="1.784"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

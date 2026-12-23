@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - Class com.northstream.tv.data.MovieCatalogTests</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<h1>Class com.northstream.tv.data.MovieCatalogTests</h1>
+<div class="breadcrumbs">
+<a href="../index.html">all</a> &gt; 
+<a href="../packages/com.northstream.tv.data.html">com.northstream.tv.data</a> &gt; MovieCatalogTests</div>
+<div id="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox" id="tests">
+<div class="counter">18</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="failures">
+<div class="counter">0</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="ignored">
+<div class="counter">0</div>
+<p>ignored</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="duration">
+<div class="counter">28.445s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox success" id="successRate">
+<div class="percent">100%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div id="tabs">
+<ul class="tabLinks">
+<li>
+<a href="#tab0">Tests</a>
+</li>
+<li>
+<a href="#tab1">Standard output</a>
+</li>
+</ul>
+<div id="tab0" class="tab">
+<h2>Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Duration</th>
+<th>Result</th>
+</tr>
+</thead>
+<tr>
+<td class="success">217000 old movies stay in memory while the update builds the new list</td>
+<td class="success">3.733s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">250000 old movies stay in memory while the update builds the new list</td>
+<td class="success">3.773s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">250000 old movies stay in memory without explicit garbage collection</td>
+<td class="success">3.423s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">a 217000 title catalog is updated with the old one on disk</td>
+<td class="success">3.309s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">a catalog above the safety ceiling is cut instead of crashing</td>
+<td class="success">0.296s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">a memory failure in the catalog is reported apart from the provider cap</td>
+<td class="success">0.018s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">a panel without get_vod_info still opens the film</td>
+<td class="success">0.003s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">a truncated catalog is stored and reported</td>
+<td class="success">0.003s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">an out of memory read keeps the working cache</td>
+<td class="success">0.003s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">an out of memory read with nothing stored is not written as fresh</td>
+<td class="success">0.002s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">memory stays stable across repeated catalog passes</td>
+<td class="success">12.337s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">opening a film fetches its plot from get_vod_info</td>
+<td class="success">0.001s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">playback builds the stream URL from the saved profile</td>
+<td class="success">0.002s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">search reaches the last title of a 5000 title catalog</td>
+<td class="success">0.143s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">the catalog hero reuses the plot already fetched for that film</td>
+<td class="success">0.001s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">the format change reloads the movies exactly once</td>
+<td class="success">0.003s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">the next attempt recovers after an out of memory read</td>
+<td class="success">0.006s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">the whole 217000 movie catalog parses in a 192 MB heap</td>
+<td class="success">1.389s</td>
+<td class="success">passed</td>
+</tr>
+</table>
+</div>
+<div id="tab1" class="tab">
+<h2>Standard output</h2>
+<span class="code">
+<pre>OK movies=217000 jsonBytes=70672121 maxHeapMb=192 retainedAfterParseMb=75
+
+OK update-hold old=250000 new=250000 held=true beforeMb=86 peakMb=211 afterMb=169 budgetMb=220 sampleMs=5 samples=250 peakAt=1797240516741 gc=on cacheBytes=29944634
+
+TRUNCATED keep=2500 total=3000 truncated=true outOfMemory=false
+
+OK update movies=217000 calls=2 maxHeapMb=192 beforeMb=4 peakMb=0 afterMb=75 budgetMb=140 cacheBytes=25918634
+
+OK movies=217000 jsonBytes=70672121 maxHeapMb=192 retainedAfterParseMb=75
+CYCLES=200 retainedMb=75
+CYCLES2=200 retainedMb=75
+
+OK update-hold old=217000 new=217000 held=true beforeMb=76 peakMb=198 afterMb=147 budgetMb=220 sampleMs=5 samples=233 peakAt=1797240536729 gc=on cacheBytes=25918634
+
+OK update-hold old=250000 new=250000 held=true beforeMb=164 peakMb=209 afterMb=190 budgetMb=220 sampleMs=5 samples=267 peakAt=1797240540209 gc=off cacheBytes=29944634
+
+</pre>
+</span>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="http://www.gradle.org">Gradle 8.7</a> at Dec 14, 2026, 9:38:00 AM</p>
+</div>
+</div>
+</body>
+</html>

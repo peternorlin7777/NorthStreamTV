@@ -1,5 +1,6 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,6 +78,7 @@ import com.northstream.tv.ui.components.ProgressTrack
 import com.northstream.tv.ui.components.StatusBadge
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.requestFocusWhenReady
+import com.northstream.tv.ui.components.isLargeText
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.PanelEdge
 import com.northstream.tv.ui.theme.Radius
@@ -511,7 +513,7 @@ private fun EpisodeList(
                             color = Accent,
                         ),
                         maxLines = 1,
-                        modifier = Modifier.width(56.dp),
+                        modifier = Modifier.widthIn(min = 56.dp),
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -521,7 +523,9 @@ private fun EpisodeList(
                             Text(
                                 text = episode.title,
                                 style = Type.cardTitle,
-                                maxLines = 1,
+                                // Single line at 1x keeps the list rhythm; large text gets a
+                                // second line so a long episode name is not cut in half.
+                                maxLines = if (isLargeText()) 2 else 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )

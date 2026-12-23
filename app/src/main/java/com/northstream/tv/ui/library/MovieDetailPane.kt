@@ -71,6 +71,11 @@ import com.northstream.tv.ui.theme.Type
 @Composable
 fun MovieDetailPane(
     movie: Movie,
+    /**
+     * The plot, once the film's own `get_vod_info` has answered. Null means "no description":
+     * the block is left out completely rather than showing an empty box or a message.
+     */
+    plot: String? = null,
     resumePositionMs: Long,
     resumeDurationMs: Long,
     favorite: Boolean,
@@ -128,15 +133,20 @@ fun MovieDetailPane(
 
             // The metadata lives in the label rows below and nowhere else: chips above them showed
             // the same year, genre, runtime and rating a second time, two lines apart.
-            Spacer(modifier = Modifier.height(Space.lg))
-            Text(
-                text = movie.plot?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.movie_no_plot),
-                style = Type.body.copy(color = if (movie.plot.isNullOrBlank()) TextMuted else TextPrimary),
-                maxLines = 7,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("movie_detail_plot"),
-            )
+            //
+            // The description is not part of the catalog, so it arrives after the pane is up.
+            // While it is on its way, and when the panel has none, the block is simply absent: no
+            // placeholder, no empty frame, no error.
+            plot?.takeIf { it.isNotBlank() }?.let { description ->
+                Spacer(modifier = Modifier.height(Space.lg))
+                Text(
+                    text = description,
+                    style = Type.body.copy(color = TextPrimary),
+                    maxLines = 7,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("movie_detail_plot"),
+                )
+            }
 
             Spacer(modifier = Modifier.height(Space.lg))
 

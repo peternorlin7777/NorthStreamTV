@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.MediaMetaTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:46" hostname="ggd5w7099z" time="0.335">
+  <properties/>
+  <testcase name="plain seconds and plain minutes are told apart" classname="com.northstream.tv.ui.MediaMetaTest" time="0.03"/>
+  <testcase name="english runtime and episode labels" classname="com.northstream.tv.ui.MediaMetaTest" time="0.038"/>
+  <testcase name="swedish runtime and episode labels" classname="com.northstream.tv.ui.MediaMetaTest" time="0.062"/>
+  <testcase name="rating is normalised and zero means no rating" classname="com.northstream.tv.ui.MediaMetaTest" time="0.049"/>
+  <testcase name="missing runtime is null" classname="com.northstream.tv.ui.MediaMetaTest" time="0.066"/>
+  <testcase name="runtime in hh mm ss becomes a readable length" classname="com.northstream.tv.ui.MediaMetaTest" time="0.052"/>
+  <testcase name="free text runtime is kept instead of guessed" classname="com.northstream.tv.ui.MediaMetaTest" time="0.038"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

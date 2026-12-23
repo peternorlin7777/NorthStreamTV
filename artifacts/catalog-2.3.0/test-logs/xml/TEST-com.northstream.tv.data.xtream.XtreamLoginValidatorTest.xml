@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:33" hostname="ggd5w7099z" time="0.009">
+  <properties/>
+  <testcase name="valid credentials produce a normalised xtream profile" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.002"/>
+  <testcase name="pasted player api urls are reduced to the base address" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.0"/>
+  <testcase name="blank server is rejected with a concrete hint" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.001"/>
+  <testcase name="profile name is optional and gets a readable default" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.001"/>
+  <testcase name="non http schemes are rejected" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.0"/>
+  <testcase name="invalid drafts cannot be converted to a profile" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.0"/>
+  <testcase name="server addresses with a path are rejected" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.001"/>
+  <testcase name="username and password are required" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.0"/>
+  <testcase name="custom profile name is trimmed and kept" classname="com.northstream.tv.data.xtream.XtreamLoginValidatorTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

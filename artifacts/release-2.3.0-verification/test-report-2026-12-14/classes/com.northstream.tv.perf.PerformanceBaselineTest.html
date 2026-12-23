@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - Class com.northstream.tv.perf.PerformanceBaselineTest</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<h1>Class com.northstream.tv.perf.PerformanceBaselineTest</h1>
+<div class="breadcrumbs">
+<a href="../index.html">all</a> &gt; 
+<a href="../packages/com.northstream.tv.perf.html">com.northstream.tv.perf</a> &gt; PerformanceBaselineTest</div>
+<div id="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox" id="tests">
+<div class="counter">7</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="failures">
+<div class="counter">0</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="ignored">
+<div class="counter">0</div>
+<p>ignored</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="duration">
+<div class="counter">5.451s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox success" id="successRate">
+<div class="percent">100%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div id="tabs">
+<ul class="tabLinks">
+<li>
+<a href="#tab0">Tests</a>
+</li>
+<li>
+<a href="#tab1">Standard output</a>
+</li>
+</ul>
+<div id="tab0" class="tab">
+<h2>Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Duration</th>
+<th>Result</th>
+</tr>
+</thead>
+<tr>
+<td class="success">buildHomeRows is re-run when only the favourites change</td>
+<td class="success">0.099s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">buildHomeRows scales with the catalog size</td>
+<td class="success">2.418s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">catalog filter and sort pass over a large catalog</td>
+<td class="success">0.101s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">home rows leave the composing thread</td>
+<td class="success">0.474s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">library view models are not kept for profiles that were left</td>
+<td class="success">1.342s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">local stores read during composition</td>
+<td class="success">0.486s</td>
+<td class="success">passed</td>
+</tr>
+<tr>
+<td class="success">reopening a profile reads its catalogues from the stored copy</td>
+<td class="success">0.531s</td>
+<td class="success">passed</td>
+</tr>
+</table>
+</div>
+<div id="tab1" class="tab">
+<h2>Standard output</h2>
+<span class="code">
+<pre>PERF buildHomeRows titles=100 favourites=10 median=1.712ms p90=4.919ms min=1.337ms max=17.152ms n=30
+PERF buildHomeRows titles=500 favourites=10 median=2.281ms p90=2.581ms min=1.915ms max=12.243ms n=30
+PERF buildHomeRows titles=1000 favourites=10 median=2.064ms p90=2.285ms min=1.499ms max=4.251ms n=30
+PERF buildHomeRows titles=5000 favourites=10 median=7.768ms p90=9.699ms min=4.792ms max=18.674ms n=30
+PERF buildHomeRows titles=5000 favourites=0 median=8.508ms p90=12.042ms min=7.066ms max=14.242ms n=30
+PERF buildHomeRows titles=5000 favourites=20 median=7.181ms p90=7.473ms min=6.711ms max=13.823ms n=30
+PERF buildHomeRows titles=5000 favourites=200 median=4.56ms p90=5.692ms min=4.377ms max=7.32ms n=30
+PERF homeRows UI-thread build titles=5000 (8.5.2C) median=4.528ms p90=4.888ms min=4.234ms max=5.185ms n=30
+PERF homeRows submit on the UI thread titles=5000 median=0.052ms p90=0.063ms min=0.036ms max=0.074ms n=30
+PERF homeRows total until published titles=5000 median=6.055ms p90=9.027ms min=4.677ms max=11.586ms n=30
+PERF ViewModelStore fields=map:java.util.Map
+PERF viewmodels after profile a: [profile_view_model_stores] pane_nodes=0
+PERF viewmodels after profile b: [profile_view_model_stores] pane_nodes=0
+PERF viewmodels after profile c: [profile_view_model_stores] pane_nodes=0
+PERF viewmodels retained=1 keys=[profile_view_model_stores]
+PERF buildHomeRows titles=1000 favourites=10 (first build) median=0.685ms p90=0.735ms min=0.552ms max=0.78ms n=30
+PERF buildHomeRows titles=1000 favourites=11 (after one toggle) median=0.519ms p90=0.529ms min=0.488ms max=0.58ms n=30
+PERF profile reopen movies=5000 from stored copy median=16.689ms p90=20.163ms min=5.233ms max=33.099ms n=30
+PERF FavoritesStore.load favourites=200 median=0.006ms p90=0.006ms min=0.005ms max=0.033ms n=200
+PERF ContinueWatchingStore payload chars=2942
+PERF ContinueWatchingStore.resumable entries=20 median=0.083ms p90=0.099ms min=0.075ms max=0.402ms n=200
+PERF ContinueWatchingStore.load entries=20 median=0.079ms p90=0.088ms min=0.073ms max=0.19ms n=200
+PERF CatalogSettings read (interval + sort) median=0.002ms p90=0.002ms min=0.002ms max=0.013ms n=200
+PERF catalog filter+sort 5000 items median=1.187ms p90=1.971ms min=1.023ms max=2.079ms n=30
+</pre>
+</span>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="http://www.gradle.org">Gradle 8.7</a> at Dec 14, 2026, 9:38:00 AM</p>
+</div>
+</div>
+</body>
+</html>

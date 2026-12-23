@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.NavigationInteractionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:48" hostname="ggd5w7099z" time="0.42">
+  <properties/>
+  <testcase name="browse screen shows a clear error and a retry button when loading fails" classname="com.northstream.tv.ui.NavigationInteractionTest" time="0.09"/>
+  <testcase name="back button returns from the demo channel view to the start screen" classname="com.northstream.tv.ui.NavigationInteractionTest" time="0.121"/>
+  <testcase name="tapping demo channels opens the browse screen with the bundled test channels" classname="com.northstream.tv.ui.NavigationInteractionTest" time="0.072"/>
+  <testcase name="m3u channels can be favourited and filtered with the same key format" classname="com.northstream.tv.ui.NavigationInteractionTest" time="0.137"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

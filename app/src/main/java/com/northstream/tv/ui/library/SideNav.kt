@@ -1,5 +1,8 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -46,6 +49,7 @@ import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.ui.components.NavIcon
 import com.northstream.tv.ui.components.NavIconKind
 import com.northstream.tv.ui.components.focusScale
+import com.northstream.tv.ui.components.isLargeText
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.AccentDeep
@@ -132,7 +136,14 @@ fun SideNav(
             LibrarySection.SEARCH,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+        // The rows grow with the text scale, so at 2x nine of them no longer fit a 540 dp TV.
+        // The primary block scrolls instead of pushing settings and profile switching off-screen.
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs),
+        ) {
             primary.forEachIndexed { index, entry ->
                 RailRow(
                     label = stringResource(entry.labelRes),
@@ -162,7 +173,7 @@ fun SideNav(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(Space.md))
 
         // A hairline separates "where I go" from "what I configure", the way a receiver does it.
         Box(
@@ -243,7 +254,7 @@ private fun RailRow(
                 onFocusChange(it.isFocused)
             }
             .clickable(onClick = onClick)
-            .height(RAIL_ROW_HEIGHT)
+            .heightIn(min = RAIL_ROW_HEIGHT)
             .padding(horizontal = if (expanded) Space.lg else Space.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -279,7 +290,10 @@ private fun RailRow(
                 fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
             color = if (focused) OnPill else TextPrimary,
-            maxLines = 1,
+            // The rail is the only place a library name is shown, so at large text "Favoriter" must
+            // not degrade to "Favor…" only because the row was pinned to 46 dp. At 1x the label
+            // stays on one line, which is the shape the rail has always had.
+            maxLines = if (isLargeText()) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.CatalogNoticeTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:41" hostname="j06otm5459" time="0.542">
+  <properties/>
+  <testcase name="tv says when the stored catalog answered" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.075"/>
+  <testcase name="mobile names the memory when no rows were built" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.039"/>
+  <testcase name="tv names the memory when no rows were built" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.042"/>
+  <testcase name="mobile shows the memory and saved copy notes together" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.141"/>
+  <testcase name="tv keeps the memory note when a filter hides every row" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.176"/>
+  <testcase name="tv keeps a normal empty result normal" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.034"/>
+  <testcase name="mobile keeps a normal empty result normal" classname="com.northstream.tv.ui.CatalogNoticeTest" time="0.035"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

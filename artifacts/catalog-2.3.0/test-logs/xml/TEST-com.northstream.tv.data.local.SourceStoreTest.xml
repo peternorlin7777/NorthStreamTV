@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.local.SourceStoreTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:20" hostname="ggd5w7099z" time="1.219">
+  <properties/>
+  <testcase name="profiles survive a restart with the password encrypted on disk" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.108"/>
+  <testcase name="an update replaces the supplied password and leaves no old one behind" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.212"/>
+  <testcase name="saving without a password keeps the stored one" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.043"/>
+  <testcase name="unreadable passwords degrade to a clear missing password instead of crashing" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.064"/>
+  <testcase name="legacy plain text passwords are migrated on first read" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.107"/>
+  <testcase name="a legacy password survives an update that carries no password" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.143"/>
+  <testcase name="an empty password removes the stored one" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.073"/>
+  <testcase name="a new profile without a password stores no credential" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.163"/>
+  <testcase name="deleting a profile removes it" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.106"/>
+  <testcase name="favorites are stored and isolated per profile" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.083"/>
+  <testcase name="saving the same profile updates it instead of duplicating" classname="com.northstream.tv.data.local.SourceStoreTest" time="0.114"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.sources.SourcesLayoutTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:38:00" hostname="j06otm5459" time="0.001">
+  <properties/>
+  <testcase name="the profile column is forty percent of the window within its bounds" classname="com.northstream.tv.ui.sources.SourcesLayoutTest" time="0.001"/>
+  <testcase name="a television keeps two columns at every width" classname="com.northstream.tv.ui.sources.SourcesLayoutTest" time="0.0"/>
+  <testcase name="touch windows stack until the expanded class" classname="com.northstream.tv.ui.sources.SourcesLayoutTest" time="0.0"/>
+  <testcase name="the welcome column stays readable at narrow two column widths" classname="com.northstream.tv.ui.sources.SourcesLayoutTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

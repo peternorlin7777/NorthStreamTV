@@ -1,7 +1,12 @@
 package com.northstream.tv.data
 
+import com.northstream.tv.R
+import com.northstream.tv.core.UserFacingError
+import com.northstream.tv.core.UserMessage
+import com.northstream.tv.data.local.CachedCatalog
 import com.northstream.tv.data.local.CatalogCache
 import com.northstream.tv.data.local.CatalogSection
+import com.northstream.tv.data.local.escape
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.Movie
@@ -12,6 +17,7 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.model.StreamKind
 import com.northstream.tv.data.xtream.XtreamUrls
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -46,7 +52,7 @@ class CachedContentRepository(
 ) : ContentRepository, CatalogMaintenance {
 
     override suspend fun live(source: PlaylistSource): Playlist {
-        val catalog = catalog(
+        val catalog = loadCatalog(
             source = source,
             section = CatalogSection.LIVE,
             decode = { fields -> decodeChannel(source, fields) },
@@ -59,17 +65,120 @@ class CachedContentRepository(
             sourceId = source.id,
             categories = catalog.categories,
             channels = catalog.items,
+            servedFromCache = catalog.servedFromCache,
         )
     }
 
-    override suspend fun movies(source: PlaylistSource): Catalog<Movie> = catalog(
-        source = source,
-        section = CatalogSection.MOVIES,
-        decode = { fields -> decodeMovie(source, fields) },
-        encode = ::encodeMovie,
-    ) { delegate.movies(source) }
+    /**
+     * The movie catalog, with two rules the other sections do not need - both about a real memory
+     * failure, the one error that already showed up on the TV box:
+     *
+     * - a list that `OutOfMemoryError` cut short never replaces a working stored copy: the stored
+     *   one is returned and left on disk untouched;
+     * - with no stored copy at all the partial list is shown but not written, so the next start
+     *   downloads again instead of serving an incomplete catalog for three days. The streamed
+     *   route reports the memory error instead of showing partial rows.
+     */
+    override suspend fun movies(source: PlaylistSource): Catalog<Movie> {
+        // A provider that can stream its rows writes the new catalog straight to disk. The old
+        // list stays on screen and is never copied; only after the file passes its checksum check
+        // is the new list read back. Providers without that path keep the list-building route.
+        val streaming = delegate as? StreamingMovieSource
+        if (streaming != null) return streamedMovies(source, streaming)
+        return loadCatalog(
+            source = source,
+            section = CatalogSection.MOVIES,
+            decode = MovieFileDecoder(source),
+            fallbackDecode = { fields -> decodeMovieV2(fields) },
+            encode = ::encodeMovie,
+            writeRow = MovieRowWriter(),
+            protectStored = true,
+            keepStoredOnEmpty = false,
+        ) { delegate.movies(source) }
+    }
 
-    override suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> = catalog(
+    /**
+     * The large-catalog update: rows to disk while the old list is still reachable.
+     *
+     * The provider answer never becomes a second `List<Movie>` in the heap. The cached file is
+     * written, checksummed and verified exactly like the list route, and only then read back into
+     * the catalog the screen shows. Every failure keeps the old answer: a download error, a
+     * cancellation, an `OutOfMemoryError` and a file that fails verification all fall back to the
+     * stored catalog. With nothing stored the load fails with a clear error; the list route is
+     * never used here because it would build the whole catalog in the heap again.
+     */
+    private suspend fun streamedMovies(
+        source: PlaylistSource,
+        streaming: StreamingMovieSource,
+    ): Catalog<Movie> {
+        val meta = cache.meta(source, CatalogSection.MOVIES)
+        if (meta != null && clock() - meta.fetchedAtMillis < maxAgeMillis()) {
+            readStored(source, CatalogSection.MOVIES, MovieFileDecoder(source), ::decodeMovieV2)
+                ?.let { return it.catalog }
+        }
+
+        val categories = try {
+            streaming.movieCategories(source)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return readStored(source, CatalogSection.MOVIES, MovieFileDecoder(source), ::decodeMovieV2)
+                ?.catalog?.copy(servedFromCache = true) ?: throw error
+        }
+
+        val rows = try {
+            cache.writeMovieStream(
+                source = source,
+                categories = categories,
+                fetchedAtMillis = clock(),
+                writeRow = MovieRowWriter(),
+            ) { accept ->
+                val stream = streaming.streamMovies(source, categories) { movie -> accept(movie) }
+                CatalogCache.MovieStreamResult(
+                    rows = stream.rows,
+                    truncated = stream.truncated,
+                    outOfMemory = stream.outOfMemory,
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (outOfMemory: OutOfMemoryError) {
+            // A real memory failure is never a catalog. The stored copy answers when it exists;
+            // without one the screen gets the memory error itself, not an empty "ready" list.
+            readStored(source, CatalogSection.MOVIES, MovieFileDecoder(source), ::decodeMovieV2)
+                ?.let { return it.catalog.copy(servedFromCache = true) }
+            throw outOfMemory
+        } catch (error: Exception) {
+            return readStored(source, CatalogSection.MOVIES, MovieFileDecoder(source), ::decodeMovieV2)
+                ?.catalog?.copy(servedFromCache = true) ?: throw error
+        }
+
+        if (rows <= 0) {
+            // Do not fall back to the list route here: that path builds the whole catalog in the
+            // heap, exactly what the streamed write avoids. A stored copy or the format 2
+            // fallback answers when one exists. Otherwise the load fails with a clear message
+            // and no half-written file is left behind.
+            readStored(source, CatalogSection.MOVIES, MovieFileDecoder(source), ::decodeMovieV2)
+                ?.let { return it.catalog.copy(servedFromCache = true) }
+            throw MovieCatalogLoadException()
+        }
+
+        // The file was just verified, so a null here is a read failure, not a reason to build
+        // the whole catalog in the heap again. The next start can read the file that is already
+        // on disk.
+        val stored = cache.read(
+            source = source,
+            section = CatalogSection.MOVIES,
+            decode = MovieFileDecoder(source),
+            fallbackDecode = ::decodeMovieV2,
+        ) ?: throw MovieCatalogLoadException()
+        return stored.catalog
+    }
+
+    override suspend fun moviePlot(source: PlaylistSource, movie: Movie): String? =
+        delegate.moviePlot(source, movie)
+
+    override suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> = loadCatalog(
         source = source,
         section = CatalogSection.SERIES,
         decode = ::decodeSeries,
@@ -107,26 +216,91 @@ class CachedContentRepository(
         return clock() - last >= maxAgeMillis()
     }
 
-    private suspend fun <T> catalog(
+    /**
+     * One cache rule for every section: serve a fresh stored copy, otherwise download and store.
+     *
+     * The stored rows are opened only when they are about to be returned, never while the new
+     * list is being built. At 217 000 films the two lists do not fit one heap together, and
+     * holding both is what made an expired cache impossible to replace.
+     *
+     * A failed download falls back to the stored copy. With [protectStored] (movies), an answer
+     * cut short by a memory failure returns the stored copy instead of replacing it; with no
+     * stored copy that answer is returned but not written, so the next start tries again.
+     *
+     * An empty answer is never written: an empty list is far more often a panel having a bad day
+     * than a real empty catalogue, and installing it would hide the content until the next
+     * refresh. With [keepStoredOnEmpty] (Live-TV and Serier) the stored copy answers instead and
+     * keeps its download moment, so the next stale load asks the provider again; with nothing
+     * stored the empty answer is shown as-is and the next load tries again too. Filmer keep their
+     * earlier rule: an empty answer is returned, and the stored copy is left alone.
+     */
+    private suspend fun <T> loadCatalog(
         source: PlaylistSource,
         section: CatalogSection,
         decode: (List<String>) -> T?,
         encode: (T) -> List<String?>,
+        fallbackDecode: ((List<String>) -> T?)? = null,
+        writeRow: ((java.io.Writer, T) -> Unit)? = null,
+        protectStored: Boolean = false,
+        keepStoredOnEmpty: Boolean = true,
         fetch: suspend () -> Catalog<T>,
     ): Catalog<T> {
-        val stored = cache.read(source, section, decode)
-        if (stored != null && clock() - stored.fetchedAtMillis < maxAgeMillis()) return stored.catalog
+        val meta = cache.meta(source, section)
+        if (meta != null && clock() - meta.fetchedAtMillis < maxAgeMillis()) {
+            readStored(source, section, decode, fallbackDecode)?.let { return it.catalog }
+        }
 
         val fresh = try {
             fetch()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            return stored?.catalog ?: throw error
+            // The stored copy answers, and it says so: an old list must never look like a fresh
+            // download, and a cancelled load never reaches this branch.
+            return readStored(source, section, decode, fallbackDecode)
+                ?.catalog?.copy(servedFromCache = true) ?: throw error
         }
-        cache.write(source, section, fresh, clock(), encode)
+
+        if (protectStored && fresh.outOfMemory) {
+            return readStored(source, section, decode, fallbackDecode)
+                ?.catalog?.copy(servedFromCache = true) ?: fresh
+        }
+        if (fresh.items.isEmpty()) {
+            // A legitimate empty answer never replaces a stored catalog and is never written.
+            // With a stored copy the viewer keeps it, the stamp stays, and the next stale load
+            // asks the provider again; without one the empty answer is shown but not saved, so
+            // the next load tries again too.
+            if (!keepStoredOnEmpty) return fresh
+            return readStored(source, section, decode, fallbackDecode)
+                ?.catalog?.copy(servedFromCache = true) ?: fresh
+        }
+        try {
+            cache.write(source, section, fresh, clock(), encode, writeRow)
+        } catch (outOfMemory: OutOfMemoryError) {
+            // The answer on screen is usable. A write that ran out of memory only costs one
+            // more download at the next start; it must never replace the answer itself.
+        }
         return fresh
     }
+
+    /**
+     * The stored rows, or null when nothing usable is on disk.
+     *
+     * A heap that cannot hold even the stored list is treated as "nothing stored": the caller
+     * then downloads, or reports its own state. This is the one place a real `OutOfMemoryError` is
+     * turned into a normal answer, and it is done here on purpose and in the open.
+     */
+    private suspend fun <T> readStored(
+        source: PlaylistSource,
+        section: CatalogSection,
+        decode: (List<String>) -> T?,
+        fallbackDecode: ((List<String>) -> T?)? = null,
+    ): CachedCatalog<T>? = try {
+        cache.read(source, section, decode, fallbackDecode)
+    } catch (outOfMemory: OutOfMemoryError) {
+        null
+    }
+
 
     companion object {
         /** Fallback when no interval has been chosen: catalogs older than this are downloaded again. */
@@ -176,6 +350,76 @@ private fun decodeChannel(source: PlaylistSource, fields: List<String>): Channel
     )
 }
 
+/**
+ * A row from 2.2.3's movie file: the same columns plus a plot that this decoder skips.
+ *
+ * The fallback exists only so an upgrade keeps a film list while the network is down. The plot is
+ * read and thrown away, so a fallback list is exactly as light as a format 3 list.
+ */
+private fun decodeMovieV2(fields: List<String>): Movie? {
+    if (fields.size < 3) return null
+    val id = fields[0]
+    if (id.isEmpty()) return null
+    val extension = fields.getOrNull(5)?.takeIfNotBlank() ?: "mp4"
+    val providerId = storedReference(fields) ?: movieIdToStreamId(id)
+    return Movie(
+        id = id,
+        name = fields[1],
+        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+        logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
+        containerExtension = extension,
+        providerId = providerId.orEmpty(),
+        rating = fields.getOrNull(6)?.takeIfNotBlank(),
+        // Index 7 is the old plot column and is deliberately not read.
+        duration = fields.getOrNull(8)?.takeIfNotBlank(),
+        year = fields.getOrNull(9)?.takeIfNotBlank(),
+        genre = fields.getOrNull(10)?.takeIfNotBlank(),
+        addedAtSeconds = fields.getOrNull(11)?.toLongOrNull(),
+        sourceId = fields.getOrNull(12).orEmpty(),
+    )
+}
+
+/**
+ * A movie row in cache format 3: the light list only. No plot and no stream URL - the plot is
+ * fetched when the film is opened, and the URL is built from the saved profile at playback time.
+ */
+/**
+ * Writes one movie row straight to the file, field by field.
+ *
+ * This is the same column order as [encodeMovie], without the list of twelve strings that the
+ * encoder would build for every one of 217 000 rows. The timestamp is written as digits through a
+ * reusable buffer, so a catalog write makes almost no garbage at all.
+ */
+private class MovieRowWriter : (java.io.Writer, Movie) -> Unit {
+    private val digits = CharArray(20)
+
+    override fun invoke(out: java.io.Writer, movie: Movie) {
+        out.append('\t').append(escape(movie.id))
+        out.append('\t').append(escape(movie.name))
+        out.append('\t').append(escape(movie.providerReference()))
+        out.append('\t').append(escape(movie.groupTitle))
+        out.append('\t').append(escape(movie.logoUrl))
+        out.append('\t').append(escape(movie.containerExtension))
+        out.append('\t').append(escape(movie.rating))
+        out.append('\t').append(escape(movie.duration))
+        out.append('\t').append(escape(movie.year))
+        out.append('\t').append(escape(movie.genre))
+        out.append('\t')
+        movie.addedAtSeconds?.let { appendLong(out, it) }
+        out.append('\t').append(escape(movie.sourceId))
+    }
+
+    private fun appendLong(out: java.io.Writer, value: Long) {
+        var number = value
+        var index = digits.size
+        while (number > 0) {
+            digits[--index] = ('0' + (number % 10).toInt())
+            number /= 10
+        }
+        if (index == digits.size) out.write('0'.code) else out.write(digits, index, digits.size - index)
+    }
+}
+
 private fun encodeMovie(movie: Movie): List<String?> = listOf(
     movie.id,
     movie.name,
@@ -184,7 +428,6 @@ private fun encodeMovie(movie: Movie): List<String?> = listOf(
     movie.logoUrl,
     movie.containerExtension,
     movie.rating,
-    movie.plot,
     movie.duration,
     movie.year,
     movie.genre,
@@ -192,29 +435,45 @@ private fun encodeMovie(movie: Movie): List<String?> = listOf(
     movie.sourceId,
 )
 
-private fun decodeMovie(source: PlaylistSource, fields: List<String>): Movie? {
-    if (fields.size < 3) return null
-    val id = fields[0]
-    if (id.isEmpty()) return null
-    val extension = fields.getOrNull(5)?.takeIfNotBlank() ?: "mp4"
-    val providerId = storedReference(fields) ?: movieIdToStreamId(id)
-    val streamUrl = movieStreamUrl(source, providerId, extension) ?: return null
-    return Movie(
-        id = id,
-        name = fields[1],
-        streamUrl = streamUrl,
-        groupTitle = fields.getOrNull(3)?.takeIfNotBlank() ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
-        logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
-        containerExtension = extension,
-        providerId = providerId.orEmpty(),
-        rating = fields.getOrNull(6)?.takeIfNotBlank(),
-        plot = fields.getOrNull(7)?.takeIfNotBlank(),
-        duration = fields.getOrNull(8)?.takeIfNotBlank(),
-        year = fields.getOrNull(9)?.takeIfNotBlank(),
-        genre = fields.getOrNull(10)?.takeIfNotBlank(),
-        addedAtSeconds = fields.getOrNull(11)?.toLongOrNull(),
-        sourceId = fields.getOrNull(12).orEmpty(),
-    )
+/**
+ * Reads a movie row from the cache and shares the values that every row repeats.
+ *
+ * A row stores twelve columns, but only four of them (id, name, logo, provider reference) differ
+ * per film. Group, extension, rating, duration, year, genre and source are the same string on
+ * every row. Building a fresh copy for each of 250 000 rows costs about 60 MB that the parser
+ * never spends, because it pools those columns while it parses. The pool here does the same for
+ * the read-back, so the new list is as light as a freshly downloaded one.
+ */
+private class MovieFileDecoder(
+    private val source: PlaylistSource,
+) : (List<String>) -> Movie? {
+    private val shared = HashMap<String, String>(64)
+
+    private fun share(value: String): String = shared[value] ?: value.also { shared[value] = it }
+
+    private fun sharedOrNull(value: String?): String? =
+        if (value.isNullOrEmpty()) null else share(value)
+
+    override fun invoke(fields: List<String>): Movie? {
+        if (fields.size < 3) return null
+        val id = fields[0]
+        if (id.isEmpty()) return null
+        val providerId = storedReference(fields) ?: movieIdToStreamId(id)
+        return Movie(
+            id = id,
+            name = fields[1],
+            groupTitle = sharedOrNull(fields.getOrNull(3)) ?: PlaylistDefaults.UNCATEGORIZED_GROUP,
+            logoUrl = fields.getOrNull(4)?.takeIfNotBlank(),
+            containerExtension = sharedOrNull(fields.getOrNull(5)) ?: "mp4",
+            providerId = providerId.orEmpty(),
+            rating = sharedOrNull(fields.getOrNull(6)),
+            duration = sharedOrNull(fields.getOrNull(7)),
+            year = sharedOrNull(fields.getOrNull(8)),
+            genre = sharedOrNull(fields.getOrNull(9)),
+            addedAtSeconds = fields.getOrNull(10)?.toLongOrNull(),
+            sourceId = share(fields.getOrNull(11).orEmpty()),
+        )
+    }
 }
 
 private fun encodeSeries(summary: SeriesSummary): List<String?> = listOf(
@@ -294,17 +553,13 @@ private fun liveStreamUrl(source: PlaylistSource, streamId: String?): String? {
     )
 }
 
-private fun movieStreamUrl(
-    source: PlaylistSource,
-    streamId: String?,
-    extension: String,
-): String? {
-    if (!source.isXtream() || streamId.isNullOrBlank()) return null
-    return XtreamUrls.movieStreamUrl(
-        host = source.url,
-        username = source.username.orEmpty(),
-        password = source.password.orEmpty(),
-        streamId = streamId,
-        extension = extension,
-    )
+/**
+ * The streamed movie write produced no trusted file and nothing usable was stored.
+ *
+ * The viewer gets a clear message instead of an empty catalog, and the next load tries the
+ * provider again. No partial cache exists after this failure.
+ */
+private class MovieCatalogLoadException : IOException("The movie catalog could not be loaded"),
+    UserFacingError {
+    override val userMessage = UserMessage(R.string.catalog_load_failed)
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.library.HomeRowsControllerTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:25" hostname="j06otm5459" time="14.75">
+  <properties/>
+  <testcase name="a favourite change rebuilds the rows it belongs to" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.905"/>
+  <testcase name="a cancelled build stops between passes instead of finishing the work" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="0.032"/>
+  <testcase name="switching profile replaces the rows on the home pane" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.815"/>
+  <testcase name="a profile switch never shows the previous profile's rows" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.736"/>
+  <testcase name="rapid updates publish only the newest result" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="2.025"/>
+  <testcase name="a cancelled build publishes nothing" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="0.269"/>
+  <testcase name="an empty catalogue publishes no rows and is not left pending" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.746"/>
+  <testcase name="a catalogue update rebuilds the rows" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.785"/>
+  <testcase name="the built rows match the previous synchronous implementation" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.707"/>
+  <testcase name="a catalogue of five thousand titles is built off the calling thread" classname="com.northstream.tv.ui.library.HomeRowsControllerTest" time="1.73"/>
+  <system-out><![CDATA[PERF homeRows controller titles=10000 elapsed=4.363307ms
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

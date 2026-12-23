@@ -66,6 +66,7 @@ import com.northstream.tv.ui.components.MetaChipRow
 import com.northstream.tv.ui.components.PageHeader
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
+import com.northstream.tv.ui.components.isLargeText
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.Background
@@ -239,8 +240,15 @@ fun <T> CatalogPane(
 
             is Loadable.Ready -> {
                 if (state.value.items.isEmpty()) {
+                    // A memory failure with no rows left is not "the provider has no films": the
+                    // memory text is shown here too, so the cause is never hidden behind an
+                    // ordinary empty state.
                     EmptyPane(
-                        message = emptyMessage,
+                        message = if (state.value.outOfMemory) {
+                            stringResource(R.string.catalog_out_of_memory)
+                        } else {
+                            emptyMessage
+                        },
                         hint = emptyHint,
                         modifier = Modifier.weight(1f),
                     )
@@ -291,12 +299,56 @@ fun <T> CatalogPane(
                             testTagPrefix = testTagPrefix,
                             emptyMessage = stringResource(R.string.catalog_no_hits),
                             emptyHint = stringResource(R.string.catalog_no_hits_hint),
+                            truncated = state.valueOrNull()?.truncated == true,
+                            outOfMemory = state.valueOrNull()?.outOfMemory == true,
+                            servedFromCache = state.valueOrNull()?.servedFromCache == true,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Quiet one-line notes above the rail: why the list is short, and whether it is a saved copy.
+ *
+ * They are separate from the empty state on purpose - a capped or memory-cut list is usable, and
+ * a stored copy is not the result of the download the viewer just asked for.
+ */
+@Composable
+private fun CatalogNotes(
+    outOfMemory: Boolean,
+    truncated: Boolean,
+    servedFromCache: Boolean,
+    testTagPrefix: String,
+) {
+    if (outOfMemory) {
+        Text(
+            text = stringResource(R.string.catalog_out_of_memory),
+            style = Type.caption.copy(color = TextMuted),
+            modifier = Modifier
+                .padding(bottom = Space.sm)
+                .testTag("${testTagPrefix}_out_of_memory"),
+        )
+    } else if (truncated) {
+        Text(
+            text = stringResource(R.string.catalog_truncated),
+            style = Type.caption.copy(color = TextMuted),
+            modifier = Modifier
+                .padding(bottom = Space.sm)
+                .testTag("${testTagPrefix}_truncated"),
+        )
+    }
+    if (servedFromCache) {
+        Text(
+            text = stringResource(R.string.catalog_saved_copy),
+            style = Type.caption.copy(color = TextMuted),
+            modifier = Modifier
+                .padding(bottom = Space.sm)
+                .testTag("${testTagPrefix}_saved_copy"),
+        )
     }
 }
 
@@ -328,6 +380,12 @@ private fun <T> CatalogContent(
     testTagPrefix: String,
     emptyMessage: String,
     emptyHint: String?,
+    /** True when the provider had more titles than the app keeps; one quiet line says so. */
+    truncated: Boolean = false,
+    /** True when the read ran out of memory, which needs its own wording. */
+    outOfMemory: Boolean = false,
+    /** True when the list is the stored copy, not the answer to this download. */
+    servedFromCache: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val rowState = rememberLazyListState()
@@ -357,11 +415,21 @@ private fun <T> CatalogContent(
     }
 
     if (visible.isEmpty()) {
-        EmptyPane(
-            message = emptyMessage,
-            hint = emptyHint,
-            modifier = modifier,
-        )
+        // A filter can hide every row while the catalog itself is incomplete. The notes stay on
+        // screen, so "no hits" is never mistaken for the whole story.
+        Column(modifier = modifier) {
+            CatalogNotes(
+                outOfMemory = outOfMemory,
+                truncated = truncated,
+                servedFromCache = servedFromCache,
+                testTagPrefix = testTagPrefix,
+            )
+            EmptyPane(
+                message = emptyMessage,
+                hint = emptyHint,
+                modifier = Modifier.weight(1f),
+            )
+        }
         return
     }
 
@@ -398,6 +466,13 @@ private fun <T> CatalogContent(
                 style = Type.numeric,
             )
         }
+
+        CatalogNotes(
+            outOfMemory = outOfMemory,
+            truncated = truncated,
+            servedFromCache = servedFromCache,
+            testTagPrefix = testTagPrefix,
+        )
 
         LazyRow(
             state = rowState,
@@ -1002,7 +1077,9 @@ internal fun CategoryRow(
                 fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected || focused) TextPrimary else TextSecondary,
             ),
-            maxLines = 1,
+            // A second line only once the text is enlarged: a group name that does not fit the
+            // 208 dp column at 1,5x/2x wraps instead of turning into "Svensk dok…".
+            maxLines = if (isLargeText()) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

@@ -4,8 +4,10 @@ import com.northstream.tv.R
 import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.PlaylistRepository
+import com.northstream.tv.data.StreamingMovieSource
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.model.Catalog
+import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.EpgEntry
 import com.northstream.tv.data.model.Movie
@@ -23,13 +25,24 @@ import com.northstream.tv.data.model.XtreamAccount
  */
 class XtreamRepository(
     private val api: XtreamApi,
-) : PlaylistRepository, ContentRepository {
+) : PlaylistRepository, ContentRepository, StreamingMovieSource {
 
     override suspend fun loadPlaylist(source: PlaylistSource): Playlist = api.live(source)
 
     override suspend fun live(source: PlaylistSource): Playlist = api.live(source)
 
     override suspend fun movies(source: PlaylistSource): Catalog<Movie> = api.movies(source)
+
+    override suspend fun movieCategories(source: PlaylistSource) = api.movieCategories(source)
+
+    override suspend fun streamMovies(
+        source: PlaylistSource,
+        categories: List<Category>,
+        accept: (Movie) -> Unit,
+    ) = api.streamMovies(source, categories, accept)
+
+    override suspend fun moviePlot(source: PlaylistSource, movie: Movie): String? =
+        api.moviePlot(source, movie.providerId)
 
     override suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> = api.series(source)
 

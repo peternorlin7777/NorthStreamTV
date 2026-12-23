@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.local.SourceStoreConcurrencyTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:19" hostname="ggd5w7099z" time="0.88">
+  <properties/>
+  <testcase name="a save and a delete that run together keep both changes" classname="com.northstream.tv.data.local.SourceStoreConcurrencyTest" time="0.232"/>
+  <testcase name="stored profiles from an earlier version still load unchanged" classname="com.northstream.tv.data.local.SourceStoreConcurrencyTest" time="0.344"/>
+  <testcase name="concurrent saves from separate instances keep every profile" classname="com.northstream.tv.data.local.SourceStoreConcurrencyTest" time="0.173"/>
+  <testcase name="legacy plain text entries migrate even when several instances read at once" classname="com.northstream.tv.data.local.SourceStoreConcurrencyTest" time="0.128"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.components.ChannelLogoTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:16" hostname="j06otm5459" time="8.763">
+  <properties/>
+  <testcase name="a channel without a logo address shows its initial" classname="com.northstream.tv.ui.components.ChannelLogoTest" time="1.848"/>
+  <testcase name="a logo that loads is displayed instead of the initial" classname="com.northstream.tv.ui.components.ChannelLogoTest" time="1.696"/>
+  <testcase name="a logo that fails to download shows its initial and is not retried" classname="com.northstream.tv.ui.components.ChannelLogoTest" time="1.747"/>
+  <testcase name="a malformed logo address shows its initial instead of an empty box" classname="com.northstream.tv.ui.components.ChannelLogoTest" time="1.688"/>
+  <testcase name="a blank logo address shows its initial" classname="com.northstream.tv.ui.components.ChannelLogoTest" time="1.784"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

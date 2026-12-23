@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.xtream.XtreamGuideTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:22" hostname="j06otm5459" time="1.425">
+  <properties/>
+  <testcase name="the same profile and connection reuse the cached guide" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.009"/>
+  <testcase name="channels without epg ids are reported without any network request" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.003"/>
+  <testcase name="result is cached for the ttl and refresh forces a new request" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.089"/>
+  <testcase name="maps xmltv programmes to channels by epg id" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.004"/>
+  <testcase name="an m3u profile never reaches the xtream guide" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.001"/>
+  <testcase name="a changed server address is a new guide cache identity" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.047"/>
+  <testcase name="an old connection's guide cannot be shown for a new connection" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.046"/>
+  <testcase name="xmltv url points at the documented endpoint with encoded credentials" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.002"/>
+  <testcase name="a changed username is a new guide cache identity" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.045"/>
+  <testcase name="a changed password is a new guide cache identity" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.046"/>
+  <testcase name="http failure is reported and not cached as empty" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="1.118"/>
+  <testcase name="missing credentials produce a readable failure" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.007"/>
+  <testcase name="empty xmltv answer is reported as a missing guide" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.003"/>
+  <testcase name="a renamed profile keeps its guide cache identity" classname="com.northstream.tv.data.xtream.XtreamGuideTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

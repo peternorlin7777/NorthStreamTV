@@ -102,6 +102,8 @@ fun HomePane(
     series: Loadable<CatalogData<SeriesSummary>>,
     favorites: FavoriteKeys,
     continueWatching: List<ContinueWatchingEntry>,
+    /** False hides the "Fortsätt titta" row; the saved positions stay untouched. */
+    showContinueWatching: Boolean = true,
     onToggleFavorite: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
     onOpenSeries: (SeriesSummary, String?) -> Unit,
@@ -125,6 +127,7 @@ fun HomePane(
         seriesItems,
         favorites,
         continueWatching,
+        showContinueWatching,
     ) {
         HomeRowsInput(
             source = source,
@@ -133,6 +136,7 @@ fun HomePane(
             series = seriesItems,
             favorites = favorites,
             continueWatching = continueWatching,
+            showContinueWatching = showContinueWatching,
         )
     }
     // The rows are filtered, sorted and resolved off the UI thread. One controller per profile:
@@ -441,21 +445,26 @@ internal fun buildHomeRows(
     series: List<SeriesSummary>,
     favorites: Set<String>,
     continueWatching: List<ContinueWatchingEntry>,
+    showContinueWatching: Boolean = true,
     checkCancelled: () -> Unit = {},
 ): List<HomeRow> {
     checkCancelled()
 
+    // A hidden row is not built at all: no cards, no resume lookups and no row in the result.
+    // The saved positions stay in the store; only this view of them changes.
+    val resumes = if (showContinueWatching) continueWatching else emptyList()
+
     // Only the items a "Fortsätt titta" entry points at are indexed. Associating the whole
     // catalog would keep three extra full-size hash maps alive for the whole session, which is
     // exactly the retained memory a low-heap TV box cannot afford.
-    val resumeKeys = continueWatching.map { it.key }
+    val resumeKeys = resumes.map { it.key }
     val resumeLiveIds = resumeKeys
         .filter { it.startsWith("live:") }
         .mapTo(HashSet()) { it.substringAfter(':') }
     val resumeMovieIds = resumeKeys
         .filter { it.startsWith("vod:") }
         .mapTo(HashSet()) { it.substringAfter(':') }
-    val resumeSeriesIds = continueWatching
+    val resumeSeriesIds = resumes
         .mapNotNull { it.seriesProviderId?.takeIf(String::isNotBlank) }
         .toSet()
     val channelsById = if (resumeLiveIds.isEmpty()) {
@@ -476,7 +485,7 @@ internal fun buildHomeRows(
 
     checkCancelled()
 
-    val continueCards = continueWatching.mapNotNull { entry ->
+    val continueCards = resumes.mapNotNull { entry ->
         val prefix = entry.key.substringBefore(':', "")
         val itemId = entry.key.substringAfter(':', "")
         when (prefix) {
@@ -504,7 +513,7 @@ internal fun buildHomeRows(
                     favoriteKey = "vod:${movie.id}",
                     progress = entry.progress,
                     badge = context.getString(R.string.home_badge_continue),
-                    request = PlaybackRequests.movie(movie),
+                    request = PlaybackRequests.movie(source, movie),
                 )
             }
 
@@ -577,7 +586,7 @@ internal fun buildHomeRows(
                 imageUrl = movie.logoUrl,
                 poster = true,
                 favoriteKey = "vod:${movie.id}",
-                request = PlaybackRequests.movie(movie),
+                request = PlaybackRequests.movie(source, movie),
             )
         }
 
@@ -612,7 +621,7 @@ internal fun buildHomeRows(
                 poster = true,
                 favoriteKey = "vod:${movie.id}",
                 badge = context.getString(R.string.home_badge_new),
-                request = PlaybackRequests.movie(movie),
+                request = PlaybackRequests.movie(source, movie),
             )
         }
 

@@ -286,7 +286,14 @@
     <string name="info_runtime">Runtime</string>
     <string name="info_rating">Rating</string>
     <string name="info_category">Category</string>
-    <string name="movie_no_plot">The provider sent no description for this movie.</string>
+    <!-- Shown when the provider publishes more titles than the app keeps (250 000). -->
+    <string name="catalog_truncated">The provider has more titles than this app can show. The list stops at the supported limit.</string>
+    <!-- Shown when the list was cut short because the device ran out of memory. -->
+    <string name="catalog_out_of_memory">The list stopped early because the device ran low on memory. The titles shown still work.</string>
+    <!-- Shown when a failed download falls back to the stored catalog on disk. -->
+    <string name="catalog_saved_copy">Showing the saved catalog. The new download did not finish.</string>
+    <!-- Shown when a streamed movie update produced no trusted file and nothing was stored. -->
+    <string name="catalog_load_failed">The movie catalog could not be loaded. Try again.</string>
     <string name="movie_resume_progress">Continue watching · %1$s watched</string>
     <string name="movie_resume_of">" of %1$s"</string>
     <string name="movie_resume_from">▶  Continue from %1$s</string>
@@ -428,6 +435,9 @@
     <string name="settings_saved_favorites">Saved favorites</string>
     <string name="settings_clear_favorites">Clear favorites</string>
     <string name="settings_continue">Continue watching</string>
+    <string name="settings_show_continue">Show Continue watching on the home screen</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
     <string name="settings_saved_positions">Saved positions</string>
     <string name="settings_continue_explanation">Positions are saved per profile without stream addresses, so no credentials end up in the history.</string>
     <string name="settings_clear_continue">Clear continue watching</string>

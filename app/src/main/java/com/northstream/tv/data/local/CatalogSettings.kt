@@ -39,6 +39,25 @@ class CatalogSettings(context: Context) {
         get() = sort(KEY_SERIES_SORT)
         set(value) = putSort(KEY_SERIES_SORT, value)
 
+    /**
+     * Whether the home screen shows the "Fortsätt titta" row for one profile.
+     *
+     * Stored per `source.id`, not per workspace: editing the server address keeps the choice.
+     * Only the visibility is stored here. The playback positions stay in
+     * [ContinueWatchingStore] and are never touched by this setting. A profile without a stored
+     * value shows the row.
+     */
+    fun showContinueWatching(sourceId: String): Boolean =
+        preferences.getBoolean(continueWatchingKey(sourceId), true)
+
+    /** Stores the home row choice for one profile. Positions are not touched. */
+    fun setShowContinueWatching(sourceId: String, visible: Boolean) {
+        preferences.edit().putBoolean(continueWatchingKey(sourceId), visible).apply()
+    }
+
+    private fun continueWatchingKey(sourceId: String): String =
+        "$KEY_SHOW_CONTINUE$sourceId"
+
     private fun sort(key: String): ContentSort =
         ContentSort.fromName(preferences.getString(key, null))
 
@@ -56,5 +75,6 @@ class CatalogSettings(context: Context) {
         private const val KEY_LIVE_SORT = "live_sort"
         private const val KEY_MOVIE_SORT = "movie_sort"
         private const val KEY_SERIES_SORT = "series_sort"
+        private const val KEY_SHOW_CONTINUE = "show_continue_"
     }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.GroupFavoritesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:44" hostname="j06otm5459" time="1.343">
+  <properties/>
+  <testcase name="a movie category is saved for movies only and not mixed up with live channels" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.304"/>
+  <testcase name="saved groups are listed in their own category and open that section filtered" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.207"/>
+  <testcase name="a saved series group is listed under series and opens that catalogue" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.22"/>
+  <testcase name="saving a series group keeps the category rail and selected row reachable by dpad" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.147"/>
+  <testcase name="an unsaved group is not marked and saving it does not touch the catalogue items" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.191"/>
+  <testcase name="saving a live group with OK stores only that group and marks it" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.17"/>
+  <testcase name="blank group is unavailable and unusual group names survive in storage" classname="com.northstream.tv.ui.GroupFavoritesTest" time="0.104"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

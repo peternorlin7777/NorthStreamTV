@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.PlaybackSessionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:48" hostname="ggd5w7099z" time="0.001">
+  <properties/>
+  <testcase name="live requests carry the channel content key and no resume position" classname="com.northstream.tv.ui.PlaybackSessionTest" time="0.0"/>
+  <testcase name="next and previous follow the provider order" classname="com.northstream.tv.ui.PlaybackSessionTest" time="0.0"/>
+  <testcase name="a session without a channel list cannot zap" classname="com.northstream.tv.ui.PlaybackSessionTest" time="0.0"/>
+  <testcase name="zapping wraps at both ends" classname="com.northstream.tv.ui.PlaybackSessionTest" time="0.0"/>
+  <testcase name="a single channel session is not treated as zappable" classname="com.northstream.tv.ui.PlaybackSessionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

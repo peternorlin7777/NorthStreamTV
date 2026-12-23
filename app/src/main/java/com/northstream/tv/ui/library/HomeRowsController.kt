@@ -35,6 +35,8 @@ internal class HomeRowsInput(
     val series: List<SeriesSummary>,
     val favorites: FavoriteKeys,
     val continueWatching: List<ContinueWatchingEntry>,
+    /** False hides the "Fortsätt titta" row; the saved positions are not touched. */
+    val showContinueWatching: Boolean = true,
 )
 
 /**
@@ -118,5 +120,6 @@ internal fun buildHomeRowsFor(
     series = input.series,
     favorites = input.favorites.asSet(),
     continueWatching = input.continueWatching,
+    showContinueWatching = input.showContinueWatching,
     checkCancelled = checkCancelled,
 )

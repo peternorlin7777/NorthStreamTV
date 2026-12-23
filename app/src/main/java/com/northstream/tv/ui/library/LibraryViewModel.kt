@@ -15,14 +15,17 @@ import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.PlaylistSource
 import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.XtreamAccount
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
@@ -83,13 +86,32 @@ class LibraryViewModel(
     private val _epg = MutableStateFlow<Loadable<EpgData>?>(null)
     val epg: StateFlow<Loadable<EpgData>?> = _epg.asStateFlow()
 
+    private val _moviePlot = MutableStateFlow<Loadable<String?>?>(null)
+
+    /** The plot of the film whose information view is open; null until a film is opened. */
+    val moviePlot: StateFlow<Loadable<String?>?> = _moviePlot.asStateFlow()
+    private var plotMovieId: String? = null
+
+    /** The one request that may still be running; a new film cancels the previous one. */
+    private var plotJob: Job? = null
+
+    /** The last fetched description, kept as one string for the catalog hero. */
+    private var lastPlotMovieId: String? = null
+    private var lastPlot: String? = null
+
     /** How many catalogs are being read or downloaded right now. */
     private val activeCatalogLoads = MutableStateFlow(0)
 
-    /** True while a catalog the viewer asked for is being loaded. */
-    val catalogsLoading: StateFlow<Boolean> = activeCatalogLoads
-        .map { it > 0 }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** True while one refresh of all three catalogs is running. */
+    private val refreshRunning = MutableStateFlow(false)
+
+    /** One load per section, shared by startup, retries, manual refresh and interval changes. */
+    private val loadingSections = ConcurrentHashMap.newKeySet<CatalogLoad>()
+
+    /** True while any catalog is loading or a full refresh is running. */
+    val catalogsLoading: StateFlow<Boolean> = combine(activeCatalogLoads, refreshRunning) { loads, refreshing ->
+        loads > 0 || refreshing
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private var liveStarted = false
     private var moviesStarted = false
@@ -128,16 +150,22 @@ class LibraryViewModel(
      * lines stay until the new answer replaces them, so a failed download keeps the old content.
      */
     fun refreshCatalogs() {
-        viewModelScope.launch {
+        // One refresh at a time. The claim is synchronous, so a double press in the same frame
+        // cannot start two downloads, and an interval change cannot start a second one.
+        if (refreshRunning.value || activeCatalogLoads.value > 0) return
+        if (!refreshRunning.compareAndSet(false, true)) return
+        val job = viewModelScope.launch {
             maintenance?.expire(source)
             _catalogFetchedAt.value = maintenance?.lastFetchedAt(source)
             liveStarted = true
             moviesStarted = true
             seriesStarted = true
-            loadLive()
-            loadMovies()
-            loadSeries()
+            // Wait for all three so the lock covers the whole refresh, not only its start.
+            listOfNotNull(loadLive(), loadMovies(), loadSeries()).joinAll()
         }
+        // Runs also when a profile switch cancels the scope before the block starts, so the
+        // lock is never left behind.
+        job.invokeOnCompletion { refreshRunning.value = false }
     }
 
     /**
@@ -146,6 +174,8 @@ class LibraryViewModel(
      */
     fun refreshCatalogsIfStale() {
         viewModelScope.launch {
+            // A refresh that is already running wins; this caller must not start a second one.
+            if (refreshRunning.value || activeCatalogLoads.value > 0) return@launch
             _catalogFetchedAt.value = maintenance?.lastFetchedAt(source)
             if (maintenance?.isStale(source) == true) refreshCatalogs()
         }
@@ -234,6 +264,16 @@ class LibraryViewModel(
 
     fun refreshGuide() = loadGuide(force = true)
 
+    /**
+     * Forgets the loaded guide, so the next guide view asks the provider again ("Rensa EPG" in the
+     * sources menu). The catalog and EPG caches on disk are not touched.
+     */
+    fun clearGuide() {
+        guideWindow = null
+        guideLoadedAtMillis = 0L
+        _guide.value = null
+    }
+
     fun selectGuideChannel(channel: Channel) {
         _guideChannel.value = channel
         loadEpg(channel)
@@ -243,17 +283,82 @@ class LibraryViewModel(
         _guideChannel.value?.let { loadEpg(it) }
     }
 
-    private fun loadLive() = launchCatalog(_live) {
+    private fun loadLive() = launchCatalog(CatalogLoad.LIVE, _live) {
         val playlist = repository.live(source)
-        CatalogData(categories = playlist.categories, items = playlist.channels)
+        CatalogData(
+            categories = playlist.categories,
+            items = playlist.channels,
+            servedFromCache = playlist.servedFromCache,
+        )
     }
 
-    private fun loadMovies() = launchCatalog(_movies) {
+    private fun loadMovies() = launchCatalog(CatalogLoad.MOVIES, _movies) {
         val catalog = repository.movies(source)
-        CatalogData(categories = catalog.categories, items = catalog.items)
+        CatalogData(
+            categories = catalog.categories,
+            items = catalog.items,
+            truncated = catalog.truncated,
+            outOfMemory = catalog.outOfMemory,
+            servedFromCache = catalog.servedFromCache,
+        )
     }
 
-    private fun loadSeries() = launchCatalog(_series) {
+    /**
+     * The plot of one film, fetched from `get_vod_info` when the viewer opens it.
+     *
+     * Nothing is read before this point: the catalog row carries no description. A panel without
+     * the endpoint, or an answer without a plot, resolves to `Ready(null)` - the pane then shows
+     * the metadata it already has and leaves the description out, with no empty box and no error.
+     * The answer is kept only while that film is the open one, so a slow reply for a film the
+     * viewer has left cannot fill the next pane.
+     */
+    fun loadMoviePlot(movie: Movie) {
+        val shown = _moviePlot.value
+        if (plotMovieId == movie.id && shown is Loadable.Ready) return
+        if (plotMovieId == movie.id && shown is Loadable.Loading && plotJob?.isActive == true) return
+        // A reply for the film the viewer already left is never useful; stop it instead of
+        // letting it run and throw its answer away.
+        plotJob?.cancel()
+        plotMovieId = movie.id
+        _moviePlot.value = Loadable.Loading
+        plotJob = viewModelScope.launch {
+            val loaded = try {
+                Loadable.Ready(repository.moviePlot(source, movie))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Loadable.Ready(null)
+            }
+            if (plotMovieId != movie.id) return@launch
+            _moviePlot.value = loaded
+            lastPlotMovieId = movie.id
+            lastPlot = loaded.value
+        }
+    }
+
+    /**
+     * The description already fetched for the film the catalog hero is showing.
+     *
+     * Null for every other film: this is one string from the last opened film, not a plot on the
+     * catalog rows. The hero can show a description the viewer has already read without another
+     * request and without the memory cost the catalog row used to carry.
+     */
+    fun plotFor(movie: Movie): String? = if (movie.id == lastPlotMovieId) lastPlot else null
+
+    /**
+     * Drops the open film's description and cancels a request that is still running.
+     *
+     * The last fetched description is kept: it is a single string, and it is what lets the
+     * catalog hero show the text the viewer just read.
+     */
+    fun closeMoviePlot() {
+        plotJob?.cancel()
+        plotJob = null
+        plotMovieId = null
+        _moviePlot.value = null
+    }
+
+    private fun loadSeries() = launchCatalog(CatalogLoad.SERIES, _series) {
         val catalog = repository.series(source)
         CatalogData(categories = catalog.categories, items = catalog.items)
     }
@@ -282,16 +387,26 @@ class LibraryViewModel(
      * A catalog load, counted so the refresh button shows *Hämtar…* only while something really
      * runs — a catalog that has not been asked for is not a catalog that is loading.
      */
-    private fun <T> launchCatalog(target: MutableStateFlow<Loadable<T>>, block: suspend () -> T) {
+    private fun <T> launchCatalog(
+        section: CatalogLoad,
+        target: MutableStateFlow<Loadable<T>>,
+        block: suspend () -> T,
+    ): Job? {
+        // A second caller for the same section is a no-op, so two writers can never share the
+        // same cache files and one section can never be loaded twice at once.
+        if (!loadingSections.add(section)) return null
         target.value = Loadable.Loading
         activeCatalogLoads.update { it + 1 }
-        viewModelScope.launch {
-            try {
-                target.value = load(block)
-            } finally {
-                activeCatalogLoads.update { it - 1 }
-            }
+        val job = viewModelScope.launch {
+            target.value = load(block)
         }
+        // A cancelled scope never starts the block; the completion handler still runs and
+        // releases the section.
+        job.invokeOnCompletion {
+            activeCatalogLoads.update { it - 1 }
+            loadingSections.remove(section)
+        }
+        return job
     }
 
     private suspend fun <T> load(block: suspend () -> T): Loadable<T> = try {
@@ -354,6 +469,9 @@ internal fun guideNeedsRefresh(
     if (nowMillis >= window.endMillis - GUIDE_REFRESH_MARGIN_MS) return true
     return nowMillis - loadedAtMillis >= GUIDE_MAX_AGE_MS
 }
+
+/** One catalog section; the single-flight key for its load. */
+private enum class CatalogLoad { LIVE, MOVIES, SERIES }
 
 class LibraryViewModelFactory(
     private val source: PlaylistSource,

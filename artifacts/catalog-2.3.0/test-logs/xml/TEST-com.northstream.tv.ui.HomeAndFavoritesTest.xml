@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.HomeAndFavoritesTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:24" hostname="ggd5w7099z" time="3.3">
+  <properties/>
+  <testcase name="the category chips replace the mixed all filter" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.118"/>
+  <testcase name="favourites row on home appears after favouriting a channel in live" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.225"/>
+  <testcase name="home row shortcut opens the matching section" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.337"/>
+  <testcase name="continue watching row resumes the movie with its content key" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.141"/>
+  <testcase name="continue watching row reopens a series episode and resumes it" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.24"/>
+  <testcase name="removing a favourite in its category persists" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.398"/>
+  <testcase name="home hides the newest row when the provider sends no added dates" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.217"/>
+  <testcase name="home shows a newest movies row only with added dates" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.485"/>
+  <testcase name="home without content shows the empty state instead of the header shortcut" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.143"/>
+  <testcase name="favourites remain after switching sections and are persisted per profile" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.187"/>
+  <testcase name="favourites view splits the starred items into channels movies and series" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.242"/>
+  <testcase name="an empty catalogue explains itself in the favourites view" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.187"/>
+  <testcase name="the workspace opens on the favourites section" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.208"/>
+  <testcase name="the section rail is navigable with the d-pad" classname="com.northstream.tv.ui.HomeAndFavoritesTest" time="0.167"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

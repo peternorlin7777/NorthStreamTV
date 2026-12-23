@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.SingleProfileStartTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:48:00" hostname="ggd5w7099z" time="28.253">
+  <properties/>
+  <testcase name="deleting one of two profiles lands on the list instead of the remaining one" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.435"/>
+  <testcase name="the first start after installation shows the setup, never a profile" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.089"/>
+  <testcase name="two profiles keep the phone on the profile list" classname="com.northstream.tv.ui.SingleProfileStartTest" time="3.144"/>
+  <testcase name="an empty install starts on the welcome screen" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.673"/>
+  <testcase name="one m3u profile opens the browser it would have been clicked into" classname="com.northstream.tv.ui.SingleProfileStartTest" time="1.91"/>
+  <testcase name="two profiles start on the list and both cards are offered" classname="com.northstream.tv.ui.SingleProfileStartTest" time="1.644"/>
+  <testcase name="one profile opens straight into the phone library" classname="com.northstream.tv.ui.SingleProfileStartTest" time="1.659"/>
+  <testcase name="system back from the auto-opened phone profile shows the list" classname="com.northstream.tv.ui.SingleProfileStartTest" time="1.987"/>
+  <testcase name="a recreation is not a cold start and shows the profile list" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.129"/>
+  <testcase name="a cold restart opens the only profile again" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.179"/>
+  <testcase name="deleting the only profile returns to the welcome screen and its data is gone" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.467"/>
+  <testcase name="back from the auto-opened profile shows the list and stays there" classname="com.northstream.tv.ui.SingleProfileStartTest" time="2.138"/>
+  <testcase name="one xtream profile opens straight into the library" classname="com.northstream.tv.ui.SingleProfileStartTest" time="1.796"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

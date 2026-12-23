@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.SettingsAddProfileTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:33:15" hostname="j06otm5459" time="9.473">
+  <properties/>
+  <testcase name="adding an m3u profile from the phone settings stays in settings" classname="com.northstream.tv.ui.SettingsAddProfileTest" time="1.869"/>
+  <testcase name="adding an xtream profile from the phone settings does not open it" classname="com.northstream.tv.ui.SettingsAddProfileTest" time="2.027"/>
+  <testcase name="adding an m3u profile from the television settings stays in settings" classname="com.northstream.tv.ui.SettingsAddProfileTest" time="1.839"/>
+  <testcase name="adding an xtream profile from the television settings does not open it" classname="com.northstream.tv.ui.SettingsAddProfileTest" time="1.933"/>
+  <testcase name="settings offers both add forms on the television" classname="com.northstream.tv.ui.SettingsAddProfileTest" time="1.805"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

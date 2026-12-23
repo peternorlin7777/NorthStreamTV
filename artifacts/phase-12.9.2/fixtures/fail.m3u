@@ -1,0 +1,4 @@
+#EXTM3U
+# NorthStream TV – device check fixture: one channel whose stream cannot be opened.
+#EXTINF:-1 tvg-id="check.dead" tvg-name="Dead Stream" group-title="Check",Dead Stream
+http://10.0.2.2:9/dead.ts

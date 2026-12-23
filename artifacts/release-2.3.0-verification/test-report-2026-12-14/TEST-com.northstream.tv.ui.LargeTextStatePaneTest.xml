@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.LargeTextStatePaneTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:50" hostname="j06otm5459" time="0.444">
+  <properties/>
+  <testcase name="endOfTheMessageCanBeScrolledIntoViewAtDoubleText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.044"/>
+  <testcase name="emptyPaneKeepsItsMessageAndHintAtDoubleText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.037"/>
+  <testcase name="actionRowSitsBelowTheViewportAtOneAndAHalfText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.052"/>
+  <testcase name="retryStaysVisibleAtNormalText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.051"/>
+  <testcase name="retryStaysVisibleAtOneAndAHalfText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.059"/>
+  <testcase name="actionRowSitsBelowTheViewportAtNormalText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.039"/>
+  <testcase name="paneInsideAnUnboundedListDoesNotCollapse" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.046"/>
+  <testcase name="retryStaysVisibleAtDoubleTextWithAVeryLongMessage" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.042"/>
+  <testcase name="wrappedActionRowStaysInsideTheCardAtDoubleText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.036"/>
+  <testcase name="actionRowSitsBelowTheViewportAtDoubleText" classname="com.northstream.tv.ui.LargeTextStatePaneTest" time="0.038"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -451,7 +451,7 @@ private fun buildEntries(
                         ?: movie.groupTitle.takeIf { it.isNotBlank() },
                     imageUrl = movie.logoUrl,
                     poster = true,
-                    request = PlaybackRequests.movie(movie),
+                    request = PlaybackRequests.movie(source, movie),
                 )
             }
 

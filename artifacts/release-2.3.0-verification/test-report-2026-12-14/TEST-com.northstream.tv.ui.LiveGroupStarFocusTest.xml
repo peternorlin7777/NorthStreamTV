@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.LiveGroupStarFocusTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:57" hostname="j06otm5459" time="0.697">
+  <properties/>
+  <testcase name="markingKeepsTheFocusedStarInTheRailAtOneAndAHalfText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.066"/>
+  <testcase name="markingKeepsTheFocusedStarInTheRailAtDoubleText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.074"/>
+  <testcase name="unmarkingKeepsTheFocusedStarInTheRailAtNormalText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.085"/>
+  <testcase name="markingTheLastGroupKeepsItsStarInTheRailAtNormalText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.147"/>
+  <testcase name="markingTwoGroupsInARowKeepsTheFocusInTheRail" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.105"/>
+  <testcase name="markingKeepsTheFocusedStarInTheRailAtNormalText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.084"/>
+  <testcase name="unmarkingKeepsTheFocusedStarInTheRailAtOneAndAHalfText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.073"/>
+  <testcase name="unmarkingKeepsTheFocusedStarInTheRailAtDoubleText" classname="com.northstream.tv.ui.LiveGroupStarFocusTest" time="0.063"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

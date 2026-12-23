@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.perf.PerformanceBaselineTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:24" hostname="j06otm5459" time="5.451">
+  <properties/>
+  <testcase name="buildHomeRows scales with the catalog size" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="2.418"/>
+  <testcase name="home rows leave the composing thread" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="0.474"/>
+  <testcase name="library view models are not kept for profiles that were left" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="1.342"/>
+  <testcase name="buildHomeRows is re-run when only the favourites change" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="0.099"/>
+  <testcase name="reopening a profile reads its catalogues from the stored copy" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="0.531"/>
+  <testcase name="local stores read during composition" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="0.486"/>
+  <testcase name="catalog filter and sort pass over a large catalog" classname="com.northstream.tv.perf.PerformanceBaselineTest" time="0.101"/>
+  <system-out><![CDATA[PERF buildHomeRows titles=100 favourites=10 median=1.712ms p90=4.919ms min=1.337ms max=17.152ms n=30
+PERF buildHomeRows titles=500 favourites=10 median=2.281ms p90=2.581ms min=1.915ms max=12.243ms n=30
+PERF buildHomeRows titles=1000 favourites=10 median=2.064ms p90=2.285ms min=1.499ms max=4.251ms n=30
+PERF buildHomeRows titles=5000 favourites=10 median=7.768ms p90=9.699ms min=4.792ms max=18.674ms n=30
+PERF buildHomeRows titles=5000 favourites=0 median=8.508ms p90=12.042ms min=7.066ms max=14.242ms n=30
+PERF buildHomeRows titles=5000 favourites=20 median=7.181ms p90=7.473ms min=6.711ms max=13.823ms n=30
+PERF buildHomeRows titles=5000 favourites=200 median=4.56ms p90=5.692ms min=4.377ms max=7.32ms n=30
+PERF homeRows UI-thread build titles=5000 (8.5.2C) median=4.528ms p90=4.888ms min=4.234ms max=5.185ms n=30
+PERF homeRows submit on the UI thread titles=5000 median=0.052ms p90=0.063ms min=0.036ms max=0.074ms n=30
+PERF homeRows total until published titles=5000 median=6.055ms p90=9.027ms min=4.677ms max=11.586ms n=30
+PERF ViewModelStore fields=map:java.util.Map
+PERF viewmodels after profile a: [profile_view_model_stores] pane_nodes=0
+PERF viewmodels after profile b: [profile_view_model_stores] pane_nodes=0
+PERF viewmodels after profile c: [profile_view_model_stores] pane_nodes=0
+PERF viewmodels retained=1 keys=[profile_view_model_stores]
+PERF buildHomeRows titles=1000 favourites=10 (first build) median=0.685ms p90=0.735ms min=0.552ms max=0.78ms n=30
+PERF buildHomeRows titles=1000 favourites=11 (after one toggle) median=0.519ms p90=0.529ms min=0.488ms max=0.58ms n=30
+PERF profile reopen movies=5000 from stored copy median=16.689ms p90=20.163ms min=5.233ms max=33.099ms n=30
+PERF FavoritesStore.load favourites=200 median=0.006ms p90=0.006ms min=0.005ms max=0.033ms n=200
+PERF ContinueWatchingStore payload chars=2942
+PERF ContinueWatchingStore.resumable entries=20 median=0.083ms p90=0.099ms min=0.075ms max=0.402ms n=200
+PERF ContinueWatchingStore.load entries=20 median=0.079ms p90=0.088ms min=0.073ms max=0.19ms n=200
+PERF CatalogSettings read (interval + sort) median=0.002ms p90=0.002ms min=0.002ms max=0.013ms n=200
+PERF catalog filter+sort 5000 items median=1.187ms p90=1.971ms min=1.023ms max=2.079ms n=30
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

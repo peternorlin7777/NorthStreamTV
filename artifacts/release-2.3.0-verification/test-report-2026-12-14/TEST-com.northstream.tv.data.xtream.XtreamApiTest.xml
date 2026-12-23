@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.xtream.XtreamApiTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:29:13" hostname="j06otm5459" time="8.029">
+  <properties/>
+  <testcase name="a blank live channel answer is reported as an empty response" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="1.34"/>
+  <testcase name="epg uses the short listing endpoint with stream id and limit" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.006"/>
+  <testcase name="live categories and channels are fetched concurrently" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.049"/>
+  <testcase name="http errors become readable messages without credentials" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="1.294"/>
+  <testcase name="html responses are reported as a wrong address" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.006"/>
+  <testcase name="profile without credentials is rejected before any request" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.003"/>
+  <testcase name="series and series detail are fetched" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.093"/>
+  <testcase name="profile without a password explains what to do" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.003"/>
+  <testcase name="epg without any listings returns an empty list instead of failing" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.047"/>
+  <testcase name="invalid json is reported as an unexpected answer" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.006"/>
+  <testcase name="movies and their categories are fetched" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.049"/>
+  <testcase name="an empty array is a real empty live catalog" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.047"/>
+  <testcase name="a blank series answer is reported as an empty response" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="1.28"/>
+  <testcase name="a blank category answer is reported as an empty response" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.004"/>
+  <testcase name="account info is fetched without an action and verified" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.004"/>
+  <testcase name="epg falls back to the data table when short epg is not supported" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="1.123"/>
+  <testcase name="an empty array is a real empty series catalog" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="0.045"/>
+  <testcase name="timeouts are reported as timeouts" classname="com.northstream.tv.data.xtream.XtreamApiTest" time="2.624"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 14, 2026 9:29:19 AM okhttp3.mockwebserver.MockWebServer$SocketHandler handle
+WARNING: MockWebServer[42513] connection from /127.0.0.1 didn't make a request
+Dec 14, 2026 9:29:20 AM okhttp3.mockwebserver.MockWebServer$SocketHandler handle
+WARNING: MockWebServer[42513] connection from /127.0.0.1 didn't make a request
+Dec 14, 2026 9:29:21 AM okhttp3.mockwebserver.MockWebServer$SocketHandler handle
+WARNING: MockWebServer[42513] connection from /127.0.0.1 didn't make a request
+]]></system-err>
+</testsuite>

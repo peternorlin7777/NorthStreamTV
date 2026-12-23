@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.MovieDetailTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:43:47" hostname="ggd5w7099z" time="1.384">
+  <properties/>
+  <testcase name="the catalog opens the information view instead of starting playback" classname="com.northstream.tv.ui.MovieDetailTest" time="0.168"/>
+  <testcase name="the information view shows metadata that the provider sent" classname="com.northstream.tv.ui.MovieDetailTest" time="0.158"/>
+  <testcase name="a resume position stored while the information view is open is shown" classname="com.northstream.tv.ui.MovieDetailTest" time="0.144"/>
+  <testcase name="playback starts from the information view" classname="com.northstream.tv.ui.MovieDetailTest" time="0.136"/>
+  <testcase name="favourite is stored per profile from the information view" classname="com.northstream.tv.ui.MovieDetailTest" time="0.126"/>
+  <testcase name="missing metadata is explained instead of invented" classname="com.northstream.tv.ui.MovieDetailTest" time="0.13"/>
+  <testcase name="back returns to the same filtered catalog with focus on the movie" classname="com.northstream.tv.ui.MovieDetailTest" time="0.419"/>
+  <testcase name="a saved position is offered and resumes from the information view" classname="com.northstream.tv.ui.MovieDetailTest" time="0.102"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

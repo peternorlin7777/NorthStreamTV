@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.SourcesOneColumnInteractionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:34:36" hostname="j06otm5459" time="9.722">
+  <properties/>
+  <testcase name="the demo action works in the stacked layout" classname="com.northstream.tv.ui.SourcesOneColumnInteractionTest" time="1.92"/>
+  <testcase name="dpad walks from the actions down to the profile card" classname="com.northstream.tv.ui.SourcesOneColumnInteractionTest" time="2.014"/>
+  <testcase name="the M3U form opens in the stacked layout" classname="com.northstream.tv.ui.SourcesOneColumnInteractionTest" time="1.889"/>
+  <testcase name="a saved profile opens and can be deleted in the stacked layout" classname="com.northstream.tv.ui.SourcesOneColumnInteractionTest" time="1.923"/>
+  <testcase name="the Xtream form opens in the stacked layout" classname="com.northstream.tv.ui.SourcesOneColumnInteractionTest" time="1.976"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

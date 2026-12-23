@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <set name="favorites_demo1">
+        <string>group:vod|Action</string>
+        <string>group:vod|Drama</string>
+        <string>group:series|Kriminal</string>
+        <string>live:demo1_101</string>
+        <string>vod:vod_501</string>
+        <string>vod:vod_509</string>
+        <string>series:series_701</string>
+    </set>
+</map>

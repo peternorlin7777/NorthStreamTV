@@ -38,6 +38,34 @@ class XtreamCatalogStreamingTest {
         SyntheticCatalog.categories,
     )
 
+    @Test
+    fun `the reader stops at the ceiling instead of decoding the rest`() {
+        val body = buildString {
+            append('[')
+            repeat(5_000) { index ->
+                if (index > 0) append(',')
+                append("""{"stream_id":"$index","name":"Testfilm $index","container_extension":"mp4"}""")
+            }
+            append(']')
+        }
+        val bytes = body.toByteArray(Charsets.UTF_8)
+
+        val capped = ByteArrayInputStream(bytes)
+        val result = XtreamParser.parseMovieCatalog(capped, source, SyntheticCatalog.categories, limit = 10)
+        assertEquals(10, result.movies.size)
+        assertTrue(result.truncated)
+        assertTrue(
+            "the rest of a 5 000 title answer must stay unread once the ceiling is reached",
+            capped.available() > 0,
+        )
+
+        // Control: without a ceiling the same answer is read to its end.
+        val whole = ByteArrayInputStream(bytes)
+        val full = XtreamParser.parseMovieCatalog(whole, source, SyntheticCatalog.categories, limit = 5_000)
+        assertEquals(5_000, full.movies.size)
+        assertEquals(0, whole.available())
+    }
+
     // ------------------------------------------------------------ large catalogs
 
     @Test
@@ -62,16 +90,16 @@ class XtreamCatalogStreamingTest {
             assertEquals("mp4", first.containerExtension)
             assertEquals("8", first.rating)
             assertEquals("http://panel.example:8080/images/1.jpg", first.logoUrl)
-            assertEquals(
-                "http://panel.example:8080/movie/testuser/synthetic-pass/1.mp4",
-                first.streamUrl,
-            )
+            // The light row keeps the provider's id; the URL is built at playback.
+            assertEquals("1", first.providerId)
+            assertTrue(first.streamUrl.isEmpty())
 
             // Numeric and quoted stream ids, container extensions and categories all survive.
             val seventh = movies.first { it.name == "Testfilm 7" }
             assertEquals("vod_7", seventh.id)
             assertEquals("mkv", seventh.containerExtension)
-            assertTrue(seventh.streamUrl.endsWith("/7.mkv"))
+            assertEquals("7", seventh.providerId)
+            assertTrue(seventh.streamUrl.isEmpty())
 
             assertEquals("Komedi", movies.first { it.name == "Testfilm 4" }.groupTitle)
             assertEquals("Action", movies.first { it.name == "Testfilm 5" }.groupTitle)
@@ -107,10 +135,16 @@ class XtreamCatalogStreamingTest {
     // --------------------------------------------------------------- error cases
 
     @Test
-    fun `empty and blank answers mean no movies rather than an error`() {
+    fun `an empty array means no movies while a blank answer is an error`() {
         assertTrue(movies("[]").isEmpty())
-        assertTrue(movies("").isEmpty())
-        assertTrue(movies("   \n\t ").isEmpty())
+        for (blank in listOf("", "   \n\t ")) {
+            try {
+                movies(blank)
+                fail("a blank HTTP 200 body must not be an empty catalog")
+            } catch (expected: XtreamException) {
+                assertEquals(R.string.error_empty_response_for, expected.userMessage.resId)
+            }
+        }
     }
 
     @Test
@@ -185,19 +219,21 @@ class XtreamCatalogStreamingTest {
     }
 
     @Test
-    fun `out of memory is never disguised as invalid json`() {
+    fun `out of memory is reported as such, not disguised as invalid json`() {
         val exhausted = object : InputStream() {
             override fun read(): Int = throw OutOfMemoryError("simulated heap exhaustion")
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
                 throw OutOfMemoryError("simulated heap exhaustion")
         }
 
-        try {
-            XtreamParser.parseMovies(exhausted, source, SyntheticCatalog.categories)
-            fail("Expected OutOfMemoryError")
-        } catch (expected: OutOfMemoryError) {
-            assertTrue(expected.message.orEmpty().contains("simulated heap exhaustion"))
-        }
+        // The movie catalog is read with a recoverable memory guard: a real OutOfMemoryError ends
+        // the loop and comes back as an incomplete, flagged catalog. It is never rethrown as a
+        // parse error, and the caller (CachedContentRepository) keeps a working cache.
+        val parsed = XtreamParser.parseMovieCatalog(exhausted, source, SyntheticCatalog.categories)
+
+        assertTrue("the read must say the heap ran out", parsed.outOfMemory)
+        assertTrue("a partial read must be flagged as incomplete", parsed.truncated)
+        assertTrue(parsed.movies.isEmpty())
     }
 
     private class CountingInputStream(private val delegate: ByteArrayInputStream) : InputStream() {

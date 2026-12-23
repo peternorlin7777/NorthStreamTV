@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.data.local.FavoritesStoreTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-11T23:42:16" hostname="ggd5w7099z" time="1.185">
+  <properties/>
+  <testcase name="blank ids are ignored instead of creating empty keys" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.065"/>
+  <testcase name="group keys round trip and reject malformed values" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.147"/>
+  <testcase name="channels movies and series are toggled independently" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.074"/>
+  <testcase name="groups are saved per section so identical names stay separate" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.072"/>
+  <testcase name="group favourites persist after reopening the store and remain profile scoped" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.069"/>
+  <testcase name="favorites survive a new store instance" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.055"/>
+  <testcase name="groups and items of one section are counted independently" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.157"/>
+  <testcase name="toggling the same item twice removes it without duplicates" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.104"/>
+  <testcase name="kind is derived from the stored key prefix" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.086"/>
+  <testcase name="profiles keep their own favorites" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.144"/>
+  <testcase name="favorites written by older versions are still readable and toggleable" classname="com.northstream.tv.data.local.FavoritesStoreTest" time="0.204"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

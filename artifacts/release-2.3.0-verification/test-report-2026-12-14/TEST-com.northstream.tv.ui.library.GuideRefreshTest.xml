@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.library.GuideRefreshTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:25" hostname="j06otm5459" time="0.201">
+  <properties/>
+  <testcase name="an expired window is fetched again, with force" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.023"/>
+  <testcase name="the six hour boundary is exact" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="the refresh boundary is thirty minutes before the window ends" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.011"/>
+  <testcase name="a partial guide keeps the channels that have data" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="two callers make one request" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="a fresh guide is not fetched again" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="a missing guide is loaded on the first visit" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.011"/>
+  <testcase name="returning to the guide after a long time refreshes it" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="a failed load is not remembered as fresh" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="every workspace keeps its own guide freshness" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="a clock that moves backwards does not refetch" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.011"/>
+  <testcase name="a stale channel epg cannot replace the newer selection" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.014"/>
+  <testcase name="a guide without a known window is always refreshed" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <testcase name="a guide older than six hours is fetched again" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.011"/>
+  <testcase name="an expired guide stays on screen while it is fetched again" classname="com.northstream.tv.ui.library.GuideRefreshTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

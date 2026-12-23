@@ -57,8 +57,15 @@ internal object XtreamJson {
         explicitNulls = false
     }
 
+    /**
+     * Reads a complete array answer.
+     *
+     * A blank body is a failed request, not a provider without items: an interrupted or empty
+     * HTTP 200 answer must never look like a legitimate empty catalog. A real `[]` is still a
+     * legitimate empty answer and is returned as an empty array.
+     */
     fun array(body: String, @StringRes whatRes: Int): JsonArray {
-        if (body.isBlank()) return JsonArray(emptyList())
+        if (body.isBlank()) throw emptyAnswer(whatRes)
         return when (val root = parse(body, whatRes)) {
             is JsonArray -> root
             is JsonObject -> {
@@ -86,7 +93,9 @@ internal object XtreamJson {
         skipByteOrderMark(stream)
 
         when (peekFirstToken(stream)) {
-            null -> return@sequence // Blank answer: the provider has no items, not an error.
+            // A blank answer is a failed request, not a provider with zero items. A real `[]`
+            // takes the array branch below and stays a legitimate empty catalog.
+            null -> throw emptyAnswer(whatRes)
             TOKEN_HTML -> throw htmlResponse()
             TOKEN_ARRAY -> {
                 try {
@@ -141,6 +150,11 @@ internal object XtreamJson {
     )
 
     private fun htmlResponse() = XtreamException(UserMessage(R.string.error_html_response))
+
+    /** The provider answered HTTP 200 but sent nothing: a failure, never an empty catalog. */
+    private fun emptyAnswer(@StringRes whatRes: Int) = XtreamException(
+        UserMessage(R.string.error_empty_response_for, listOf(UserMessage(whatRes))),
+    )
 
     /**
      * Reads the beginning of a non-array answer and hands it to [array] so the caller gets the

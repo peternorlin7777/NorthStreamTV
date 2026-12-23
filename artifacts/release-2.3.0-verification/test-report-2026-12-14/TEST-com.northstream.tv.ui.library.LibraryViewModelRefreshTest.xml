@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.library.LibraryViewModelRefreshTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:36:40" hostname="j06otm5459" time="0.011">
+  <properties/>
+  <testcase name="an interval change cannot start a second refresh" classname="com.northstream.tv.ui.library.LibraryViewModelRefreshTest" time="0.003"/>
+  <testcase name="two profiles do not share the refresh lock" classname="com.northstream.tv.ui.library.LibraryViewModelRefreshTest" time="0.002"/>
+  <testcase name="a cancelled refresh releases the lock" classname="com.northstream.tv.ui.library.LibraryViewModelRefreshTest" time="0.001"/>
+  <testcase name="a double press starts one refresh and holds the lock until every section ends" classname="com.northstream.tv.ui.library.LibraryViewModelRefreshTest" time="0.001"/>
+  <testcase name="a failed refresh releases the lock" classname="com.northstream.tv.ui.library.LibraryViewModelRefreshTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

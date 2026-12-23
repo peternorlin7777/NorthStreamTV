@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.northstream.tv.ui.SourcesDpadFocusChainTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:34:15" hostname="j06otm5459" time="20.119">
+  <properties/>
+  <testcase name="the second profile goes back to the first and its delete control in the one-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="1.904"/>
+  <testcase name="the second profile goes back to the first and its delete control in the two-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="1.872"/>
+  <testcase name="an empty list leaves the demo where it is in the one-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="2.041"/>
+  <testcase name="an empty list leaves the demo where it is in the two-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="2.119"/>
+  <testcase name="the demo continues into the first profile and back in the one-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="2.157"/>
+  <testcase name="up and down walk the three actions in the one-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="2.155"/>
+  <testcase name="the demo continues into the first profile and back in the two-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="1.944"/>
+  <testcase name="up and down walk the three actions in the two-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="1.892"/>
+  <testcase name="deleting the focused profile leaves focus on a live control in the one-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="2.03"/>
+  <testcase name="deleting the focused profile leaves focus on a live control in the two-column layout" classname="com.northstream.tv.ui.SourcesDpadFocusChainTest" time="2.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

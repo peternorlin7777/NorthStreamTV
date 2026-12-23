@@ -70,9 +70,14 @@ class XtreamParserTest {
     }
 
     @Test
-    fun `empty response yields empty lists`() {
-        assertTrue(XtreamParser.parseCategories("").isEmpty())
+    fun `a real empty array is empty while a blank body is an error`() {
         assertTrue(XtreamParser.parseLiveStreams("[]", source, emptyList()).isEmpty())
+        try {
+            XtreamParser.parseCategories("")
+            fail("a blank HTTP 200 body must not be an empty catalog")
+        } catch (expected: XtreamException) {
+            assertEquals(R.string.error_empty_response_for, expected.userMessage.resId)
+        }
     }
 
     @Test

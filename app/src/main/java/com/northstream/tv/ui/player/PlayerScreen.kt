@@ -1,15 +1,18 @@
 package com.northstream.tv.ui.player
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.WindowManager
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -19,8 +22,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -68,16 +70,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.northstream.tv.R
 import com.northstream.tv.data.playback.PlaybackRequest
 import com.northstream.tv.playback.PlaybackController
@@ -134,6 +136,27 @@ fun PlayerScreen(
      * overlay hides itself and the whole screen can be video only. On TV the remote does that.
      */
     touchFirst: Boolean = false,
+    /**
+     * Draws the MYTVOnline+ overlay instead of the classic touch overlay: title top left, four
+     * icons top right (subtitles, PiP, settings, close), brightness/rewind/play/forward/volume in
+     * the middle, the clock and a thin grey line with a red dot at the bottom. All actions go
+     * through the same controller.
+     */
+    mytvStyle: Boolean = false,
+    /**
+     * The area the overlay keeps clear of the system, measured per edge by
+     * [rememberWindowSafePadding]: the bars, the display cutout and the gesture strips, *ignoring*
+     * whether the bars are hidden right now.
+     *
+     * The player window is edge to edge and hides the bars, which is what makes the picture fill the
+     * panel. But the window manager still reserves bands for the cutout, the navigation bar and the
+     * gesture areas, and elements drawn there are unreachable (the accessibility tree clips them,
+     * and a side gesture is taken by the system). Compose's own insets are zero while the bars are
+     * hidden, so the padding is read from the root window and combined per edge with the window's
+     * distance to the app area. On a television both are zero and the TV layout is unchanged.
+     * Exposed as a parameter so a test can hand the screen a known padding.
+     */
+    safePadding: PaddingValues = rememberWindowSafePadding(),
 ) {
     val context = LocalContext.current
     // A television is already immersive and landscape-locked by MainActivity. Only touch devices
@@ -148,6 +171,7 @@ fun PlayerScreen(
     val progressSink by rememberUpdatedState(onProgress)
 
     val state by controller.state.collectAsState()
+    val muted by controller.muted.collectAsState()
 
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionToken by remember { mutableIntStateOf(0) }
@@ -179,6 +203,7 @@ fun PlayerScreen(
     val closeFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
+    val backFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     val panelCloseFocus = remember { FocusRequester() }
     val seekRailFocus = remember { FocusRequester() }
@@ -254,10 +279,13 @@ fun PlayerScreen(
     }
 
     // Auto-hide the overlay after a few seconds. A remote key brings it back on TV; on a phone a
-    // tap on the video does the same through [toggleControls]. An open panel keeps it in place.
-    LaunchedEffect(interactionToken, touchFirst, settingsOpen, seeking) {
+    // tap on the video does the same through [toggleControls]. An open panel keeps it in place, and
+    // so does a playback failure: the error panel is what the viewer is looking at, and the X must
+    // stay beside it for as long as it is up instead of fading away under the error. The delay
+    // starts again from its normal length once the failure clears, so nothing else changes.
+    LaunchedEffect(interactionToken, touchFirst, settingsOpen, seeking, failure) {
         controlsVisible = true
-        if (settingsOpen || seeking) return@LaunchedEffect
+        if (settingsOpen || seeking || failure != null) return@LaunchedEffect
         delay(CONTROLS_HIDE_MS)
         controlsVisible = false
         // The overlay keeps the X on a television, so focus goes back there and the next remote key
@@ -473,6 +501,52 @@ fun PlayerScreen(
     ) {
         videoSurface()
 
+        if (mytvStyle) {
+            MytvPlayerOverlay(
+                request = request,
+                playing = playing,
+                buffering = buffering,
+                failureMessage = failureMessage,
+                statusMessage = statusMessage,
+                controlsVisible = controlsVisible,
+                settingsOpen = settingsOpen,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                seekable = !request.isLive && durationMs > 0 && controller.isSeekable,
+                audioTracks = state.audioTracks,
+                textTracks = state.textTracks,
+                videoScale = videoScale,
+                muted = muted,
+                onTogglePlay = {
+                    controller.togglePlay()
+                    interactionToken++
+                },
+                onSeekBy = { delta ->
+                    controller.seekBy(delta)
+                    interactionToken++
+                },
+                onSeekTo = { target ->
+                    controller.seekTo(target)
+                    interactionToken++
+                },
+                onRetry = { controller.retry() },
+                onClose = { closePlayer() },
+                onToggleSettings = {
+                    settingsOpen = !settingsOpen
+                    interactionToken++
+                },
+                onCloseSettings = {
+                    settingsOpen = false
+                    interactionToken++
+                },
+                onSelectAudio = { controller.selectAudioTrack(it) },
+                onSelectText = { controller.selectTextTrack(it) },
+                onSelectScale = { controller.setVideoScale(it) },
+                onToggleMute = { controller.setMuted(!muted) },
+                onInteraction = { interactionToken++ },
+                safePadding = safePadding,
+            )
+        } else {
         // The seek acknowledgement sits on the side that was tapped: centre-left and centre-right
         // are the only parts of the screen the title, the close button, the control bar, Media3's own
         // subtitles and the track panel leave free.
@@ -488,7 +562,7 @@ fun PlayerScreen(
                             Alignment.CenterEnd
                         },
                     )
-                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(safePadding)
                     .padding(horizontal = 40.dp),
             )
         }
@@ -498,7 +572,7 @@ fun PlayerScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(safePadding)
                     // Touch keeps the title clear of the audio and close buttons in the corner;
                     // television only has the close button there.
                     .padding(start = 24.dp, top = 18.dp, end = if (touchFirst) 148.dp else 120.dp)
@@ -537,11 +611,17 @@ fun PlayerScreen(
         // The X follows the overlay on a phone so the video can play clean; on TV it stays
         // visible for the remote. On a phone the audio button shares the corner with it: the two
         // buttons sit in one row so neither can drift into the title or the status message.
-        OverlayAlpha(visible = controlsVisible || !touchFirst) {
+        // A failure dims the whole screen from a layer drawn above this corner, so on a phone the
+        // corner is lifted over that layer while the error is up: the X is then both seen and
+        // tapped where it has always been. The television keeps its old stacking.
+        OverlayAlpha(
+            visible = controlsVisible || !touchFirst,
+            modifier = Modifier.zIndex(if (touchFirst && failure != null) 1f else 0f),
+        ) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(safePadding)
                     .padding(top = 16.dp, end = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -551,7 +631,7 @@ fun PlayerScreen(
                 if (touchFirst && failure == null) {
                     PlayerCircleButton(
                         description = stringResource(R.string.player_audio_description),
-                        onClick = {
+                        onActivate = {
                             settingsOpen = !settingsOpen
                             interactionToken++
                         },
@@ -561,7 +641,7 @@ fun PlayerScreen(
                 }
                 PlayerCircleButton(
                     description = stringResource(R.string.player_close_description),
-                    onClick = { closePlayer() },
+                    onActivate = { closePlayer() },
                     modifier = Modifier
                         .focusRequester(closeFocus)
                         // Down from the X goes straight into the control bar. A geometric search
@@ -571,9 +651,17 @@ fun PlayerScreen(
                         // the focus tree, so Right/Left walk the bar instead of jumping to the
                         // corner button. When the bar is gone the X holds the focus, so a remote
                         // key still reaches the player and can bring the bar back.
-                        .focusProperties { canFocus = !controlsVisible || failure != null }
+                        .focusProperties {
+                            canFocus = !controlsVisible || failure != null
+                            // While the error panel is up the control bar below is not composed,
+                            // so a geometric DOWN from this corner landed on the video's interop
+                            // view, which took the focus out of Compose and left the player with
+                            // no focused node at all. The X now names the panel's first button
+                            // instead, and the panel names the X back.
+                            if (failure != null) down = retryFocus
+                        }
                         .testTag("btn_close_player"),
-                    glyph = "✕",
+                    icon = painterResource(R.drawable.ic_player_close),
                 )
             }
         }
@@ -598,7 +686,7 @@ fun PlayerScreen(
                         .onSizeChanged { size ->
                             transportRowHeight = with(rowDensity) { size.height.toDp() }
                         }
-                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(safePadding)
                         .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -612,7 +700,7 @@ fun PlayerScreen(
                                 R.string.player_play_description
                             },
                         ),
-                        onClick = {
+                        onActivate = {
                             controller.togglePlay()
                             interactionToken++
                         },
@@ -670,6 +758,10 @@ fun PlayerScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    // The pill sits in the bottom corner, so it has to clear the same bands the
+                    // close button does; otherwise it would be drawn inside the navigation bar's
+                    // strip on a phone in landscape.
+                    .padding(safePadding)
                     // The control bar owns the bottom of the screen while it is visible; the pill
                     // sits above it so it never covers the time or the play head.
                     .padding(
@@ -685,7 +777,8 @@ fun PlayerScreen(
                     .clip(RoundedCornerShape(Radius.pill))
                     .background(Glass)
                     .border(1.dp, GlassEdge, RoundedCornerShape(Radius.pill))
-                    .padding(horizontal = Space.lg, vertical = Space.sm),
+                    .padding(horizontal = Space.lg, vertical = Space.sm)
+                    .testTag("player_buffering_pill"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
@@ -708,11 +801,15 @@ fun PlayerScreen(
                 style = Type.caption.copy(color = AccentSoft),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
+                    // Same safe geometry as the rest of the overlay: the notice keeps out of the
+                    // navigation bar's strip and the bottom gesture area too.
+                    .padding(safePadding)
                     .padding(start = Space.xl, bottom = 96.dp)
                     .clip(RoundedCornerShape(Radius.pill))
                     .background(Glass)
                     .border(1.dp, GlassEdge, RoundedCornerShape(Radius.pill))
-                    .padding(horizontal = Space.lg, vertical = Space.sm),
+                    .padding(horizontal = Space.lg, vertical = Space.sm)
+                    .testTag("player_status_message"),
             )
         }
 
@@ -742,7 +839,7 @@ fun PlayerScreen(
                 closeFocus = panelCloseFocus,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(safePadding)
                     .padding(end = 24.dp),
             )
         }
@@ -790,6 +887,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .padding(safePadding)
                         .padding(horizontal = 24.dp, vertical = 18.dp),
                 )
             }
@@ -799,7 +897,10 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xF2000000)),
+                    .background(Color(0xF2000000))
+                    // The error panel is centred, but on a phone with a bar shown its card must
+                    // not slide under the system bars either.
+                    .padding(safePadding),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
@@ -827,6 +928,11 @@ fun PlayerScreen(
                         style = Type.caption,
                         textAlign = TextAlign.Center,
                     )
+                    // The panel is the only thing on screen while the error is up, so its two
+                    // buttons name each other and close the ring: DOWN walks Try again → Back,
+                    // UP walks Back → Try again → the X, and LEFT/RIGHT stay on the button. A
+                    // geometric search from here used to fall through to the video surface or to
+                    // nothing, and the remote was left without a focused node.
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -837,23 +943,42 @@ fun PlayerScreen(
                             variant = ButtonVariant.PRIMARY,
                             modifier = Modifier
                                 .focusRequester(retryFocus)
+                                .focusProperties {
+                                    up = closeFocus
+                                    down = backFocus
+                                    left = retryFocus
+                                    right = retryFocus
+                                }
                                 .testTag("btn_retry_playback"),
                         )
                         TvButton(
                             label = stringResource(R.string.back),
                             onClick = { closePlayer() },
                             variant = ButtonVariant.GHOST,
-                            modifier = Modifier.testTag("btn_playback_back"),
+                            modifier = Modifier
+                                .focusRequester(backFocus)
+                                .focusProperties {
+                                    up = retryFocus
+                                    down = backFocus
+                                    left = backFocus
+                                    right = backFocus
+                                }
+                                .testTag("btn_playback_back"),
                         )
                     }
                 }
             }
         }
+        }
     }
 }
 
 @Composable
-private fun OverlayAlpha(visible: Boolean, content: @Composable BoxScope.() -> Unit) {
+private fun OverlayAlpha(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         label = "playerOverlayAlpha",
@@ -865,7 +990,7 @@ private fun OverlayAlpha(visible: Boolean, content: @Composable BoxScope.() -> U
     // that is not in the tree yet makes the focus search throw.
     if (visible || alpha > 0.01f) {
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .graphicsLayer { this.alpha = alpha },
             content = content,
@@ -1047,16 +1172,18 @@ private fun PlayerControls(
  * A round overlay button: the close button's recipe, shared by all three touch buttons.
  *
  * 52 dp is a comfortable thumb target, the glass surface belongs to the overlay, and the focus ring
- * is kept for remotes and keyboards on touch devices. [icon] draws a vector; [glyph] is the text
- * fallback the X uses, so its look on the television does not change.
+ * is kept for remotes and keyboards on touch devices. [icon] draws a vector, so the button has no
+ * text child: a text inside it would be its own accessibility node and the button's name and action
+ * would then be read from two nodes instead of one.
  */
 @Composable
 private fun PlayerCircleButton(
     description: String,
-    onClick: () -> Unit,
+    // Not `onClick`: inside `semantics` that name is the accessibility action, and the parameter
+    // would shadow it.
+    onActivate: () -> Unit,
+    icon: Painter,
     modifier: Modifier = Modifier,
-    icon: Painter? = null,
-    glyph: String? = null,
 ) {
     val shape = CircleShape
     var focused by remember { mutableStateOf(false) }
@@ -1083,35 +1210,29 @@ private fun PlayerCircleButton(
                     event.key == Key.Enter ||
                     event.key == Key.NumPadEnter
                 if (activate && event.type == KeyEventType.KeyUp) {
-                    onClick()
+                    onActivate()
                     true
                 } else {
                     false
                 }
             }
-            .clickable(onClick = onClick)
-            // After `clickable`, so the click node itself is the focus target: the requester can
-            // reach it and OK reaches `onClick` instead of stopping at a bare focus node.
+            .clickable(onClick = onActivate)
+            // In the same chain as `clickable`, so the name and the click action reach one
+            // accessibility node: `clickable` supplies the click action and this adds the name to
+            // the same node. The face of the button is an icon and not a text for the same reason:
+            // a text child carries semantics of its own, and the name then lands on a node of its
+            // own below the clickable one.
+            // `focusable` keeps the focus target of this button, also in touch mode where
+            // `clickable` alone does not make it focusable.
             .focusable()
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) {
-            Image(
-                painter = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        } else {
-            Text(
-                text = glyph.orEmpty(),
-                style = TextStyle(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                ),
-            )
-        }
+        Image(
+            painter = icon,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
@@ -1243,3 +1364,146 @@ internal fun timelineClearance(rowHeight: Dp): Dp =
 private const val TIMELINE_CONFIRM_MS = 1_500L
 private const val SKIP_MS = 10_000L
 private const val PROGRESS_SAVE_INTERVAL_MS = 10_000L
+
+/**
+ * Everything that can hide or swallow part of the player: the bars, the cutout and - unlike
+ * `WindowInsets.safeDrawing` - the gesture strips on the sides and at the bottom. The strips exist
+ * whether or not the bars are hidden, so they have to be asked for explicitly; `safeDrawing` is
+ * zero in this fullscreen window and was the reason the close button ended up in the navigation
+ * bar's band in the first place.
+ */
+private val SAFE_INSET_TYPES: Int = WindowInsetsCompat.Type.systemBars() or
+    WindowInsetsCompat.Type.displayCutout() or
+    WindowInsetsCompat.Type.systemGestures() or
+    WindowInsetsCompat.Type.mandatorySystemGestures()
+
+/**
+ * How far the overlay has to keep from each window edge, in pixels.
+ *
+ * Coordinates: [viewBounds] and [frameBounds] are both in **display pixels**. [viewBounds] is the
+ * player view's own rectangle on the display (`getLocationOnScreen` plus its measured size);
+ * [frameBounds] is the frame the platform counts as visible for this window, as
+ * `View.getWindowVisibleDisplayFrame` reports it. [insets] are **window-relative** distances: how
+ * far each system area reaches inwards from the window's own edge.
+ *
+ * Both sources describe the same band from different ends, so they are combined with `maxOf` per
+ * edge - never added. A window that starts after a display cutout reports no left inset (the window
+ * already excludes it) but sits to the right of its visible frame; a window underneath a hidden
+ * navigation bar reports a right inset but no frame gap. Taking the larger value per edge covers
+ * both, and a sum would double count every band the two agree on - which is what a symmetric
+ * "add the left offset to the right edge" does.
+ *
+ * Measuring each edge against its own display edge is what keeps the overlay centred: a window in
+ * the right half of a split screen has a large offset on the left but none on the right, so the
+ * right edge stays untouched instead of gaining the left side's margin.
+ *
+ * Two things are handled here rather than at the call site, because both are geometry:
+ *
+ *  - **A view that has not been measured yet has no usable rectangle.** When the width or the
+ *    height is zero the function returns `null` and the caller keeps the padding it already has.
+ *    Computing from a 0x0 rectangle would mean "the frame extends 2204 px past the view", i.e. a
+ *    right margin as wide as the screen for the first frame; the next layout pass asks again.
+ *  - **The visible frame is intersected with the view before any distance is measured.** A frame
+ *    that reaches past the view (a different coordinate space, a window the platform describes
+ *    wider than it really is) is clipped to the view, so every gap is a distance *inside* the view
+ *    by construction and can never become thousands of pixels. A frame that does not overlap the
+ *    view at all, or that is empty, counts as unknown: then only the window's own insets apply.
+ *    The intersection is geometry, not a magic pixel ceiling - it never hides a wrong coordinate
+ *    system, it removes the part of the frame that is not inside the thing being padded.
+ */
+internal fun safeAreaPaddingPx(
+    viewBounds: IntArray,
+    insets: IntArray,
+    frameBounds: IntArray?,
+): IntArray? {
+    // Not measured yet: 0x0 (or inside-out) rectangle. Nothing may be published from it.
+    if (viewBounds[2] - viewBounds[0] <= 0 || viewBounds[3] - viewBounds[1] <= 0) return null
+
+    // Clip the visible frame to the view, and treat a non-overlapping or empty result as unknown.
+    val frame = frameBounds?.let {
+        val left = maxOf(it[0], viewBounds[0])
+        val top = maxOf(it[1], viewBounds[1])
+        val right = minOf(it[2], viewBounds[2])
+        val bottom = minOf(it[3], viewBounds[3])
+        if (right <= left || bottom <= top) null else intArrayOf(left, top, right, bottom)
+    }
+
+    val left = maxOf(insets[0], frame?.let { it[0] - viewBounds[0] } ?: 0)
+    val top = maxOf(insets[1], frame?.let { it[1] - viewBounds[1] } ?: 0)
+    val right = maxOf(insets[2], frame?.let { viewBounds[2] - it[2] } ?: 0)
+    val bottom = maxOf(insets[3], frame?.let { viewBounds[3] - it[3] } ?: 0)
+    return intArrayOf(
+        left.coerceAtLeast(0),
+        top.coerceAtLeast(0),
+        right.coerceAtLeast(0),
+        bottom.coerceAtLeast(0),
+    )
+}
+
+/**
+ * The frame the window can show content in, in display pixels, or null while the view has no window.
+ *
+ * `getWindowVisibleDisplayFrame` is the public description of where this window's content is
+ * actually visible: it excludes what the platform reserves above the window (a cutout, a bar, the
+ * keyboard) and is reported in display coordinates, so it can be compared edge by edge with
+ * `getLocationOnScreen`. `Configuration.windowConfiguration.bounds` would be the direct answer, but
+ * the type of that field is not part of the public SDK.
+ */
+private fun windowFrameOnScreen(view: View): IntArray? {
+    val frame = Rect()
+    view.getWindowVisibleDisplayFrame(frame)
+    if (frame.isEmpty) return null
+    return intArrayOf(frame.left, frame.top, frame.right, frame.bottom)
+}
+
+/**
+ * The padding the player overlay keeps from the system, measured per edge from the visible frame and
+ * the window's own insets (see [safeAreaPaddingPx]).
+ *
+ * Read on every layout pass instead of through a window-insets listener, so Compose keeps its own
+ * insets untouched; the values only change when the window is laid out again (rotation, resize, a
+ * changed bar configuration), which is exactly when this runs. Because the insets are read with
+ * `getInsetsIgnoringVisibility`, a transient bar swiped into view does not move the overlay.
+ */
+@Composable
+internal fun rememberWindowSafePadding(): PaddingValues {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    var padding by remember { mutableStateOf(PaddingValues(0.dp)) }
+    DisposableEffect(view, density) {
+        fun update() {
+            // Before the first layout the view has no size, and a rectangle built from 0x0 would
+            // turn the whole display into a margin. Keep what we have and wait: the global layout
+            // listener below runs again as soon as the view has been measured.
+            if (view.width <= 0 || view.height <= 0) return
+            val windowInsets = ViewCompat.getRootWindowInsets(view) ?: return
+            val safe = windowInsets.getInsetsIgnoringVisibility(SAFE_INSET_TYPES)
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            val px = safeAreaPaddingPx(
+                viewBounds = intArrayOf(
+                    location[0],
+                    location[1],
+                    location[0] + view.width,
+                    location[1] + view.height,
+                ),
+                insets = intArrayOf(safe.left, safe.top, safe.right, safe.bottom),
+                frameBounds = windowFrameOnScreen(view),
+            ) ?: return
+            padding = with(density) {
+                PaddingValues(
+                    start = px[0].toDp(),
+                    top = px[1].toDp(),
+                    end = px[2].toDp(),
+                    bottom = px[3].toDp(),
+                )
+            }
+        }
+        update()
+        val tree = view.viewTreeObserver
+        val listener = ViewTreeObserver.OnGlobalLayoutListener { update() }
+        tree.addOnGlobalLayoutListener(listener)
+        onDispose { tree.removeOnGlobalLayoutListener(listener) }
+    }
+    return padding
+}

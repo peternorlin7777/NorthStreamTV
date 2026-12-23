@@ -1,0 +1,20 @@
+#EXTM3U
+# NorthStream TV – phase 12.9.3 check playlist: three groups, three channels each.
+#EXTINF:-1 tvg-id="news.1" tvg-name="News One" group-title="News",News One
+http://10.0.2.2:9/news1.ts
+#EXTINF:-1 tvg-id="news.2" tvg-name="News Two" group-title="News",News Two
+http://10.0.2.2:9/news2.ts
+#EXTINF:-1 tvg-id="news.3" tvg-name="News Three" group-title="News",News Three
+http://10.0.2.2:9/news3.ts
+#EXTINF:-1 tvg-id="sport.1" tvg-name="Sport One" group-title="Sport",Sport One
+http://10.0.2.2:9/sport1.ts
+#EXTINF:-1 tvg-id="sport.2" tvg-name="Sport Two" group-title="Sport",Sport Two
+http://10.0.2.2:9/sport2.ts
+#EXTINF:-1 tvg-id="sport.3" tvg-name="Sport Three" group-title="Sport",Sport Three
+http://10.0.2.2:9/sport3.ts
+#EXTINF:-1 tvg-id="film.1" tvg-name="Film One" group-title="Film",Film One
+http://10.0.2.2:9/film1.ts
+#EXTINF:-1 tvg-id="film.2" tvg-name="Film Two" group-title="Film",Film Two
+http://10.0.2.2:9/film2.ts
+#EXTINF:-1 tvg-id="film.3" tvg-name="Film Three" group-title="Film",Film Three
+http://10.0.2.2:9/film3.ts
