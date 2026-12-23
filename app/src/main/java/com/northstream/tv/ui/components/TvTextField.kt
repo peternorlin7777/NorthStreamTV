@@ -7,7 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,9 +78,25 @@ import com.northstream.tv.ui.theme.Type
  * are optional: when both are null the previous behaviour (the field keeps the arrows) is
  * unchanged, which is what a lone search box wants.
  *
+ * [rightFocus] names the content the field hands the remote to when RIGHT is pressed and the field
+ * is not being typed in. Without it the caret owns RIGHT, and the geometric search sends the focus
+ * wherever the next focusable node happens to sit (the live column landed on a button below the
+ * field instead of the channel list). The caret keeps RIGHT while the viewer is typing, so text
+ * editing is unchanged.
+ *
  * [onFocusChange] reports the same focus state the border and ring follow, for callers that have to
  * know whether typing owns the remote (the live search box pauses the channel keys then).
+ *
+ * On a television the field is **read-only until OK/Enter**. A focused text field starts an input
+ * session, and the system answers that with the full-screen keyboard, which then owns the D-pad:
+ * the viewer could not walk past the field at all. A read-only field never starts that session, so
+ * the focus can move on; OK/Enter turns typing on and opens the keyboard. BACK then closes the
+ * keyboard first, because the keyboard is what has the focus, and the next BACK reaches the form.
+ * A phone keeps its old behaviour: focus opens the keyboard at once.
+ *
+ * [onEditingChange] reports the typing state, so a caller (and a test) can tell the two apart.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TvTextField(
     value: String,
@@ -90,9 +108,13 @@ fun TvTextField(
     showLabel: Boolean = true,
     upFocus: FocusRequester? = null,
     downFocus: FocusRequester? = null,
+    rightFocus: FocusRequester? = null,
     onFocusChange: (Boolean) -> Unit = {},
+    onEditingChange: (Boolean) -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Television only: false means the field can take the focus but cannot type yet.
+    var editing by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     // The caret decides whether an arrow edits the text or leaves the field, so the field keeps
@@ -107,6 +129,21 @@ fun TvTextField(
     val context = LocalContext.current
     val television = remember(context) { context.deviceForm() == DeviceForm.TELEVISION }
     val shape = RoundedCornerShape(Radius.sm)
+    val readOnly = television && !editing
+
+    fun setEditing(value: Boolean) {
+        if (editing == value) return
+        editing = value
+        onEditingChange(value)
+    }
+
+    // BACK closes the keyboard before it reaches the form, so the field leaves typing mode as soon
+    // as the keyboard is gone. Without this the field would still think it is typing after the
+    // viewer dismissed the keyboard, and the next OK would reopen it instead of pressing a button.
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible, television) {
+        if (television && !imeVisible) setEditing(false)
+    }
 
     val fill by animateColorAsState(
         targetValue = if (focused) SurfaceRaised else SurfaceDark,
@@ -131,6 +168,9 @@ fun TvTextField(
         }
         BasicTextField(
             value = fieldValue,
+            // A read-only field takes the focus without starting an input session, which is what
+            // keeps the keyboard away until OK/Enter asks for it.
+            readOnly = readOnly,
             onValueChange = { updated ->
                 fieldValue = updated
                 onValueChange(updated.text)
@@ -156,6 +196,7 @@ fun TvTextField(
                             .focusProperties {
                                 upFocus?.let { up = it }
                                 downFocus?.let { down = it }
+                                rightFocus?.let { right = it }
                             }
                             // A focused text field consumes the vertical arrows for cursor movement
                             // before the focus system sees them, so the neighbour has to be picked
@@ -167,9 +208,23 @@ fun TvTextField(
                                         val target = if (event.key == Key.DirectionUp) upFocus else downFocus
                                         target != null && runCatching { target.requestFocus() }.isSuccess
                                     }
+                                    // RIGHT belongs to the caret while the viewer types. A field
+                                    // that is only being walked past hands the key to the content
+                                    // it names instead of the nearest node to the right.
+                                    Key.DirectionRight -> {
+                                        val target = rightFocus
+                                        if (target != null && !editing) {
+                                            runCatching { target.requestFocus() }.isSuccess
+                                        } else {
+                                            false
+                                        }
+                                    }
                                     // With no keyboard on screen yet, OK opens it for this field.
                                     Key.DirectionCenter, Key.Enter -> {
-                                        if (television) keyboard?.show()
+                                        if (television) {
+                                            setEditing(true)
+                                            keyboard?.show()
+                                        }
                                         television
                                     }
                                     else -> false
@@ -184,6 +239,14 @@ fun TvTextField(
                         Modifier.onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             val caret = fieldValue.selection
+                            // A lone field can still name the content to its right. The caret
+                            // keeps RIGHT while the viewer types, so only the walk-past case
+                            // changes.
+                            val contentTarget = rightFocus
+                            if (event.key == Key.DirectionRight && contentTarget != null && !editing) {
+                                val moved = runCatching { contentTarget.requestFocus() }.isSuccess
+                                return@onPreviewKeyEvent moved
+                            }
                             val direction = when (event.key) {
                                 Key.DirectionUp -> FocusDirection.Up
                                 Key.DirectionDown -> FocusDirection.Down
@@ -201,15 +264,27 @@ fun TvTextField(
                                     null
                                 }
                                 else -> null
-                            } ?: return@onPreviewKeyEvent false
-                            focusManager.moveFocus(direction)
-                            true
+                            }
+                            if (direction != null) {
+                                focusManager.moveFocus(direction)
+                                return@onPreviewKeyEvent true
+                            }
+                            // A lone field still has to be able to start typing on a television.
+                            if (television && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                                setEditing(true)
+                                keyboard?.show()
+                                return@onPreviewKeyEvent true
+                            }
+                            false
                         }
                     },
                 )
                 .onFocusChanged {
                     focused = it.isFocused
                     onFocusChange(it.isFocused)
+                    // Leaving the field ends typing: the next visit starts read-only again, so the
+                    // keyboard never opens just because the focus came back.
+                    if (!it.isFocused) setEditing(false)
                     if (it.isFocused && !television) keyboard?.show()
                 }
                 .clip(shape)

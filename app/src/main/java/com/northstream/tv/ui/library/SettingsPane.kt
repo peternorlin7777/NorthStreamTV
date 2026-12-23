@@ -1,5 +1,9 @@
 package com.northstream.tv.ui.library
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -86,8 +90,12 @@ fun SettingsPane(
     onClearFavorites: () -> Unit,
     onClearContinueWatching: () -> Unit,
     continueWatchingCount: Int,
+    showContinueWatching: Boolean,
+    onShowContinueWatchingChange: (Boolean) -> Unit,
     refreshIntervalHours: Int,
     onRefreshIntervalChange: (Int) -> Unit,
+    /** True while a catalog refresh runs; the interval cannot be changed then. */
+    catalogsLoading: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -220,6 +228,7 @@ fun SettingsPane(
                     TvButton(
                         label = intervalLabel(hours),
                         onClick = { onRefreshIntervalChange(hours) },
+                        enabled = !catalogsLoading,
                         selected = hours == refreshIntervalHours,
                         modifier = Modifier.testTag("btn_refresh_interval_$hours"),
                     )
@@ -251,6 +260,26 @@ fun SettingsPane(
         }
 
         Section(stringResource(R.string.settings_continue)) {
+            InfoRow(
+                stringResource(R.string.settings_show_continue),
+                stringResource(
+                    if (showContinueWatching) R.string.settings_on else R.string.settings_off,
+                ),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvButton(
+                    label = stringResource(R.string.settings_on),
+                    onClick = { onShowContinueWatchingChange(true) },
+                    selected = showContinueWatching,
+                    modifier = Modifier.testTag("btn_show_continue_on"),
+                )
+                TvButton(
+                    label = stringResource(R.string.settings_off),
+                    onClick = { onShowContinueWatchingChange(false) },
+                    selected = !showContinueWatching,
+                    modifier = Modifier.testTag("btn_show_continue_off"),
+                )
+            }
             InfoRow(
                 stringResource(R.string.settings_saved_positions),
                 pluralStringResource(
@@ -304,18 +333,27 @@ fun SettingsPane(
     if (confirmDelete) {
         Dialog(onDismissRequest = { confirmDelete = false }) {
             val dialogShape = RoundedCornerShape(Radius.lg)
-            Surface(
-                shape = dialogShape,
-                colors = SurfaceDefaults.colors(
-                    containerColor = SurfaceDark,
-                    contentColor = TextPrimary,
-                ),
-                modifier = Modifier.border(1.dp, GlassEdge, dialogShape),
-            ) {
-                Column(
-                    modifier = Modifier.padding(Space.xl),
-                    verticalArrangement = Arrangement.spacedBy(Space.md),
+            BoxWithConstraints {
+                Surface(
+                    shape = dialogShape,
+                    colors = SurfaceDefaults.colors(
+                        containerColor = SurfaceDark,
+                        contentColor = TextPrimary,
+                    ),
+                    modifier = Modifier
+                        .border(1.dp, GlassEdge, dialogShape)
+                        .heightIn(max = maxHeight),
                 ) {
+                Column {
+                    // The profile name can be long and is read at 2x text: the body scrolls while
+                    // the cancel/delete row stays visible and focusable.
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(Space.xl),
+                        verticalArrangement = Arrangement.spacedBy(Space.md),
+                    ) {
                     Text(
                         text = stringResource(R.string.settings_delete_title),
                         style = Type.headline,
@@ -324,8 +362,13 @@ fun SettingsPane(
                         text = stringResource(R.string.settings_delete_body, source.name),
                         style = Type.body,
                     )
-                    Spacer(modifier = Modifier.height(Space.xs))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                    }
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.padding(start = Space.xl, end = Space.xl, bottom = Space.xl),
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
                         // The dialog owns the focus while it is open: without a request the remote
                         // kept pointing at the button behind it and OK did nothing.
                         val cancelFocus = remember { FocusRequester() }
@@ -347,6 +390,7 @@ fun SettingsPane(
                             variant = ButtonVariant.PRIMARY,
                             modifier = Modifier.testTag("btn_confirm_delete"),
                         )
+                    }
                     }
                 }
             }

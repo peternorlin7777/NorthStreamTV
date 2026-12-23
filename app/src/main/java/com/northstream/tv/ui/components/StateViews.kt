@@ -3,12 +3,19 @@ package com.northstream.tv.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -86,25 +93,24 @@ fun EmptyPane(
     modifier: Modifier = Modifier,
     hint: String? = null,
 ) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        StateCard {
-            AccentMark(muted = true)
+    StateCard(modifier = modifier) {
+        AccentMark(muted = true)
+        Text(
+            text = message,
+            style = Type.headline,
+            textAlign = TextAlign.Center,
+        )
+        hint?.let {
             Text(
-                text = message,
-                style = Type.headline,
+                text = it,
+                style = Type.body.copy(color = TextMuted),
                 textAlign = TextAlign.Center,
             )
-            hint?.let {
-                Text(
-                    text = it,
-                    style = Type.body.copy(color = TextMuted),
-                    textAlign = TextAlign.Center,
-                )
-            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ErrorPane(
     title: String,
@@ -118,44 +124,57 @@ fun ErrorPane(
     onSecondary: (() -> Unit)? = null,
     testTag: String? = null,
 ) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        StateCard(accent = ErrorColor) {
-            AccentMark(color = ErrorColor)
-            Text(
-                text = title,
-                style = Type.headline,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = message,
-                style = Type.body.copy(color = ErrorColor),
-                textAlign = TextAlign.Center,
-            )
-            hint?.let {
-                Text(
-                    text = it,
-                    style = Type.caption,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                if (onRetry != null) {
-                    TvButton(
-                        label = retryLabel ?: stringResource(R.string.retry),
-                        onClick = onRetry,
-                        variant = ButtonVariant.PRIMARY,
-                        modifier = (retryFocus?.let { Modifier.focusRequester(it) } ?: Modifier)
-                            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-                    )
-                }
-                if (onSecondary != null && secondaryLabel != null) {
-                    TvButton(
-                        label = secondaryLabel,
-                        onClick = onSecondary,
-                        variant = ButtonVariant.GHOST,
-                    )
+    val hasActions = onRetry != null || (onSecondary != null && secondaryLabel != null)
+    StateCard(
+        modifier = modifier,
+        accent = ErrorColor,
+        footer = if (hasActions) {
+            {
+                // FlowRow, not Row: with two actions at 2x text the pair is wider than the card,
+                // and a Row would clip the second button instead of moving it to its own line.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.md),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    if (onRetry != null) {
+                        TvButton(
+                            label = retryLabel ?: stringResource(R.string.retry),
+                            onClick = onRetry,
+                            variant = ButtonVariant.PRIMARY,
+                            modifier = (retryFocus?.let { Modifier.focusRequester(it) } ?: Modifier)
+                                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+                        )
+                    }
+                    if (onSecondary != null && secondaryLabel != null) {
+                        TvButton(
+                            label = secondaryLabel,
+                            onClick = onSecondary,
+                            variant = ButtonVariant.GHOST,
+                        )
+                    }
                 }
             }
+        } else {
+            null
+        },
+    ) {
+        AccentMark(color = ErrorColor)
+        Text(
+            text = title,
+            style = Type.headline,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = message,
+            style = Type.body.copy(color = ErrorColor),
+            textAlign = TextAlign.Center,
+        )
+        hint?.let {
+            Text(
+                text = it,
+                style = Type.caption,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -193,25 +212,99 @@ fun StatusBanner(
     }
 }
 
-/** Centred card with a lit edge: the surface every state pane sits on. */
+/** Test tags for the shared card: the card itself, the scrolling viewport and the action row. */
+internal const val StateCardTestTag = "state_card"
+internal const val StateCardBodyTestTag = "state_card_body"
+internal const val StateCardFooterTestTag = "state_card_footer"
+
+/**
+ * Centred card with a lit edge: the surface every state pane sits on.
+ *
+ * Two height situations have to work:
+ *
+ * 1. The parent has a height (a pane using `weight`, `fillMaxSize` or a sized item). The card fills
+ *    that space, is centred and capped at the parent's height; only the explanation scrolls, and the
+ *    action row sits outside the scrolling part because it is a sibling measured first by the
+ *    Column (a weighted child only receives what the fixed children left behind).
+ * 2. The parent has no height at all, which is what a `LazyColumn` item gives. Filling that would
+ *    measure the card as 0 dp, so no `fillMaxSize`/`heightIn` is applied there: the card wraps its
+ *    content, the body is not scrollable (there is nothing to scroll against) and the list itself
+ *    scrolls. This used to be reachable only as a collapsed pane.
+ *
+ * The action row additionally gets its own cap and scroll when the parent is bounded: a footer that
+ * wraps to several rows at 2x text can then never grow past the card's height cap.
+ */
 @Composable
 private fun StateCard(
+    modifier: Modifier = Modifier,
     accent: Color = Accent,
-    content: @Composable () -> Unit,
+    footer: (@Composable () -> Unit)? = null,
+    body: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(Radius.lg)
-    Column(
-        modifier = Modifier
-            .widthIn(max = 460.dp)
-            .clip(shape)
-            .background(Glass)
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.06f), Color.Transparent)))
-            .border(1.dp, GlassEdge, shape)
-            .padding(horizontal = Space.xl, vertical = Space.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Space.md),
-        content = { content() },
-    )
+    val bodyScroll = rememberScrollState()
+    val footerScroll = rememberScrollState()
+    BoxWithConstraints(modifier = modifier) {
+        val bounded = constraints.hasBoundedHeight
+        // Captured here: `maxHeight` is a member of the BoxWithConstraints scope and cannot be
+        // read from inside the nested Column content.
+        val cap = maxHeight
+        Box(
+            modifier = if (bounded) Modifier.fillMaxSize() else Modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .then(if (bounded) Modifier.heightIn(max = cap) else Modifier)
+                    .testTag(StateCardTestTag)
+                    .clip(shape)
+                    .background(Glass)
+                    .background(
+                        Brush.verticalGradient(listOf(accent.copy(alpha = 0.06f), Color.Transparent)),
+                    )
+                    .border(1.dp, GlassEdge, shape),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val bodyModifier = Modifier
+                    .testTag(StateCardBodyTestTag)
+                    .padding(horizontal = Space.xl, vertical = Space.xl)
+                if (bounded) {
+                    Column(
+                        modifier = bodyModifier.weight(1f, fill = false).verticalScroll(bodyScroll),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Space.md),
+                        content = body,
+                    )
+                } else {
+                    Column(
+                        modifier = bodyModifier,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Space.md),
+                        content = body,
+                    )
+                }
+                footer?.let {
+                    Box(
+                        modifier = Modifier
+                            .testTag(StateCardFooterTestTag)
+                            .then(
+                                if (bounded) Modifier.heightIn(max = cap * 0.6f) else Modifier,
+                            )
+                            .verticalScroll(footerScroll)
+                            .padding(
+                                start = Space.xl,
+                                end = Space.xl,
+                                top = Space.sm,
+                                bottom = Space.xl,
+                            ),
+                    ) {
+                        it()
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**

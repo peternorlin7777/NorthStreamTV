@@ -202,7 +202,8 @@ class CatalogCacheBarrierTest {
                 section = CatalogSection.MOVIES,
                 catalog = Catalog(categories = emptyList(), items = listOf("film")),
                 fetchedAtMillis = 42L,
-                encode = { value -> listOf(value) },
+                // A movie row has twelve fields; the checksum is verified on read as well.
+                encode = { value -> listOf(value) + List(11) { "" } },
             )
             assertEquals("film", cache.read(source, CatalogSection.MOVIES, ::decode)!!.catalog.items.single())
 

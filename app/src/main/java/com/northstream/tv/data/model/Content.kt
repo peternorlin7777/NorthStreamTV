@@ -3,22 +3,49 @@ package com.northstream.tv.data.model
 import com.northstream.tv.R
 import com.northstream.tv.core.UserMessage
 
-/** A category list plus the items that belong to it. Used by every Xtream section. */
+/**
+ * A category list plus the items that belong to it. Used by every Xtream section.
+ *
+ * [truncated] is true when the provider sent more items than the app keeps (see
+ * `XtreamParser.MAX_CATALOG_ITEMS`); the UI then shows one quiet line instead of pretending the
+ * list is complete.
+ */
 data class Catalog<T>(
     val categories: List<Category>,
     val items: List<T>,
+    val truncated: Boolean = false,
+    /**
+     * True when the list was cut short by a real `OutOfMemoryError` while it was read. The rows in
+     * [items] are then usable but incomplete, so they must never replace a working stored catalog.
+     */
+    val outOfMemory: Boolean = false,
+    /**
+     * True when a download failed or was cut short and the stored copy answered instead. The UI
+     * then says it shows a saved catalog, so an old list never looks like a fresh answer.
+     */
+    val servedFromCache: Boolean = false,
 )
 
-/** A movie from `get_vod_streams`. */
+/**
+ * A movie from `get_vod_streams`.
+ *
+ * The list is deliberately light: a provider can publish more than 200 000 titles, and every
+ * field here is retained for every one of them. There is no plot here at all - it is fetched for
+ * the one film the viewer opens - and [streamUrl] stays empty for catalog rows, because the
+ * authenticated URL is built from the saved profile at playback time.
+ */
 data class Movie(
     val id: String,
     val name: String,
-    val streamUrl: String,
+    /**
+     * Only set by sources that are not Xtream (and by tests). A catalog row leaves it empty so
+     * 200 000 rows never hold 200 000 authenticated URLs.
+     */
+    val streamUrl: String = "",
     val groupTitle: String = PlaylistDefaults.UNCATEGORIZED_GROUP,
     val logoUrl: String? = null,
     val containerExtension: String = "mp4",
     val rating: String? = null,
-    val plot: String? = null,
     val duration: String? = null,
     /** Release year, when the panel publishes one. Never guessed from the title. */
     val year: String? = null,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,11 @@ fun LibraryScreen(
     var continueWatching by remember(source.id) {
         mutableStateOf(continueWatchingStore.resumable(source.id))
     }
+    // The home row choice belongs to the profile and is stored by its id, so a profile switch
+    // reads the other profile's value. The saved positions are never part of this switch.
+    var showContinueWatching by remember(source.id) {
+        mutableStateOf(settings.showContinueWatching(source.id))
+    }
     var editingProfile by remember(source.id) { mutableStateOf(false) }
     var refreshIntervalHours by remember(source.id) {
         mutableStateOf(settings.refreshIntervalHours)
@@ -187,6 +193,7 @@ fun LibraryScreen(
 
     fun closeDetail(focusKey: String?) {
         openMovie = null
+        viewModel.closeMoviePlot()
         openSeries = null
         seriesAutoplayEpisodeId = null
         railFocusOnEnter = false
@@ -365,13 +372,18 @@ fun LibraryScreen(
                         continueWatchingStore.load(source.id)
                             .firstOrNull { it.key == "vod:${movie.id}" }
                     }
+                    // The description is not in the catalog row: it is fetched from this film's
+                    // own `get_vod_info` the moment the pane opens.
+                    LaunchedEffect(movie.id) { viewModel.loadMoviePlot(movie) }
+                    val plot = (viewModel.moviePlot.collectAsState().value as? Loadable.Ready)?.value
                     MovieDetailPane(
                         movie = movie,
+                        plot = plot,
                         resumePositionMs = entry?.positionMs ?: 0L,
                         resumeDurationMs = entry?.durationMs ?: 0L,
                         favorite = favorites.contains("vod:${movie.id}"),
                         onPlay = {
-                            startPlayback(PlaybackRequests.movie(movie), movie.id)
+                            startPlayback(PlaybackRequests.movie(source, movie), movie.id)
                         },
                         onToggleFavorite = {
                             favorites = favoritesStore.toggle(source.id, "vod:${movie.id}")
@@ -391,6 +403,7 @@ fun LibraryScreen(
                             series = series,
                             favorites = favoriteKeys,
                             continueWatching = continueWatching,
+                            showContinueWatching = showContinueWatching,
                             onToggleFavorite = { key ->
                                 favorites = favoritesStore.toggle(source.id, key)
                             },
@@ -458,7 +471,10 @@ fun LibraryScreen(
                             itemImage = { it.logoUrl },
                             itemGroup = { it.groupTitle },
                             itemRating = { movie: Movie -> formatRating(movie.rating) },
-                            itemPlot = { movie: Movie -> movie.plot },
+                            // The description is not on the catalog row: it is fetched when a
+                            // film is opened, and the hero shows it again for that same film.
+                            itemPlot = { movie: Movie -> viewModel.plotFor(movie) },
+
                             itemMeta = { movie: Movie ->
                                 listOf(movie.year, formatRuntimeLabel(movie.duration), movie.genre)
                             },
@@ -626,6 +642,7 @@ fun LibraryScreen(
                     }
 
                     LibrarySection.SETTINGS -> SettingsSection(viewModel) { account ->
+                        val catalogsLoading by viewModel.catalogsLoading.collectAsState()
                         SettingsPane(
                             source = source,
                             account = account,
@@ -647,6 +664,13 @@ fun LibraryScreen(
                                 continueWatching = emptyList()
                             },
                             continueWatchingCount = continueWatching.size,
+                            showContinueWatching = showContinueWatching,
+                            onShowContinueWatchingChange = { visible ->
+                                // Only the visibility is stored per profile. The saved positions
+                                // stay in the store and are shown again when this is turned on.
+                                settings.setShowContinueWatching(source.id, visible)
+                                showContinueWatching = visible
+                            },
                             refreshIntervalHours = refreshIntervalHours,
                             onRefreshIntervalChange = { hours ->
                                 settings.refreshIntervalHours = hours
@@ -654,6 +678,7 @@ fun LibraryScreen(
                                 // Shortening the interval can make today's copy stale.
                                 viewModel.refreshCatalogsIfStale()
                             },
+                            catalogsLoading = catalogsLoading,
                         )
                     }
                     }

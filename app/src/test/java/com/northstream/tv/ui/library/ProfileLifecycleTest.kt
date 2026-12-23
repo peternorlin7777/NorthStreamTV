@@ -7,11 +7,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.northstream.tv.core.AppContainer
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.ContinueWatchingEntry
 import com.northstream.tv.data.local.ContinueWatchingStore
+import com.northstream.tv.data.local.CredentialCipher
 import com.northstream.tv.data.local.FavoriteKind
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
@@ -25,7 +29,8 @@ import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.SourceType
 import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.ui.PlaybackSession
-import com.northstream.tv.ui.mobile.MobileLibraryScreen
+import com.northstream.tv.ui.mobile.NorthStreamMobileTheme
+import com.northstream.tv.ui.mytv.MytvRoot
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
@@ -44,7 +49,7 @@ import org.robolectric.annotation.Config
  * Phase 8.5.2 E: what happens to the library when a profile is left and opened again.
  *
  * The screen is driven exactly like the shells drive it: [ProfileViewModelHost] around
- * `LibraryScreen`/`MobileLibraryScreen`, and a null profile meaning "back to the profile list".
+ * `LibraryScreen`/`MytvRoot`, and a null profile meaning "back to the profile list".
  * The repository is the same shape the real one has (a local read per open), with counters so the
  * tests can see that leaving cancels work and that reopening reloads instead of reusing state.
  */
@@ -58,6 +63,13 @@ class ProfileLifecycleTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    private val cipher = object : CredentialCipher {
+        override fun encrypt(plain: String): String = plain
+
+        override fun decrypt(stored: String): String = stored
+    }
+
+    private lateinit var container: AppContainer
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var watchingStore: ContinueWatchingStore
     private val repository = ProfileRepository()
@@ -148,10 +160,13 @@ class ProfileLifecycleTest {
 
     @Before
     fun setUp() {
+        context.getSharedPreferences("northstream_sources", Context.MODE_PRIVATE)
+            .edit().clear().commit()
         context.getSharedPreferences("northstream_favorites", Context.MODE_PRIVATE)
             .edit().clear().commit()
         context.getSharedPreferences("northstream_playback", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        container = AppContainer(context, cipher)
         favoritesStore = FavoritesStore(context)
         watchingStore = ContinueWatchingStore(context)
         screenProfile = null
@@ -187,22 +202,22 @@ class ProfileLifecycleTest {
 
     private fun setMobileContent() {
         compose.setContent {
-            NorthStreamTheme {
+            NorthStreamMobileTheme {
                 screenProfile?.let { id ->
                     ProfileViewModelHost(id) {
-                        MobileLibraryScreen(
+                        MytvRoot(
                             source = profile(id),
                             repository = repository,
-                            favoritesStore = favoritesStore,
-                            continueWatchingStore = watchingStore,
-                            connectionTester = XtreamConnectionTester {
-                                XtreamAccount(username = "testuser", status = "Active", isActive = true)
-                            },
+                            container = container,
+                            sources = listOf(profile(id)),
                             onBack = {},
                             onPlay = { lastSession = it },
                             onOpenDemo = {},
                             onProfileSaved = {},
                             onProfileDeleted = {},
+                            onDeleteSource = {},
+                            onSwitchProfile = {},
+                            onReloadSources = {},
                         )
                     }
                 }
@@ -343,14 +358,19 @@ class ProfileLifecycleTest {
         screenProfile = "a"
         setMobileContent()
 
-        waitForText("Kanal A")
+        // The new shell opens on Home; Live-TV shows the loaded channels.
+        compose.onNodeWithTag("mytv_tab_live").performClick()
+        waitForText("KANAL A")
 
         compose.runOnIdle { screenProfile = "b" }
-        waitForText("Kanal B")
+        waitFor { repository.liveCalls["b"] == 1 }
+        // A new profile starts on Home again, so open Live-TV on it too.
+        compose.onNodeWithTag("mytv_tab_live").performClick()
+        waitForText("KANAL B")
         assertEquals(1, repository.liveCalls["b"])
         assertTrue(
             "the previous profile's catalogue is still on screen",
-            compose.onAllNodesWithText("Kanal A").fetchSemanticsNodes().isEmpty(),
+            compose.onAllNodesWithText("KANAL A").fetchSemanticsNodes().isEmpty(),
         )
     }
 

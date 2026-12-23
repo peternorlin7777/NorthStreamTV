@@ -1,0 +1,58 @@
+NorthStream TV – Fas 12.9: leveransmanifest
+=============================================
+
+1) phase-12.9-inventory.md
+   Källa: docs/phase-12.9-inventory.md (oförändrad kopia, verifierad med cmp: identisk)
+   347 rader, 35 124 byte, 14 numrerade avsnitt + bilaga (15 st '##'-rubriker)
+   sha256: 75f6d4340cd4d4f956434d2e00922bfcb78c4eb8b85f38b1e8b35f4b2ee1f375
+
+2) phase-12.9-screenshots.zip
+   29 PNG, mapp i zip: phase-12.9/ (originalfilnamn och mappstruktur bevarade)
+   21 130 959 byte; integritetstest OK (zipfile.testzip() = None)
+   Upplösningar: TV 1920x1080 (18 st), TV 720p 1280x720 (5 st), mobil 1080x2340 (4 st),
+   mobil liggande 2340x1080 (2 st) – alla fullskärmsdumpar, inga miniatyrer.
+
+3) Filinventering (29/29 finns)
+
+phone-01-portrait-home.png             1080x2340      588.3 kB   rad 92, 196
+phone-02-portrait-home-scrolled.png    1080x2340      694.9 kB   rad 92
+phone-05-landscape-player-error.png    2340x1080      109.4 kB   rad 95, 200, 202
+phone-06-landscape-home.png            2340x1080      843.3 kB   rad 94
+phone-07-20x-portrait-home.png         1080x2340      968.6 kB   rad 93, 189
+phone-08-tablet-home.png               1600x2560      909.6 kB   rad 96, 196
+tv-1080-01-profiles.png                1920x1080     1025.7 kB   rad 86, 189
+tv-1080-02-favorites.png               1920x1080      842.4 kB   rad 86, 193, 199
+tv-1080-02-live.png                    1920x1080      893.3 kB   — (ej refererad i rapporten)
+tv-1080-03-live.png                    1920x1080     1010.7 kB   rad 86, 192, 193
+tv-1080-04-guide.png                   1920x1080      874.9 kB   rad 86, 195, 202
+tv-1080-05-settings.png                1920x1080      642.6 kB   rad 86, 203
+tv-1080-06-search.png                  1920x1080      784.3 kB   rad 86, 198, 202
+tv-1080-07-favorites-movies.png        1920x1080      844.7 kB   rad 86, 196
+tv-1080-08-favorites-series.png        1920x1080      846.0 kB   rad 86
+tv-1080-08-series-pane.png             1920x1080      994.0 kB   rad 86, 197
+tv-1080-15x-favorites.png              1920x1080      863.2 kB   rad 87
+tv-1080-15x-guide.png                  1920x1080       56.7 kB   — (ej refererad i rapporten)
+tv-1080-15x-live.png                   1920x1080      902.2 kB   rad 87
+tv-1080-15x-player-error.png           1920x1080      112.7 kB   rad 87, 200, 202
+tv-1080-15x-profiles.png               1920x1080     1060.9 kB   rad 189
+tv-1080-20x-favorites.png              1920x1080      858.1 kB   rad 88
+tv-1080-20x-live.png                   1920x1080      900.0 kB   rad 88, 195, 202
+tv-1080-20x-profiles.png               1920x1080     1078.4 kB   rad 88, 189
+tv-640dp-01-favorites.png              1280x720       358.1 kB   rad 91
+tv-640dp-02-live.png                   1280x720       455.9 kB   rad 91, 192
+tv-720-01-favorites.png                1280x720       402.7 kB   rad 89
+tv-720-02-live.png                     1280x720       488.2 kB   rad 89, 192
+tv-720-20x-profiles.png                1280x720       528.0 kB   rad 90, 189
+
+Refererade i rapporten: 27 av 29
+Ej refererade i rapporten: tv-1080-02-live.png, tv-1080-15x-guide.png
+Referenser i rapporten utan motsvarande fil: inga (47 namngivna referenser kontrollerade;
+  rapporten använder ibland kortformer som `-15x-live`, som räknats ut mot föregående filnamn)
+
+Not 1: tv-1080-15x-guide.png visar spelarens överlägg vid 1,5x text (LIVE Svensk TV 1, X,
+       'Buffering...', Play / -10 s / +10 s / Tracks, 00:00 / live) – inte guiden.
+       Filnamnet beskriver alltså inte innehållet; filen behölls oförändrad.
+Not 2: tv-1080-02-live.png ligger i paketet men refereras inte i rapporten; rapporten hänvisar
+       i stället till tv-1080-03-live.png. Filen behölls oförändrad.
+
+Projektet: inga tracked filer ändrade (git diff HEAD tom), ingen commit/push/APK/release.

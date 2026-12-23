@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,8 +25,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -41,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -77,6 +83,7 @@ import com.northstream.tv.ui.components.ProgressTrack
 import com.northstream.tv.ui.components.StatusBadge
 import com.northstream.tv.ui.components.TvButton
 import com.northstream.tv.ui.components.TvTextField
+import com.northstream.tv.ui.components.isLargeText
 import com.northstream.tv.ui.components.requestFocusWhenReady
 import com.northstream.tv.ui.theme.Accent
 import com.northstream.tv.ui.theme.Divider
@@ -153,9 +160,23 @@ fun GuidePane(
     // Fallback target when the grid has no programme block to focus (empty or programme-less
     // guide): the favourites control in the header keeps the remote usable.
     val headerFocus = remember { FocusRequester() }
+    // The retry action is the only way out of a failed guide. A DPAD search from the header row does
+    // not reach into the state card, so the card's action is both the explicit `down` target of the
+    // header controls and the initial focus once the failure is on screen.
+    val guideRetryFocus = remember { FocusRequester() }
+    val guideFailed = guideResult is GuideResult.Failed || guide is Loadable.Failed
+    // Only while the guide has failed: DOWN from any header control belongs to the retry action.
+    // With a working guide the header keeps its normal geometric navigation into the grid.
+    val headerDownToRetry = Modifier.focusProperties {
+        if (guideFailed) down = guideRetryFocus
+    }
     val maxPanMinutes = guideWindow
         ?.let { ((it.durationMillis / 60_000L) - VISIBLE_SPAN_MINUTES).coerceAtLeast(0L) }
         ?: 0L
+
+    LaunchedEffect(guideFailed) {
+        if (guideFailed) guideRetryFocus.requestFocusWhenReady()
+    }
 
     val statusLine = when (val current = guideResult) {
         is GuideResult.Ready ->
@@ -182,21 +203,21 @@ fun GuidePane(
                     onClick = { panMinutes = (panMinutes - PAN_STEP_MINUTES).coerceIn(0L, maxPanMinutes) },
                     variant = ButtonVariant.GHOST,
                     compact = true,
-                    modifier = Modifier.testTag("guide_pan_back"),
+                    modifier = headerDownToRetry.testTag("guide_pan_back"),
                 )
                 TvButton(
                     label = stringResource(R.string.guide_pan_now),
                     onClick = { panMinutes = 0L },
                     variant = ButtonVariant.PRIMARY,
                     compact = true,
-                    modifier = Modifier.testTag("guide_pan_now"),
+                    modifier = headerDownToRetry.testTag("guide_pan_now"),
                 )
                 TvButton(
                     label = stringResource(R.string.guide_pan_forward),
                     onClick = { panMinutes = (panMinutes + PAN_STEP_MINUTES).coerceIn(0L, maxPanMinutes) },
                     variant = ButtonVariant.GHOST,
                     compact = true,
-                    modifier = Modifier.testTag("guide_pan_forward"),
+                    modifier = headerDownToRetry.testTag("guide_pan_forward"),
                 )
                 TvButton(
                     label = stringResource(
@@ -205,7 +226,7 @@ fun GuidePane(
                     onClick = { onlyFavorites = !onlyFavorites },
                     selected = onlyFavorites,
                     compact = true,
-                    modifier = Modifier
+                    modifier = headerDownToRetry
                         .focusRequester(headerFocus)
                         .testTag("guide_filter_favorites"),
                 )
@@ -214,7 +235,7 @@ fun GuidePane(
                     onClick = onRefreshGuide,
                     variant = ButtonVariant.GHOST,
                     compact = true,
-                    modifier = Modifier.testTag("guide_refresh"),
+                    modifier = headerDownToRetry.testTag("guide_refresh"),
                 )
             },
         )
@@ -267,6 +288,7 @@ fun GuidePane(
                     message = guide.message.text(),
                     hint = stringResource(R.string.guide_error_hint),
                     onRetry = onRefreshGuide,
+                    retryFocus = guideRetryFocus,
                     modifier = Modifier.weight(1f),
                 )
 
@@ -275,6 +297,7 @@ fun GuidePane(
                     message = guideResult.message.text(),
                     hint = stringResource(R.string.guide_error_hint_alt),
                     onRetry = onRefreshGuide,
+                    retryFocus = guideRetryFocus,
                     modifier = Modifier.weight(1f),
                     testTag = "btn_guide_retry",
                 )
@@ -477,7 +500,11 @@ private fun GuideGrid(
 
         Column(modifier = Modifier.fillMaxSize()) {
             // Time ruler
-            Row(modifier = Modifier.fillMaxWidth().height(32.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)),
+            ) {
                 Text(
                     text = stringResource(R.string.guide_channel_column).uppercase(),
                     style = Type.eyebrow.copy(color = TextMuted),
@@ -521,7 +548,11 @@ private fun GuideGrid(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(rows, key = { _, row -> row.channel.id }) { _, row ->
-                    Row(modifier = Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(ROW_HEIGHT * LocalDensity.current.fontScale.coerceIn(1f, 2f)),
+                    ) {
                         GuideChannelLabel(
                             channel = row.channel,
                             programme = row.liveProgramme(nowMillis),
@@ -679,7 +710,9 @@ private fun GuideChannelLabel(
             Text(
                 text = channel.name,
                 style = Type.cardTitle,
-                maxLines = 1,
+                // The channel column is one line by design at 1x; the second line is what keeps the
+                // name readable at 1,5x/2x, where one line cut it to "Svensk T…".
+                maxLines = if (isLargeText()) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -762,6 +795,7 @@ private fun GuideChannelLabel(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgrammeDetails(
     selection: SelectedProgramme,
@@ -773,61 +807,84 @@ private fun ProgrammeDetails(
 ) {
     val programme = selection.programme
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(Radius.lg),
-            colors = SurfaceDefaults.colors(containerColor = SurfaceElevated, contentColor = TextPrimary),
-        ) {
-            Column(
+        BoxWithConstraints {
+            Surface(
+                shape = RoundedCornerShape(Radius.lg),
+                colors = SurfaceDefaults.colors(
+                    containerColor = SurfaceElevated,
+                    contentColor = TextPrimary,
+                ),
                 modifier = Modifier
                     .width(620.dp)
-                    .padding(Space.xl)
+                    .heightIn(max = maxHeight)
                     .testTag("guide_details"),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                if (programme.isLiveAt(nowMillis)) {
-                    StatusBadge(text = stringResource(R.string.live_on_air), color = Accent)
-                }
-                Text(text = programme.title, style = Type.headline)
-                Text(
-                    text = "${selection.channel.name} · ${formatTime(programme.startMillis)}–" +
-                        "${formatTime(programme.endMillis)}" +
-                        if (programme.isLiveAt(nowMillis)) {
-                            stringResource(R.string.guide_now_playing_suffix)
-                        } else {
-                            ""
-                        },
-                    style = Type.caption.copy(color = Accent),
-                )
-                Text(
-                    text = programme.description.ifBlank {
-                        stringResource(R.string.guide_no_description)
-                    },
-                    style = Type.body.copy(color = TextMuted),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                    val playFocus = remember { FocusRequester() }
-                    LaunchedEffect(Unit) { playFocus.requestFocusWhenReady() }
-                    TvButton(
-                        label = stringResource(R.string.guide_play_channel),
-                        onClick = onPlayChannel,
-                        variant = ButtonVariant.PRIMARY,
+                Column {
+                    // At 1,5x/2x the description is taller than the card may be, so only the text
+                    // scrolls. The actions stay pinned underneath, which is what keeps "Spela
+                    // kanal"/"Stäng" reachable when the explanation used to push them out of the
+                    // dialog (P2).
+                    Column(
                         modifier = Modifier
-                            .focusRequester(playFocus)
-                            .testTag("guide_details_play"),
-                    )
-                    TvButton(
-                        label = stringResource(
-                            if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(Space.xl),
+                        verticalArrangement = Arrangement.spacedBy(Space.md),
+                    ) {
+                        if (programme.isLiveAt(nowMillis)) {
+                            StatusBadge(text = stringResource(R.string.live_on_air), color = Accent)
+                        }
+                        Text(text = programme.title, style = Type.headline)
+                        Text(
+                            text = "${selection.channel.name} · ${formatTime(programme.startMillis)}–" +
+                                "${formatTime(programme.endMillis)}" +
+                                if (programme.isLiveAt(nowMillis)) {
+                                    stringResource(R.string.guide_now_playing_suffix)
+                                } else {
+                                    ""
+                                },
+                            style = Type.caption.copy(color = Accent),
+                        )
+                        Text(
+                            text = programme.description.ifBlank {
+                                stringResource(R.string.guide_no_description)
+                            },
+                            style = Type.body.copy(color = TextMuted),
+                        )
+                    }
+                    FlowRow(
+                        modifier = Modifier.padding(
+                            start = Space.xl,
+                            end = Space.xl,
+                            bottom = Space.xl,
                         ),
-                        onClick = onToggleFavorite,
-                        modifier = Modifier.testTag("guide_details_favorite"),
-                    )
-                    TvButton(
-                        label = stringResource(R.string.close),
-                        onClick = onDismiss,
-                        variant = ButtonVariant.GHOST,
-                        modifier = Modifier.testTag("guide_details_close"),
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
+                        val playFocus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { playFocus.requestFocusWhenReady() }
+                        TvButton(
+                            label = stringResource(R.string.guide_play_channel),
+                            onClick = onPlayChannel,
+                            variant = ButtonVariant.PRIMARY,
+                            modifier = Modifier
+                                .focusRequester(playFocus)
+                                .testTag("guide_details_play"),
+                        )
+                        TvButton(
+                            label = stringResource(
+                                if (favorite) R.string.guide_favorite_on else R.string.guide_favorite_off,
+                            ),
+                            onClick = onToggleFavorite,
+                            modifier = Modifier.testTag("guide_details_favorite"),
+                        )
+                        TvButton(
+                            label = stringResource(R.string.close),
+                            onClick = onDismiss,
+                            variant = ButtonVariant.GHOST,
+                            modifier = Modifier.testTag("guide_details_close"),
+                        )
+                    }
                 }
             }
         }

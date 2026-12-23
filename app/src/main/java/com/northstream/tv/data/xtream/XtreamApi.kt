@@ -6,6 +6,7 @@ import com.northstream.tv.core.UserFacingError
 import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.http.HttpFetcher
 import com.northstream.tv.data.model.Catalog
+import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
 import com.northstream.tv.data.model.EpgEntry
 import com.northstream.tv.data.model.Movie
@@ -71,10 +72,56 @@ class XtreamApi(
             call(source, "get_vod_categories"),
             StreamKind.MOVIE,
         )
-        val movies = callStream(source, "get_vod_streams") { input ->
-            XtreamParser.parseMovies(input, source, categories)
+        val parsed = callStream(source, "get_vod_streams") { input ->
+            XtreamParser.parseMovieCatalog(input, source, categories)
         }
-        return Catalog(categories, movies)
+        return Catalog(
+            categories = categories,
+            items = parsed.movies,
+            truncated = parsed.truncated,
+            outOfMemory = parsed.outOfMemory,
+        )
+    }
+
+    /** The movie groups, fetched before a streamed catalog write. */
+    suspend fun movieCategories(source: PlaylistSource): List<Category> = XtreamParser.parseCategories(
+        call(source, "get_vod_categories"),
+        StreamKind.MOVIE,
+    )
+
+    /**
+     * Streams the movie rows into [accept] instead of building a list.
+     *
+     * Used by the cache when a large catalog is written while the old list is still on screen.
+     * The category answer is already fetched by [movieCategories], so both responses are never
+     * held together.
+     */
+    suspend fun streamMovies(
+        source: PlaylistSource,
+        categories: List<Category>,
+        accept: (Movie) -> Unit,
+    ): XtreamParser.MovieStream = callStream(source, "get_vod_streams") { input ->
+        XtreamParser.streamMovieCatalog(input, source, categories, accept = accept)
+    }
+
+    /**
+     * The plot of one film (`get_vod_info`).
+     *
+     * This is the one call that is allowed to fail quietly: a panel without the endpoint, a
+     * timeout or an odd answer all mean "no description for this film", and the information view
+     * then shows the metadata it already has. A real memory failure is not caught.
+     */
+    suspend fun moviePlot(source: PlaylistSource, providerId: String): String? {
+        if (providerId.isBlank()) return null
+        return try {
+            XtreamParser.parseMoviePlot(
+                call(source, "get_vod_info", parameters = mapOf("vod_id" to providerId)),
+            )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            null
+        }
     }
 
     /**
@@ -224,7 +271,7 @@ class XtreamApi(
     private fun actionLabelRes(action: String?): Int = when (action) {
         null -> R.string.data_account_info
         "get_live_categories", "get_live_streams" -> R.string.data_live_channels
-        "get_vod_categories", "get_vod_streams" -> R.string.data_movies
+        "get_vod_categories", "get_vod_streams", "get_vod_info" -> R.string.data_movies
         "get_series_categories", "get_series", "get_series_info" -> R.string.data_series
         "get_short_epg", "get_simple_data_table" -> R.string.data_epg
         else -> R.string.data_xtream

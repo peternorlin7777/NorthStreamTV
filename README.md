@@ -1,4 +1,4 @@
-# NorthStream TV 2.0
+# NorthStream TV 2.3.0
 
 Native Android TV / Google TV-app byggd med **Kotlin**, **Jetpack Compose for TV** och
 **AndroidX Media3 ExoPlayer**. Live-TV, TV-guide, filmer och serier är likvärdiga huvudområden,
@@ -135,6 +135,9 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Lazy rendering (`LazyColumn`, `LazyRow`, `LazyVerticalGrid`): en katalog med tiotusentals filmer
   kopieras eller filtreras inte om vid fokusförflyttning, och bara de affischer som syns på raden
   komponeras.
+- **Stor text**: när systemets teckenskala är över 1,05 får etiketter två rader, statuspanelerna kan
+  rullas och kanalkolumnens namntak följer skalan, så ingen text klipps. Vid normal skala behålls
+  en rad.
 - **Kanal upp/ner** på fjärrkontrollen byter kanal direkt i Live-TV (och i spelaren), i
   leverantörens ordning, så informationspanelen behöver inte öppnas för att zappa.
 - **Skriv för att söka**: en bokstav eller siffra var som helst i arbetsytan öppnar *Sök* med
@@ -149,12 +152,22 @@ Projektet byggs helt i molnet med GitHub Actions – ingen dator eller Android S
 - Coil-cachen är begränsad till `min(heap/8, 24 MB)`. Guiden håller max 20 000 program och ett
   dygn, och cachas i 10 minuter per profil.
 
+### Mobil
+
+- På telefon och surfplatta visas sektionerna med en **bottennavigation** i stället för railen.
+  Katalog, film- och seriedetaljer samt spelaren anpassas till porträtt och landskap, och
+  bottennavens etiketter får två rader vid stor text.
+
 ### Kataloger sparas på enheten
 
 - Live-TV, filmer och serier hämtas **inte om vid varje start**. Katalogen ligger kvar som
   tabbseparerade rader (`filesDir/catalogs/<profil>`, `live` / `movies` / `series`) och läses
   lokalt tills den är äldre än det valda intervallet – då hämtas den automatiskt igen nästa gång
   appen startar.
+- Filmfilen är i **format 3**: raden har ingen handling och ingen ström-URL. Rubriken bär
+  radantal och CRC32, filen verifieras innan den godkänns, och en komplett 2.2.3-katalog
+  (`movies.v2.tsv`) fungerar som reserv tills den nya filen är hel och verifierad. Startstädningen
+  tar bort halvskrivna `.tmp`-, `.body`- och äldre cachefiler.
 - **Inställningar → Kataloger** väljer intervallet: **24 timmar**, **72 timmar** (standard) eller
   **1 vecka**. Förkortar du intervallet så att den sparade kopian redan är för gammal hämtas den
   direkt, utan att appen behöver startas om.
@@ -257,14 +270,35 @@ dygnsfönster; att bläddra i rutnätet är ren UI-state och gör inga nya anrop
 en ny hämtning. Om panelen svarar med HTML, 404 eller en tom tablå visas ett tydligt meddelande
 och den kanalvisa tablån används i stället.
 
-## Stora filmkataloger (minnesfix, oförändrad)
+## Stora filmkataloger (minnesfix)
 
 `get_vod_streams` är det enda Xtream-svaret utan praktisk storleksgräns. `HttpFetcher.useStream`
 lämnar OkHttp-svaret som en `InputStream` och `XtreamJson.objectSequence` tolkar en film i taget.
 Bara den färdiga `List<Movie>` behålls i minnet, och kategorierna hämtas före filmsvaret så att
 båda svaren aldrig ligger i minnet samtidigt. Skyddet testas i `XtreamCatalogMemoryTest`
-(12 000 filmer i 40 MB heap) och `XtreamCatalogStreamingTest`; de nya vyerna återanvänder samma
-parsning och påverkar den inte.
+(12 000 filmer i 40 MB heap) och `XtreamCatalogStreamingTest`.
+
+Filmraden är lätt: id, titel, grupp, bild, år, betyg, speltid, genre och leverantörens ström-id.
+Handlingen hämtas med `get_vod_info` först när filmen öppnas, och ström-URL:en byggs från profilen
+vid start – ingen av dem ligger i katalogen eller i cachefilen. Taket är **250 000 filmer**
+(`XtreamParser.MAX_CATALOG_ITEMS`); en större lista klipps och markeras i vyn i stället för att
+krascha.
+
+Mätningar med `CatalogHeapProbe` (JVM, provtagning var 5:e ms):
+
+| Prov | Resultat |
+| --- | --- |
+| Kall parsning, 217 000, 192 MB heap | 105 MB |
+| Uppdatering utan gammal lista, 217 000 | 84–104 MB (budget 140) |
+| Uppdatering med gamla listan kvar, 217 000 | 156 MB (budget 220) |
+| Uppdatering med gamla listan kvar, **250 000** | **211 MB utan explicit GC (budget 220)** |
+
+Från 2.3.0 skrivs den nya katalogen **strömmande till disk** (`CatalogCache.writeMovieStream`):
+varje filmrad skrivs när den har tolkats, så en andra komplett lista byggs aldrig under
+nedladdningen. Den gamla listan ligger kvar på skärmen tills den nya filen har verifierats med
+CRC32 och lästs tillbaka. Delade strängar vid återläsningen och en återanvänd fältlista håller
+nere kopiorna. Appen ber aldrig om en insamling: fyra körningar med `-XX:+DisableExplicitGC` ger
+211 MB och den vanliga körningen 212 MB. Taket 250 000 filmer och budgeten 220 MB är oförändrade.
 
 ## Fast nedladdningslänk (förberedd för Downloader)
 
@@ -332,6 +366,29 @@ Alla byggen signeras med samma nyckel (`keystore/northstream-debug.jks`, incheck
 ny version **installeras ovanpå den gamla** – inloggning, favoriter och inställningar ligger kvar och
 du behöver inte skriva in uppgifterna igen. Tryck bara på APK:n på TV:n och välj **Uppdatera**.
 
+## Säkerhet: signeringsnyckeln i repot
+
+**Regel:** Signeringsnyckeln `keystore/northstream-debug.jks` ligger i repot och finns därför också i
+Git-historiken. Det är ett **medvetet undantag** från den normala rekommendationen att aldrig lagra
+privata signeringsnycklar i versionshantering. Undantaget gäller bara så länge alla fem punkterna
+nedan hålls.
+
+1. **Repot ska förbli privat.**
+2. **Ingen ytterligare person får bjudas in** förrän signeringsnyckeln har bytts.
+3. **Repot får aldrig göras offentligt** förrän signeringsnyckeln har bytts.
+4. **Vid byte av nyckel** ska konsekvenserna för befintliga installationer och uppdateringar
+   planeras innan ändringen genomförs.
+5. **Att bara ta bort keystore-filen** från aktuell kodversion räcker inte, eftersom filen finns kvar
+   i Git-historiken.
+
+**Varför undantaget accepteras tills vidare:**
+
+- Repot är privat.
+- Endast nuvarande behöriga användare har åtkomst.
+- Befintliga installationer måste kunna uppdateras med samma signeringsidentitet.
+- Ett nyckelbyte skulle kunna kräva ominstallation och riskera att användarnas profiler och
+  favoriter går förlorade.
+
 ## Automatiskt bygge (GitHub Actions)
 
 `.github/workflows/build-apk.yml`:
@@ -340,7 +397,7 @@ du behöver inte skriva in uppgifterna igen. Tryck bara på APK:n på TV:n och v
 - Sätter upp **JDK 17 (Temurin)** med Gradle-cache.
 - Installerar **Android SDK** (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`)
   och accepterar licenser – fungerar utan Android Studio.
-- Kör **`./gradlew testDebugUnitTest`** (283 JVM-/Robolectric-tester) och
+- Kör **`./gradlew testDebugUnitTest`** (1 062 JVM-/Robolectric-tester) och
   **`./gradlew assembleDebug`**.
 - Laddar upp `app/build/outputs/apk/debug/app-debug.apk` med **`actions/upload-artifact@v7`** som
   den **uppackade** artifacten `app-debug.apk` (`archive: false`), så att webbläsaren – även i
@@ -382,7 +439,7 @@ app/src/main/java/com/northstream/tv/
 │   ├── local/SourceStore.kt         Profiler med krypterat lösenord + migrering
 │   ├── local/CredentialCipher.kt    AES/GCM via Android Keystore
 │   ├── local/FavoritesStore.kt      Typade favoriter per profil (live/vod/series)
-│   ├── local/CatalogCache.kt        Kanaler/filmer/serier som rader på disk
+│   ├── local/CatalogCache.kt        Kanaler/filmer/serier på disk (filmer format 3 med CRC)
 │   ├── local/CatalogSettings.kt     Förnyelseintervall + sortering per sektion
 │   ├── local/ContinueWatchingStore.kt  Positioner + avsnittsmetadata, utan URL:er
 │   └── http/HttpFetcher.kt          OkHttp med timeouts; strömmar stora svar
@@ -407,9 +464,10 @@ app/src/main/java/com/northstream/tv/
     │   ├── FavoritesPane.kt         Alla favoriter med filter + katalogens sortering
     │   ├── SettingsPane.kt          Konto, lagring, rensning
     │   └── MediaMeta.kt             Formatering av speltid/betyg (aldrig påhittat)
+    ├── mobile/                      Telefon-/surfplattelayout med bottennavigation
     ├── browse/                      Kanalvy för M3U/demo med favoritfilter
     ├── player/                      Media3-spelare med X-knapp, zapping och resume
-    └── components/                  MediaCard, FocusableTile, NavPill, NavIcons, TvButton, lägen
+    └── components/                  MediaCard, FocusableTile, NavPill, NavIcons, TvButton, LargeText
 ```
 
 ## Testdata (endast öppna, legitima källor)
@@ -430,61 +488,34 @@ API- och XMLTV-tester körs mot MockWebServer eller inbyggda fixturer.
 
 ## Verifierat resultat
 
-Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7):
+Kört i molnmiljö (Ubuntu 24.04, JDK 17, Android SDK 34, Gradle Wrapper 8.7) och på två emulatorer
+(Android 12 / API 31).
 
-- `./gradlew clean testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL**
-- **283 tester, 0 fel, 0 överhoppade** i 36 testklasser. Nytt/uppdaterat för 2.0:
-  - `LiveTelevisionTest` 9 (kanalnummer och programrutor, information överst, visa/dölj info,
-    favorit i rad och info, kanal upp/ner med radbrytning, kanalval till spelaren, guide-genväg,
-    kanal utan EPG)
-  - `MovieDetailTest` 7 (katalog → informationsvy, metadata, saknad metadata, uppspelning,
-    favorit, resume, back med bevarat filter och fokus)
-  - `SeriesFlowTest` 7 (säsonger/avsnitt, säsongsväljare, metadata/favorit, SENAST SEDD +
-    fortsätt, avsnittsmetadata för resume, första avsnittet, back till katalogen)
-  - `UnifiedSearchTest` 7 (kanal/film/serie i en sökning, direkta träffar, EPG-program,
-    kort sökning, inga träffar)
-  - `PlaybackSessionTest` 5 (zapp-ordning, radbrytning, en kanal, live-nyckel)
-  - `PlayerScreenTest` 11 (X-knapp för live/film/avsnitt, backgest, D-pad, kanalknappar,
-    kanalbytesknappar, **samma spelarinstans** vid snabba kanalbyten, inga zapp-knappar för film)
-  - `GuideGridTest` 8 (rutnät, PÅGÅR, programdetaljer + spela kanal, favoritfilter, uppdatering,
-    **24-timmarsfönster och bläddring utan nytt anrop**, fallback, fel)
-  - `GuideWindowTest` 6 (dygnsfönster, förskjutning, mini-EPG nu/nästa, tom data)
-  - `MediaMetaTest` 7 (speltid i tre format, betyg, avsnittsetiketter på svenska och engelska,
-    aldrig påhittat)
-  - `LocalizedErrorsTest` 4 (datalagrets HTTP-fel och inloggningsvalidering blir engelska under
-    standardspråket och svenska under `sv`)
-  - `HomeAndFavoritesTest` 14 (Hem-rader, fortsätt titta för film **och serieavsnitt**,
-    Favoriter i tre kategorier med direktuppspelning, D-pad)
-  - `ContinueWatchingStoreTest` 10 (position, avsnittsmetadata över omstart, äldre poster,
-    tak, isolering, ingen URL i lagringen, trasig payload)
-  - `XtreamContentParserTest` 16 (filmmetadata år/genre/handling/speltid, kanalnummer,
-    `providerId` för serier, oförändrad VOD/serie/EPG-parsning)
-  - `M3uParserTest` 9 (inkl. `tvg-chno`/`channel-number`)
-  - `CachedContentRepositoryTest` 11 (sparad katalog används i 71 timmar, hämtas om efter 72,
-    *Hämta nu* går förbi cachen, valt intervall styr färskheten, trasig hämtning faller tillbaka
-    på disken, tabbar/radbrytningar i titlar överlever, annat konto används aldrig, tomt svar
-    sparas inte)
-  - `CatalogSortTest` 9 (standardordning orörd, svensk A–Ö/Ö–A, senast inlagda, betyg och år
-    med saknade värden sist, stabil ordning vid lika värden, betyg i tre format, rätt fält för
-    film/serie/kanal)
-  - `LibraryScreenTest` 19 (bl.a. intervallvalet i Inställningar, sorteringsvalet,
-    favoritlistans följsamhet, kanalknapparna, skriv-för-att-söka, gruppfiltret,
-    filtrering utanför UI-tråden, lat katalogläsning och *Hämta nu*),
-    `NavigationInteractionTest` 4, `SourcesScreenInteractionTest` 8,
-    `XtreamLoginDialogTest` 8, `FavoritesStoreTest` 7, `SourceStoreTest` 6,
-    `PlaybackRequestsTest` 7, `RedactionTest` 4
-  - `XtreamApiTest` 13, `XtreamGuideTest` 7, `XmltvParserTest` 11, `XtreamCatalogStreamingTest` 11,
-    `XtreamCatalogMemoryTest` 2 (12 000 filmer i 40 MB heap), `XtreamLargeCatalogApiTest` 1
-- APK: `app/build/outputs/apk/debug/app-debug.apk`, ca **13 MB** (storleken varierar något mellan
-  byggen). `aapt2 dump badging` bekräftar paketet `com.northstream.tv`, version **2.0.0
-  (versionCode 5)**, minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och ikon.
+- `./gradlew :app:assembleDebug` → **BUILD SUCCESSFUL**.
+- `./gradlew :app:testDebugUnitTest` → **1 066 av 1 066 tester gröna, 0 överhoppade, 0 fel** i
+  122 testklasser. 250 000-filmers hold-test mäter 210 MB mot 220 MB-budgeten, och 207 MB när
+  explicit GC är avstängd i test-JVM:en. Nya klasser för 2.3.0:
+  - `MovieCatalogTests` – 217 000/250 000 filmer, taket, sökning, cache och minnesstabilitet
+  - `CatalogFallbackTest` – format 2 → 3, reserv, CRC32, `.body`-städning, nedgradering
+  - `LargeTextStatePaneTest` 10, `LiveGroupColumnLargeTextTest` 10, `PlayerSafeAreaTest` 14,
+    `PlayerCloseAccessibilityTest` 17, `LiveGroupStarFocusTest` 8, `CatalogNoticeTest`,
+    `XtreamDialogImeTest` 7, `TvTextFieldTelevisionTest`, `LiveFocusPathTest`,
+    `LiveRefreshFocusTest`
+  - Övriga klasser från 2.0–2.2.3 är kvar och gröna, med de antal som sviten rapporterar.
+- APK: `app/build/outputs/apk/debug/app-debug.apk` byggdes **endast** för installation på
+  emulatorerna och levereras inte. `aapt2 dump badging` bekräftar `com.northstream.tv`, version
+  **2.3.0 (versionCode 11)**, minSdk 24/targetSdk 34, leanback-launcher-activity, TV-banner och
+  ikon. Samma signeringscertifikat som 2.2.3 (SHA-256 `45:7E:A2:53:…:D9:44`).
+- **Emulatorverifiering (2026-12-12):** Live-TV med grupper och EPG-rutnät, TV-guide med 24 h och
+  PÅGÅR, spelaren med X-knappen (OK stängde), kanalbyte med `CHANNEL_DOWN`, stor text 1,5× och
+  mobilgränssnittet (Hem, Live-TV, Filmer) på 1920×1080/320 dpi respektive 1080×2340/440 dpi.
+  Mobilspelaren kunde inte verifieras med den tysta testströmmen.
 
-**Inte verifierat automatiskt:** faktisk uppspelning mot en leverantör, Keystore-kryptering,
-betende på en fysisk Google TV/Android TV-box, och det visuella intrycket på stor skärm.
-Molnmiljön saknar enhetsemulering och Android Keystore finns bara på en riktig enhet. Testerna
-injicerar riktiga pek- och tangenthändelser (inkl. D-pad och kanalknappar) och använder en fejkad
-Media3-spelare för att verifiera stängnings- och kanalbyteslogiken, men en manuell kontroll
-återstår – se listan nedan.
+**Inte verifierat:** faktisk uppspelning mot en leverantör, Keystore-kryptering och beteende på en
+fysisk Google TV/Android TV-box. Emulatorns skräpsamlare och Keystore skiljer sig från en riktig
+enhet. Testerna injicerar riktiga pek- och tangenthändelser (inkl. D-pad och kanalknappar) och
+använder en fejkad Media3-spelare för stängnings- och kanalbyteslogiken, men en manuell kontroll
+på fysisk TV återstår – se listan nedan.
 
 ## Manuellt att testa på fysisk Google TV
 

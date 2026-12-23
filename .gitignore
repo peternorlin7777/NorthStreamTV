@@ -16,3 +16,27 @@
 # The shared debug signing key must be committed so that every build upgrades the installed app.
 !keystore/northstream-debug.jks
 /tools/__pycache__/
+
+# UI evidence stays on the build machine as PNG files; the reports and test logs in the same
+# folders are the reviewable record. 1 106 screenshots are 734 MB and do not belong in Git.
+artifacts/**/*.png
+artifacts/**/*.zip
+
+# 64 screenshots of earlier phases (78 MB). The ten current TV and mobile images in
+# docs/screenshots/ are kept because the 2.3.0 reports link to them.
+docs/screenshots/phase-*/
+
+# APKs, test logs and generated test reports are published as Actions artifacts or release
+# assets instead of being committed. The reports and fixtures (Markdown, scripts, .m3u) stay.
+artifacts/*.apk
+artifacts/*.sha256
+artifacts/**/*.log
+artifacts/**/*.html
+artifacts/**/*.css
+artifacts/**/*.js
+artifacts/**/*.xml
+artifacts/**/*.bin
+artifacts/**/*.idx
+artifacts/**/test-logs/
+artifacts/**/test-report-*/
+/backup/

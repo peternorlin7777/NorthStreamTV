@@ -1,5 +1,8 @@
 package com.northstream.tv.ui.components
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -88,13 +91,16 @@ fun MetaChip(
                 fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = if (highlighted) Accent else TextPrimary,
-            maxLines = 1,
+            // A second line only once the text is enlarged: at 1x the chip is single-line by design.
+            maxLines = if (isLargeText()) 2 else 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
 
 /** A row of metadata chips; chips with no data are skipped, so nothing is invented. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MetaChipRow(
     values: List<String?>,
@@ -103,10 +109,12 @@ fun MetaChipRow(
 ) {
     val items = values.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
     if (items.isEmpty()) return
-    Row(
+    // FlowRow: at 1,5x/2x the chips are wider than the line, and a Row cut the last one to
+    // "0 se…" instead of moving it to the next line.
+    FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         items.forEachIndexed { index, value ->
             MetaChip(text = value, highlighted = highlightFirst && index == 0)

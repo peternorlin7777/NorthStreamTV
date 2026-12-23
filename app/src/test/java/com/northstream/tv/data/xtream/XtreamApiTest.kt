@@ -257,6 +257,94 @@ class XtreamApiTest {
         }
     }
 
+    @Test
+    fun `a blank category answer is reported as an empty response`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("")
+        }
+
+        try {
+            api().live(source())
+            fail("a blank HTTP 200 body must not be an empty catalog")
+        } catch (expected: XtreamException) {
+            assertEquals(R.string.error_empty_response_for, expected.userMessage.resId)
+        }
+    }
+
+    @Test
+    fun `a blank live channel answer is reported as an empty response`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val action = request.requestUrl?.queryParameter("action")
+                if (action == "get_live_categories") {
+                    return MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(fixture("xtream_live_categories.json"))
+                }
+                return MockResponse().setHeader("Content-Type", "application/json").setBody("")
+            }
+        }
+
+        try {
+            api().live(source())
+            fail("a blank HTTP 200 body must not be an empty catalog")
+        } catch (expected: XtreamException) {
+            assertEquals(R.string.error_empty_response_for, expected.userMessage.resId)
+        }
+    }
+
+    @Test
+    fun `a blank series answer is reported as an empty response`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val action = request.requestUrl?.queryParameter("action")
+                if (action == "get_series_categories") {
+                    return MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(fixture("xtream_series_categories.json"))
+                }
+                return MockResponse().setHeader("Content-Type", "application/json").setBody("")
+            }
+        }
+
+        try {
+            api().series(source())
+            fail("a blank HTTP 200 body must not be an empty catalog")
+        } catch (expected: XtreamException) {
+            assertEquals(R.string.error_empty_response_for, expected.userMessage.resId)
+        }
+    }
+
+    @Test
+    fun `an empty array is a real empty live catalog`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("[]")
+        }
+
+        val playlist = api().live(source())
+
+        assertTrue(playlist.categories.isEmpty())
+        assertTrue(playlist.channels.isEmpty())
+    }
+
+    @Test
+    fun `an empty array is a real empty series catalog`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("[]")
+        }
+
+        val catalog = api().series(source())
+
+        assertTrue(catalog.categories.isEmpty())
+        assertTrue(catalog.items.isEmpty())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `profile without credentials is rejected before any request`() = runTest {
         val withoutCredentials = PlaylistSource(

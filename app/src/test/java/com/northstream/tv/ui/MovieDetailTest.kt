@@ -69,7 +69,6 @@ class MovieDetailTest {
             groupTitle = "Action",
             containerExtension = "mp4",
             rating = "7.5",
-            plot = "En handling som leverantören skickade.",
             duration = "01:32:00",
             year = "2021",
             genre = "Action",
@@ -93,6 +92,11 @@ class MovieDetailTest {
             listOf(Category("10", "Action", StreamKind.MOVIE)),
             movies,
         )
+
+        // The plot is no longer part of the catalog: it comes from the film's own
+        // `get_vod_info` when the information view opens.
+        override suspend fun moviePlot(source: PlaylistSource, movie: Movie): String? =
+            if (movie.id == "vod_501") "En handling som leverantören skickade." else null
 
         override suspend fun series(source: PlaylistSource) =
             Catalog(emptyList(), emptyList<SeriesSummary>())
@@ -176,6 +180,7 @@ class MovieDetailTest {
         openFirstMovie()
 
         compose.onNodeWithTag("movie_detail_title").assertExists()
+        waitForText("En handling som leverantören skickade.")
         compose.onNodeWithText("En handling som leverantören skickade.").assertExists()
         // The chip row and the information rows both carry these values.
         assertTrue(compose.onAllNodesWithText("2021").fetchSemanticsNodes().isNotEmpty())
@@ -196,8 +201,10 @@ class MovieDetailTest {
         compose.onNodeWithTag("movie_item_vod_502").performTouchInput { click() }
 
         compose.onNodeWithTag("movie_detail").assertExists()
-        compose.onNodeWithText("Leverantören skickade ingen beskrivning för den här filmen.")
-            .assertExists()
+        // No description is not a failure: the block is simply absent, with no empty frame and no
+        // message about it.
+        compose.waitForIdle()
+        compose.onNodeWithTag("movie_detail_plot").assertDoesNotExist()
         // No year/genre/runtime rows for a film without them.
         assertTrue(compose.onAllNodesWithText("År").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithText("Genre").fetchSemanticsNodes().isEmpty())

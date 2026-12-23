@@ -12,9 +12,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.northstream.tv.core.AppContainer
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.local.ContinueWatchingEntry
+import com.northstream.tv.data.local.CredentialCipher
 import com.northstream.tv.data.local.ContinueWatchingStore
 import com.northstream.tv.data.local.FavoriteKind
 import com.northstream.tv.data.local.FavoritesStore
@@ -31,7 +33,8 @@ import com.northstream.tv.data.model.XtreamAccount
 import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.library.ProfileViewModelHost
 import com.northstream.tv.ui.library.workspaceKey
-import com.northstream.tv.ui.mobile.MobileLibraryScreen
+import com.northstream.tv.ui.mobile.NorthStreamMobileTheme
+import com.northstream.tv.ui.mytv.MytvRoot
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -51,7 +54,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * The workspace used to be keyed by the profile id alone, so saving a new server or new login
  * details left the old ViewModel — with the old connection, its catalogs and its account — in
  * charge. These tests drive the real shells' wiring (`ProfileViewModelHost` + `LibraryScreen` /
- * `MobileLibraryScreen`) against a repository that records every source it is asked with, so the
+ * `MytvRoot`) against a repository that records every source it is asked with, so the
  * assertion is about the calls and the rendered content, not about a key string.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -283,37 +286,60 @@ class ProfileEditWorkspaceTest {
 
     @Test
     fun `the phone workspace also reopens with the new connection`() {
+        // The test cipher never touches the keystore; the real container only supplies the
+        // stores the new shell already uses in production.
+        val cipher = object : CredentialCipher {
+            override fun encrypt(plain: String): String = plain
+
+            override fun decrypt(stored: String): String = stored
+        }
+        val container = AppContainer(context, cipher)
         sourceState = mutableStateOf(original)
         compose.setContent {
-            NorthStreamTheme {
-                ProfileViewModelHost(sourceState.value.workspaceKey()) {
-                    MobileLibraryScreen(
-                        source = sourceState.value,
+            NorthStreamMobileTheme {
+                val current = sourceState.value
+                ProfileViewModelHost(current.workspaceKey()) {
+                    MytvRoot(
+                        source = current,
                         repository = repository,
-                        favoritesStore = favorites,
-                        continueWatchingStore = history,
-                        connectionTester = tester,
+                        container = container,
+                        sources = listOf(current),
                         onBack = {},
                         onPlay = {},
                         onOpenDemo = {},
                         onProfileSaved = { updated -> sourceState.value = updated },
                         onProfileDeleted = {},
+                        onDeleteSource = {},
+                        onSwitchProfile = {},
+                        onReloadSources = {},
                     )
                 }
             }
         }
         compose.waitForIdle()
         waitForLiveLoads(1)
+        compose.runOnIdle {
+            assertEquals("http://old.example:8080", repository.liveSources.single().url)
+        }
 
         compose.runOnIdle { sourceState.value = edited }
         waitForLiveLoads(2)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            repository.accountSources.any { it.username == "newuser" }
+        }
+        compose.waitForIdle()
 
         compose.runOnIdle {
             val used = repository.liveSources.last()
             assertEquals("http://new.example:9090", used.url)
             assertEquals("newuser", used.username)
             assertEquals("new-pass", used.password)
+            // The account block is asked again, with the edited login.
+            assertEquals("newuser", repository.accountSources.last().username)
+            assertEquals("new-pass", repository.accountSources.last().password)
         }
+        // The workspace is the edited profile's: its name is in the Home header.
+        assertShows(edited.name)
     }
 
     @Test

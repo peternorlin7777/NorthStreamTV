@@ -16,11 +16,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.northstream.tv.R
+import com.northstream.tv.core.AppContainer
 import com.northstream.tv.core.UserMessage
 import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.XtreamConnectionTester
 import com.northstream.tv.data.epg.GuideResult
 import com.northstream.tv.data.local.ContinueWatchingStore
+import com.northstream.tv.data.local.CredentialCipher
 import com.northstream.tv.data.local.FavoritesStore
 import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Category
@@ -38,7 +40,7 @@ import com.northstream.tv.ui.library.LibraryScreen
 import com.northstream.tv.ui.library.LibraryViewModel
 import com.northstream.tv.ui.library.Loadable
 import com.northstream.tv.ui.library.workspaceKey
-import com.northstream.tv.ui.mobile.MobileLibraryScreen
+import com.northstream.tv.ui.mytv.MytvRoot
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -153,6 +155,13 @@ class LibraryFlowLifecycleTest {
         }
     }
 
+    private val cipher = object : CredentialCipher {
+        override fun encrypt(plain: String): String = plain
+
+        override fun decrypt(stored: String): String = stored
+    }
+
+    private lateinit var container: AppContainer
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var continueWatchingStore: ContinueWatchingStore
     private lateinit var repositoryA: FakeRepository
@@ -160,10 +169,13 @@ class LibraryFlowLifecycleTest {
 
     @Before
     fun setUp() {
+        context.getSharedPreferences("northstream_sources", Context.MODE_PRIVATE)
+            .edit().clear().commit()
         context.getSharedPreferences("northstream_favorites", Context.MODE_PRIVATE)
             .edit().clear().commit()
         context.getSharedPreferences("northstream_playback", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        container = AppContainer(context, cipher)
         favoritesStore = FavoritesStore(context)
         continueWatchingStore = ContinueWatchingStore(context)
         repositoryA = FakeRepository(profileA.id).apply {
@@ -197,17 +209,19 @@ class LibraryFlowLifecycleTest {
 
     @Composable
     private fun mobileLibrary(profile: PlaylistSource, repository: FakeRepository) {
-        MobileLibraryScreen(
+        MytvRoot(
             source = profile,
             repository = repository,
-            favoritesStore = favoritesStore,
-            continueWatchingStore = continueWatchingStore,
-            connectionTester = XtreamConnectionTester { error("unused") },
+            container = container,
+            sources = listOf(profile),
             onBack = {},
             onPlay = {},
             onOpenDemo = {},
             onProfileSaved = {},
             onProfileDeleted = {},
+            onDeleteSource = {},
+            onSwitchProfile = {},
+            onReloadSources = {},
         )
     }
 
@@ -392,8 +406,10 @@ class LibraryFlowLifecycleTest {
     fun `the phone shell cancels its guide collector on profile switch`() {
         var profile by mutableStateOf(profileA)
         setContent { mobileLibrary(profile, if (profile.id == profileA.id) repositoryA else repositoryB) }
-        click("mobile_rail_live")
-        waitForText("Kanal A")
+        click("mytv_tab_live")
+        waitForText("KANAL A")
+        // The new shell loads the guide when the TV-guide tab inside Live-TV is opened.
+        click("mytv_live_tab_guide")
         pumpUntil { repositoryA.guideCalls == 1 }
         val viewModelA = libraryViewModel(profileA)
 

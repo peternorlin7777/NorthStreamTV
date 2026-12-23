@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,16 +18,29 @@ import coil.intercept.Interceptor
 import coil.request.ErrorResult
 import coil.request.ImageResult
 import coil.request.SuccessResult
+import android.content.Context
+import com.northstream.tv.core.AppContainer
+import com.northstream.tv.data.ContentRepository
 import com.northstream.tv.data.PlaylistRepository
+import com.northstream.tv.data.local.CredentialCipher
+import com.northstream.tv.data.model.Catalog
 import com.northstream.tv.data.model.Category
 import com.northstream.tv.data.model.Channel
+import com.northstream.tv.data.model.EpgEntry
+import com.northstream.tv.data.model.Movie
 import com.northstream.tv.data.model.Playlist
 import com.northstream.tv.data.model.PlaylistSource
+import com.northstream.tv.data.model.SeriesDetail
+import com.northstream.tv.data.model.SeriesSummary
 import com.northstream.tv.data.model.SourceType
+import com.northstream.tv.data.model.XtreamAccount
+import com.northstream.tv.ui.PlaybackSession
 import com.northstream.tv.ui.browse.BrowseScreen
-import com.northstream.tv.ui.mobile.MobileChannelRow
+import com.northstream.tv.ui.mobile.NorthStreamMobileTheme
+import com.northstream.tv.ui.mytv.MytvRoot
 import com.northstream.tv.ui.theme.NorthStreamTheme
 import java.io.IOException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,9 +50,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The same failed logo in the two places a viewer actually meets a channel: the TV's browse card
- * and the phone's live row. Both use [ChannelLogo], and both must show the initial inside their own
- * box while the card stays clickable.
+ * The failed logo on the two places a viewer meets a channel: the TV's browse card still uses
+ * [ChannelLogo] and must show the initial inside its own box while the card stays clickable. The
+ * new MYTV phone shell draws no logos in its live list (by design), so its live row shows the
+ * channel name only and must stay clickable.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -89,25 +104,64 @@ class ChannelLogoSitesTest {
     }
 
     @Test
-    fun `the phone channel row shows the initial when the logo fails`() {
-        var opened: Channel? = null
-        renderWithFailingLogos {
-            MobileChannelRow(
-                channel = channel,
-                favourite = false,
-                currentProgrammeTitle = null,
-                currentProgrammeTime = null,
-                progress = null,
-                onClick = { opened = channel },
-                onToggleFavorite = {},
-            )
+    fun `the phone live row shows the channel name without a logo and stays clickable`() {
+        var played: PlaybackSession? = null
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        listOf(
+            "northstream_sources",
+            "northstream_favorites",
+            "northstream_playback",
+            "northstream_catalogs",
+            "northstream_mytv_sources",
+            "northstream_mytv_search",
+        ).forEach { name ->
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         }
+        val cipher = object : CredentialCipher {
+            override fun encrypt(plain: String): String = plain
 
-        awaitInitial()
+            override fun decrypt(stored: String): String = stored
+        }
+        val container = AppContainer(context, cipher)
+        compose.setContent {
+            CompositionLocalProvider(LocalImageLoader provides failingLoader(context)) {
+                NorthStreamMobileTheme {
+                    MytvRoot(
+                        source = source,
+                        repository = SingleChannelContentRepository(channel),
+                        container = container,
+                        sources = listOf(source),
+                        onBack = {},
+                        onPlay = { played = it },
+                        onOpenDemo = {},
+                        onProfileSaved = {},
+                        onProfileDeleted = {},
+                        onDeleteSource = {},
+                        onSwitchProfile = {},
+                        onReloadSources = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
 
-        compose.onNodeWithText("Sportkanalen").assertExists()
-        compose.onNodeWithText("Sportkanalen").performClick()
-        assertNotNull("the row must stay clickable", opened)
+        compose.onNodeWithTag("mytv_tab_live").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("SPORTKANALEN").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("SPORTKANALEN").assertExists()
+        assertTrue(
+            "the new live row draws no logo",
+            compose.onAllNodesWithTag(TAG_INITIAL, useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithTag(TAG_IMAGE, useUnmergedTree = true)
+                    .fetchSemanticsNodes().isEmpty(),
+        )
+
+        compose.onNodeWithText("SPORTKANALEN").performClick()
+        compose.waitForIdle()
+        assertEquals("live:${channel.id}", played?.request?.contentKey)
+        assertEquals(channel.id, played?.liveChannels?.singleOrNull()?.id)
     }
 
     private fun awaitInitial() {
@@ -128,39 +182,40 @@ class ChannelLogoSitesTest {
      * replaced at Coil's interceptor seam; everything from the request to the composition is real.
      */
     private fun renderWithFailingLogos(content: @androidx.compose.runtime.Composable () -> Unit) {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val loader = ImageLoader.Builder(context)
-            .networkObserverEnabled(false)
-            .components {
-                add(
-                    object : Interceptor {
-                        override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-                            val request = chain.request
-                            return if (request.data.toString() == WORKING_URL) {
-                                SuccessResult(
-                                    drawable = ColorDrawable(Color.RED),
-                                    request = request,
-                                    isSampled = false,
-                                    dataSource = DataSource.MEMORY,
-                                )
-                            } else {
-                                ErrorResult(
-                                    drawable = null,
-                                    request = request,
-                                    throwable = IOException("404 from the provider"),
-                                )
-                            }
-                        }
-                    },
-                )
-            }
-            .build()
+        val context = ApplicationProvider.getApplicationContext<Context>()
         compose.setContent {
-            CompositionLocalProvider(LocalImageLoader provides loader) {
+            CompositionLocalProvider(LocalImageLoader provides failingLoader(context)) {
                 NorthStreamTheme { content() }
             }
         }
     }
+
+    private fun failingLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
+        .networkObserverEnabled(false)
+        .components {
+            add(
+                object : Interceptor {
+                    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+                        val request = chain.request
+                        return if (request.data.toString() == WORKING_URL) {
+                            SuccessResult(
+                                drawable = ColorDrawable(Color.RED),
+                                request = request,
+                                isSampled = false,
+                                dataSource = DataSource.MEMORY,
+                            )
+                        } else {
+                            ErrorResult(
+                                drawable = null,
+                                request = request,
+                                throwable = IOException("404 from the provider"),
+                            )
+                        }
+                    }
+                },
+            )
+        }
+        .build()
 
     private class SingleChannelRepository(private val channel: Channel) : PlaylistRepository {
         override suspend fun loadPlaylist(source: PlaylistSource): Playlist = Playlist(
@@ -168,6 +223,35 @@ class ChannelLogoSitesTest {
             categories = listOf(Category(id = "Sport", name = channel.groupTitle)),
             channels = listOf(channel),
         )
+    }
+
+    private class SingleChannelContentRepository(private val channel: Channel) : ContentRepository {
+        override suspend fun live(source: PlaylistSource): Playlist = Playlist(
+            sourceId = source.id,
+            categories = listOf(Category(id = "Sport", name = channel.groupTitle)),
+            channels = listOf(channel),
+        )
+
+        override suspend fun movies(source: PlaylistSource): Catalog<Movie> =
+            Catalog(categories = emptyList(), items = emptyList())
+
+        override suspend fun series(source: PlaylistSource): Catalog<SeriesSummary> =
+            Catalog(categories = emptyList(), items = emptyList())
+
+        override suspend fun seriesDetail(
+            source: PlaylistSource,
+            seriesId: String,
+            fallbackName: String,
+        ): SeriesDetail = SeriesDetail(id = seriesId, name = fallbackName)
+
+        override suspend fun epg(
+            source: PlaylistSource,
+            channel: Channel,
+            limit: Int,
+        ): List<EpgEntry> = emptyList()
+
+        override suspend fun account(source: PlaylistSource): XtreamAccount =
+            XtreamAccount(username = "testuser", status = "Active", isActive = true)
     }
 
     private companion object {

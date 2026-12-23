@@ -81,6 +81,12 @@ interface PlaybackEngine {
      */
     fun onNetworkStatusChanged(availability: NetworkAvailability)
 
+    /**
+     * Mutes or unmutes this engine's own audio output. The device's music volume is never touched.
+     * Engines without audio output keep the default no-op.
+     */
+    fun setMuted(muted: Boolean) {}
+
     /** Tries the current request again from the first candidate. */
     fun retry()
 

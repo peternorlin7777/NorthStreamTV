@@ -613,6 +613,11 @@ class ExoPlaybackEngine internal constructor(
         watchdog.disarm()
     }
 
+    override fun setMuted(muted: Boolean) {
+        if (released) return
+        runCatching { player.volume = if (muted) 0f else 1f }
+    }
+
     override fun seekTo(positionMs: Long) {
         if (released) return
         player.seekTo(positionMs)

@@ -35,6 +35,8 @@ import org.junit.Test
  * The upgrade path matters as much as the new format: files written before 8.1 hold the URLs and
  * the username in clear text, and they are removed the moment the app touches them.
  */
+private val VERSIONED_HEADER = Regex("^#northstream\\t[23]\\t")
+
 class CatalogCacheSecretsTest {
 
     private val source = PlaylistSource(
@@ -141,9 +143,9 @@ class CatalogCacheSecretsTest {
             "http://panel.example:8080/live/testuser/synthetic-pass/101.m3u8",
             storedChannels.single().streamUrl,
         )
-        assertEquals(
-            "http://panel.example:8080/movie/testuser/synthetic-pass/501.mp4",
-            storedMovies.single().streamUrl,
+        assertTrue(
+            "a catalog row must not carry the stream URL",
+            storedMovies.single().streamUrl.isEmpty(),
         )
         assertEquals("501", storedMovies.single().providerId)
     }
@@ -257,7 +259,9 @@ class CatalogCacheSecretsTest {
         assertFalse(File(root, "annan/movies.tsv").exists())
         assertFalse(
             "nothing older than the current format may survive the sweep",
-            storedFiles().any { it.name.endsWith(".tsv") && !it.readText().startsWith("#northstream\t2\t") },
+            storedFiles().any {
+                it.name.endsWith(".tsv") && !VERSIONED_HEADER.containsMatchIn(it.readText())
+            },
         )
 
         val current = File(root, "xt/live.tsv")

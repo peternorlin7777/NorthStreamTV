@@ -20,6 +20,18 @@ fun <T> Loadable<T>.valueOrNull(): T? = (this as? Loadable.Ready)?.value
 data class CatalogData<T>(
     val categories: List<Category>,
     val items: List<T>,
+    /**
+     * True when the provider published more titles than the app keeps. One quiet line says so:
+     * the list is usable, it is just not complete.
+     */
+    val truncated: Boolean = false,
+    /**
+     * True when the read ran out of memory. The list is usable but was cut short for another
+     * reason than [truncated], so the note on screen names the right cause.
+     */
+    val outOfMemory: Boolean = false,
+    /** True when a failed download left the stored copy on screen; it is not a fresh result. */
+    val servedFromCache: Boolean = false,
 )
 
 data class EpgData(
